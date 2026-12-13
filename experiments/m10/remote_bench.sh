@@ -22,7 +22,7 @@ DMON=$!
         hot=$(nvidia-smi --query-gpu=index,temperature.gpu --format=csv,noheader,nounits | awk -F', ' '$2>90{print $1":"$2}')
         if [ -n "$hot" ]; then
             echo "ABORT hot GPU: $hot" >> "$OUT/ABORTED"
-            pkill -x llama-bench; pkill -x test-backend-ops
+            pkill -f "[b]uild/bin/llama-bench"; pkill -f "[b]uild/bin/test-backend-ops"
         fi
     done
 ) &
