@@ -31,7 +31,13 @@ if [ $up -ne 1 ]; then
     exit 1
 fi
 
-$S/lock.sh $H || exit 3
+# a lock held from this host (session id "<hostname>-<pid>-<time>") is ours
+holder=$($SSH $H 'readlink /tmp/gpu-server-locks/t120h-m10.lock 2>/dev/null')
+if [ -n "$holder" ] && [ "${holder%-*-*}" = "$(hostname)" ]; then
+    echo "Lock already held by this host: $holder"
+else
+    $S/lock.sh $H || exit 3
+fi
 
 n=$($SSH $H 'nvidia-smi --query-gpu=index --format=csv,noheader | wc -l')
 if [ "$n" != "16" ]; then

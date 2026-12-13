@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
-- status: paused
+- status: running
 - current_base: baseline (未計測。最初に `bench.sh baseline` を m10-opt の先頭で回す)
-- 次にやること: resume.sh -> `git switch m10-opt` -> `bench.sh baseline` -> 施策表の 1 番
+- 次にやること: `bench.sh baseline` (実行中)。8B/4B のダウンロード完了後に `baseline2` を取り直す
 
 ## 施策表
 
@@ -10,7 +10,7 @@
 
 | # | id | 施策 | 狙い | status | 結果 |
 |---|---|---|---|---|---|
-| 0 | baseline | 素の状態 (m10-opt 先頭) | - | todo | |
+| 0 | baseline | 素の状態 (m10-opt 先頭) | - | running | |
 | 1 | mmvq-params | MMVQ の Maxwell 用パラメータ表 (nwarps, rows_per_block) を sweep | tg | todo | |
 | 2 | cuda-graphs | CUDA graphs を cc 5.x で有効化 | tg | todo | |
 | 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | todo | |
