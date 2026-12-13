@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
-- status: running
+- status: paused (2026-12-14 00:00 JST, ユーザ指示。M10 は電源 OFF、ロック解放済み)
 - current_base: baseline (FA perf は途中で打ち切り。FA を比べるときは quick で取り直す)
-- 次にやること: resume.sh -> m10/nodp4a-port (b8d4824f1) を full で計測 (`bench.sh nodp4a-port` を worktree か checkout して実行) -> keep なら m10-opt に merge。その後 cuda-graphs (env で +4.8% を確認済み) を既定 ON にする施策へ。8B/4B の DL が終わっていれば baseline2 も取る
+- 次にやること: resume.sh -> Qwen3-8B Q4_0 / Q4_K_M、Qwen3-4B Q8_0 のダウンロードを再開 (電源 OFF で止まった。`~/models/bench` で `curl -sSL --http1.1 -C - --retry 5 -o <file> <url>`、URL は report の再現方法と同じ) -> m10/nodp4a-port (b8d4824f1) を full で計測 (`bench.sh nodp4a-port` を worktree か checkout して実行) -> keep なら m10-opt に merge。その後 cuda-graphs (env で +4.8% を確認済み) を既定 ON にする施策へ。8B/4B の DL が終わっていれば baseline2 も取る
 
 ## 施策表
 
