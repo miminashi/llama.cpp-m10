@@ -132,17 +132,24 @@ static __device__ __forceinline__ float reduce_transpose(float (&x)[32], int lan
 template <int D, int G, int NW, kv_type TK, kv_type TV>
 __launch_bounds__(NW*32, 1)
 static __global__ void attend(
-        const char * Q, const char * K, const char * V, const char * mask, const char * sinks,
+        const float2 * Q_f2, const char * K, const char * V, const half * mask_h, const float * sinks,
         const int * KV_max, const int * KV_rows, float * dst, float2 * dst_meta,
         const float scale, const float max_bias, const float m0, const float m1, const uint32_t n_head_log2,
         const float logit_softcap,
         const int32_t ne00, const uint3 ne01, const int32_t ne02, const int32_t ne03,
-                            const int32_t nb01, const int32_t nb02, const int32_t nb03,
+                            const int32_t s01, const int32_t s02, const int32_t s03,
         const int32_t ne10, const int32_t ne11, const int32_t ne12, const int32_t ne13,
                             const int32_t nb11, const int32_t nb12, const int64_t nb13,
                             const int32_t nb21, const int32_t nb22, const int64_t nb23,
                             const int32_t ne31, const int32_t ne32, const int32_t ne33,
-                            const int32_t nb31, const int32_t nb32, const int64_t nb33) {
+                            const int32_t s31, const int64_t s32, const int64_t s33,
+        const fattn_bias_indexed bias) {
+    // Q and mask strides come in elements, K/V strides in bytes (launch_fattn with char strides)
+    const char * Q    = (const char *) Q_f2;
+    const char * mask = (const char *) mask_h;
+    const int64_t nb01 = (int64_t) s01*sizeof(float2), nb02 = (int64_t) s02*sizeof(float2), nb03 = (int64_t) s03*sizeof(float2);
+    const int64_t nb31 = (int64_t) s31*sizeof(half), nb33 = s33*sizeof(half);
+    (void) sinks; (void) s32; (void) bias;
     constexpr int E = D/32;  // dims per lane
     constexpr int P = 32/G;  // rows per warp step
     constexpr int T = NW*P;  // rows per block step

@@ -604,7 +604,7 @@ static void ggml_cuda_flash_attn_ext_dec_nodp4a_case(ggml_backend_cuda_context &
     constexpr int NW = 4;
     constexpr int T  = NW*(32/G); // rows per block step
     fattn_kernel_t kernel = fattn_dec_nodp4a::attend<D, G, NW, fattn_dec_nodp4a::KV_Q8_0, fattn_dec_nodp4a::KV_Q8_0>;
-    launch_fattn<D, 1, G>(ctx, dst, kernel, NW, 0, T, false, false, false, false, WARP_SIZE, false, /*column_invariant =*/ true);
+    launch_fattn<D, 1, G, char, char>(ctx, dst, kernel, NW, 0, T, false, false, false, false, WARP_SIZE, false, /*column_invariant =*/ true);
 }
 
 static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
@@ -628,7 +628,7 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx,
     const bool covered = Q->ne[1] <= 4 && K->type == GGML_TYPE_Q8_0 && V->type == GGML_TYPE_Q8_0 &&
         (D == 128 || D == 256) && K->ne[0] == D && V->ne[0] == D && Q->ne[2] % K->ne[2] == 0 &&
         (gqa_ratio == 4 || gqa_ratio == 8) && max_bias == 0.0f && logit_softcap == 0.0f &&
-        dst->src[4] == nullptr && dst->src[5] == nullptr && (!mask || mask->ne[2] == 1) &&
+        dst->src[4] == nullptr && dst->src[5] == nullptr && !ggml_flash_attn_ext_bias_is_indexed(dst) && (!mask || mask->ne[2] == 1) &&
         K->ne[1] % 32 == 0 && aligned4(K) && aligned4(V) && Q->nb[0] == sizeof(float);
     if (!covered) {
         return false;
