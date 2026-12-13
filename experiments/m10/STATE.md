@@ -2,7 +2,7 @@
 
 - status: running
 - current_base: baseline (未計測。最初に `bench.sh baseline` を m10-opt の先頭で回す)
-- 次にやること: `bench.sh baseline` (実行中)。8B/4B のダウンロード完了後に `baseline2` を取り直す
+- 次にやること: baseline の llama-bench 完了を待つ -> nodp4a-port を quick で計測 (m10/nodp4a-port ブランチ)。**24:00 JST に中断する (ユーザ指示)**
 
 ## 施策表
 
