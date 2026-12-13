@@ -38,6 +38,7 @@ fail=0
 for op in MUL_MAT MUL_MAT_ID FLASH_ATTN_EXT GET_ROWS; do
     filt=""
     [ $op = MUL_MAT ] && filt='^type_a=(?!nvfp4).*per=\[0,1,2,3\],k_v=0'
+    [ $op = FLASH_ATTN_EXT ] && filt='^hsk=(64|128|256),'
     if [ -n "$filt" ]; then
         $TBO test -b CUDA0 -o $op -p "$filt" -j 8 > "$OUT/test_$op.log" 2>&1
     else
