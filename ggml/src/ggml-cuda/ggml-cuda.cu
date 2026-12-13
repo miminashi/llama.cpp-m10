@@ -2312,8 +2312,7 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
         ggml_cuda_mul_mat_f(ctx, src0, src1, nullptr, dst);
         return false;
     }
-    // GPUs without __dp4a: above the MMVQ batch limit the fp32-activation tile kernel replaces cuBLAS for a few hundred columns,
-    // whose q8_1 activations can shift batch logits by up to ~0.6
+    // GPUs without __dp4a: above the MMVQ batch limit the fp32-activation tile kernel replaces cuBLAS for a few hundred columns
     if (!use_mmq_few && ggml_cuda_mul_mat_nodp4a(ctx, src0, src1, dst)) {
         return false;
     }
