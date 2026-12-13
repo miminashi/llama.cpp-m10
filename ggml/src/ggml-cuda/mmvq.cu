@@ -1612,6 +1612,7 @@ void ggml_cuda_mul_mat_vec_q(
 
     // GPUs without __dp4a: single-vector k-quant products dequantize to fp32 in registers (mmv-nodp4a.cuh)
     {
+        const float * src1_d = (const float *) src1->data;
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         const int type_id = src0->type == GGML_TYPE_Q4_K ? 0 : src0->type == GGML_TYPE_Q5_K ? 1 : src0->type == GGML_TYPE_Q6_K ? 2 : -1;
         if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && type_id >= 0 && !ids && !fusion && src1->type == GGML_TYPE_F32 &&
