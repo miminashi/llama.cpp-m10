@@ -56,7 +56,7 @@ done
 # op perf
 $TBO perf -b CUDA0 -o MUL_MAT -p 'type_a=(q4_0|q4_K|q8_0|q6_K|q5_K|f16|mxfp4|iq4_xs),' > "$OUT/perf_MUL_MAT.log" 2>&1
 $TBO perf -b CUDA0 -o MUL_MAT_ID > "$OUT/perf_MUL_MAT_ID.log" 2>&1
-$TBO perf -b CUDA0 -o FLASH_ATTN_EXT -p 'hsk=(128|256),' > "$OUT/perf_FLASH_ATTN_EXT.log" 2>&1
+$TBO perf -b CUDA0 -o FLASH_ATTN_EXT -p '^hsk=(128|256),.*,kv=(4096|16384),nb=(1|4|512),' > "$OUT/perf_FLASH_ATTN_EXT.log" 2>&1
 [ -f "$OUT/ABORTED" ] && exit 3
 [ "$MODE" = quick ] && exit 0
 
