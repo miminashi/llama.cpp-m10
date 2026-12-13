@@ -2222,7 +2222,7 @@ static void ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
 }
 
 // GPUs without __dp4a: k-quant weights times a batch of fp32 columns (more than the few-vector kernels of mmv-nodp4a.cuh
-// handle, a few hundred at most)
+// handle, a few hundred at most). On M10 MMVQ is faster up to MMVQ_MAX_BATCH_SIZE columns.
 // dequantize tiles of the weights in shared memory instead of the whole matrix in global memory before cuBLAS
 // (mm-nodp4a.cuh). Columns may span dims 1-3 of src1/dst when they are contiguous there. Returns false if not covered.
 static bool ggml_cuda_mul_mat_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
@@ -2237,7 +2237,7 @@ static bool ggml_cuda_mul_mat_nodp4a(ggml_backend_cuda_context & ctx, const ggml
         src1->nb[2] == src1->nb[1]*src1->ne[1] && src1->nb[3] == src1->nb[2]*src1->ne[2] &&
         dst->nb[2]  == dst->nb[1]*dst->ne[1]   && dst->nb[3]  == dst->nb[2]*dst->ne[2];
     const bool covered = src0->ne[2] == 1 && src0->ne[3] == 1 && K % mm_nodp4a::QK == 0 &&
-        N > mmv_nodp4a::MAX_N && N <= mm_nodp4a::MAX_N && M <= INT_MAX && K <= INT_MAX && cols_contiguous &&
+        N > MMVQ_MAX_BATCH_SIZE && N <= mm_nodp4a::MAX_N && M <= INT_MAX && K <= INT_MAX && cols_contiguous &&
         src0->nb[0] == ggml_type_size(src0->type) && src1->nb[0] == sizeof(float) && dst->nb[0] == sizeof(float) &&
         (uintptr_t) src0->data % 16 == 0 && src0->nb[1] % 16 == 0 &&
         (uintptr_t) src1->data % 16 == 0 && src1->nb[1] % 16 == 0 && dst->nb[1] % sizeof(float) == 0;
@@ -2312,7 +2312,7 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
         ggml_cuda_mul_mat_f(ctx, src0, src1, nullptr, dst);
         return false;
     }
-    // GPUs without __dp4a: above the few-vector kernels of mmv-nodp4a.cuh the fp32-activation tile kernel replaces MMVQ,
+    // GPUs without __dp4a: above the MMVQ batch limit the fp32-activation tile kernel replaces cuBLAS for a few hundred columns,
     // whose q8_1 activations can shift batch logits by up to ~0.6
     if (!use_mmq_few && ggml_cuda_mul_mat_nodp4a(ctx, src0, src1, dst)) {
         return false;
