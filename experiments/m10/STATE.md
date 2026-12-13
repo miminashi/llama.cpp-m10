@@ -1,7 +1,7 @@
 # M10 最適化実験の状態
 
 - status: running
-- current_base: baseline (未計測。最初に `bench.sh baseline` を m10-opt の先頭で回す)
+- current_base: baseline (FA perf は途中で打ち切り。FA を比べるときは quick で取り直す)
 - 次にやること: baseline の llama-bench 完了を待つ -> nodp4a-port を quick で計測 (m10/nodp4a-port ブランチ)。**24:00 JST に中断する (ユーザ指示)**
 
 ## 施策表
@@ -10,8 +10,8 @@
 
 | # | id | 施策 | 狙い | status | 結果 |
 |---|---|---|---|---|---|
-| 0 | baseline | 素の状態 (m10-opt 先頭) | - | running | |
-| 0.5 | nodp4a-port | sacroferno/llama-cpp-nodp4a-opt の 02 パッチ (mmv/mm/fattn-dec nodp4a, Q4_K/Q5_K/Q6_K, q8_0 KV) を移植。ブランチ m10/nodp4a-port に commit 済み (テストケース未移植) | tg, pp (Q4_K), 長文 tg | todo | |
+| 0 | baseline | 素の状態 (m10-opt 先頭) | - | done | TinyLlama (GPU2) pp512 435.9 / tg128 36.93, Qwen3.6-35B-A3B (GPU4-7) pp512 84.8 / tg128 11.12。8B/4B は DL 中で未計測 |
+| 0.5 | nodp4a-port | sacroferno/llama-cpp-nodp4a-opt の 02 パッチ (mmv/mm/fattn-dec nodp4a, Q4_K/Q5_K/Q6_K, q8_0 KV) を移植。ブランチ m10/nodp4a-port に commit 済み (テストケース未移植) | tg, pp (Q4_K), 長文 tg | running | |
 | 1 | mmvq-params | MMVQ の Maxwell 用パラメータ表 (nwarps, rows_per_block) を sweep | tg | todo | |
 | 2 | cuda-graphs | CUDA graphs を cc 5.x で有効化 (nodp4a-port の env `GGML_CUDA_GRAPHS_PRE_VOLTA=1` で計測できる) | tg | todo | |
 | 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | todo | |
