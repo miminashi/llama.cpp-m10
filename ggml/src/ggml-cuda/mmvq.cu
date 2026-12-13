@@ -2,6 +2,7 @@
 #include "quantize.cuh"
 #include "unary.cuh"
 #include "vecdotq.cuh"
+#include "mmv-nodp4a.cuh"
 
 #include <cstdint>
 #include <type_traits>
@@ -1608,6 +1609,26 @@ void ggml_cuda_mul_mat_vec_q(
 
     const int32_t *  ids_d = ids ? (const int32_t *)  ids->data : nullptr;
     float         *  dst_d =       (float         *)  dst->data;
+
+    // GPUs without __dp4a: single-vector k-quant products dequantize to fp32 in registers (mmv-nodp4a.cuh)
+    {
+        const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+        const int type_id = src0->type == GGML_TYPE_Q4_K ? 0 : src0->type == GGML_TYPE_Q5_K ? 1 : src0->type == GGML_TYPE_Q6_K ? 2 : -1;
+        if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && type_id >= 0 && !ids && !fusion && src1->type == GGML_TYPE_F32 &&
+                ne11 == 1 && ne12 == 1 && ne13 == 1 && ne02 == 1 && ne03 == 1 && ne00 % mmv_nodp4a::QK == 0 &&
+                ((uintptr_t) src1_d % 16) == 0 && ne01 <= INT_MAX) {
+            mmv_nodp4a::launch(type_id, src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01, stream);
+            return;
+        }
+        // a few vectors (e.g. a token and its draft tokens): every column bit-identical to the single-vector product
+        if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && type_id >= 0 && !ids && !fusion && src1->type == GGML_TYPE_F32 &&
+                ne11 >= 2 && ne11 <= mmv_nodp4a::MAX_N && ne12 == 1 && ne13 == 1 && ne02 == 1 && ne03 == 1 &&
+                ne00 % mmv_nodp4a::QK == 0 && ((uintptr_t) src1_d % 16) == 0 && (nb11 / ts_src1) % 4 == 0 && ne01 <= INT_MAX) {
+            mmv_nodp4a::launch_n(type_id, (int) ne11, src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01,
+                                 nb11 / ts_src1, nb1 / ts_dst, stream);
+            return;
+        }
+    }
 
     ggml_cuda_mm_fusion_args_device fusion_local{};
 

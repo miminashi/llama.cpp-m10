@@ -38,6 +38,9 @@
 #include "ggml-cuda/mmq-few.cuh"
 #include "ggml-cuda/mmvf.cuh"
 #include "ggml-cuda/mmvq.cuh"
+#include "ggml-cuda/mm-nodp4a.cuh"
+#include "ggml-cuda/mmv-nodp4a.cuh"
+#include "ggml-cuda/moe-weighted-reduction.cuh"
 #include "ggml-cuda/norm.cuh"
 #include "ggml-cuda/opt-step-adamw.cuh"
 #include "ggml-cuda/opt-step-sgd.cuh"
@@ -2218,6 +2221,38 @@ static void ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
     }
 }
 
+// GPUs without __dp4a: k-quant weights times a batch of fp32 columns (more than the few-vector kernels of mmv-nodp4a.cuh
+// handle, a few hundred at most)
+// dequantize tiles of the weights in shared memory instead of the whole matrix in global memory before cuBLAS
+// (mm-nodp4a.cuh). Columns may span dims 1-3 of src1/dst when they are contiguous there. Returns false if not covered.
+static bool ggml_cuda_mul_mat_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
+    const int cc = ggml_cuda_info().devices[ctx.device].cc;
+    const int type_id = src0->type == GGML_TYPE_Q4_K ? 0 : src0->type == GGML_TYPE_Q5_K ? 1 : -1;
+    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A || type_id < 0 || src1->type != GGML_TYPE_F32) {
+        return false;
+    }
+    const int64_t K = src0->ne[0], M = src0->ne[1];
+    const int64_t N = src1->ne[1]*src1->ne[2]*src1->ne[3];
+    const bool cols_contiguous =
+        src1->nb[2] == src1->nb[1]*src1->ne[1] && src1->nb[3] == src1->nb[2]*src1->ne[2] &&
+        dst->nb[2]  == dst->nb[1]*dst->ne[1]   && dst->nb[3]  == dst->nb[2]*dst->ne[2];
+    const bool covered = src0->ne[2] == 1 && src0->ne[3] == 1 && K % mm_nodp4a::QK == 0 &&
+        N > mmv_nodp4a::MAX_N && N <= mm_nodp4a::MAX_N && M <= INT_MAX && K <= INT_MAX && cols_contiguous &&
+        src0->nb[0] == ggml_type_size(src0->type) && src1->nb[0] == sizeof(float) && dst->nb[0] == sizeof(float) &&
+        (uintptr_t) src0->data % 16 == 0 && src0->nb[1] % 16 == 0 &&
+        (uintptr_t) src1->data % 16 == 0 && src1->nb[1] % 16 == 0 && dst->nb[1] % sizeof(float) == 0;
+    if (!covered) {
+        return false;
+    }
+    const int nsm = ggml_cuda_info().devices[ctx.device].nsm;
+    const int S = mm_nodp4a::splits((int) M, (int) N, (int) K, nsm);
+    ggml_cuda_pool_alloc<float> partial(ctx.pool(), S > 1 ? (size_t) S*M*N : 1);
+    mm_nodp4a::launch(type_id, src0->data, (const float *) src1->data, (float *) dst->data, partial.get(), (int) M, (int) N, (int) K,
+                      src0->nb[1], src1->nb[1] / sizeof(float), dst->nb[1] / sizeof(float), nsm, ctx.stream());
+    CUDA_CHECK(cudaGetLastError());
+    return true;
+}
+
 // returns true if a scaled matmul applied its weight scale in-kernel (mmvq/mmq epilogue or cuBLASLt fp8 fold),
 // so the caller can skip the separate ggml_cuda_op_mul_mat_scale pass
 static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
@@ -2275,6 +2310,11 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
     }
     if (src1->type == GGML_TYPE_F32 && ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, ne11, /*mul_mat_id =*/ false)) {
         ggml_cuda_mul_mat_f(ctx, src0, src1, nullptr, dst);
+        return false;
+    }
+    // GPUs without __dp4a: above the few-vector kernels of mmv-nodp4a.cuh the fp32-activation tile kernel replaces MMVQ,
+    // whose q8_1 activations can shift batch logits by up to ~0.6
+    if (!use_mmq_few && ggml_cuda_mul_mat_nodp4a(ctx, src0, src1, dst)) {
         return false;
     }
     if (!use_mmq_few && ggml_cuda_should_use_mmvq(src0->type, cc, ne11)) {
@@ -3546,7 +3586,8 @@ static bool ggml_cuda_graph_set_enabled(ggml_backend_cuda_context * cuda_ctx, co
     ggml_cuda_graph * graph = cuda_ctx->cuda_graph(graph_key);
 
     if (graph->instances.empty()) {
-        if (ggml_cuda_info().devices[cuda_ctx->device].cc < GGML_CUDA_CC_VOLTA) {
+        static const bool graphs_pre_volta = getenv("GGML_CUDA_GRAPHS_PRE_VOLTA") != nullptr;  // measurement switch
+        if (ggml_cuda_info().devices[cuda_ctx->device].cc < GGML_CUDA_CC_VOLTA && !graphs_pre_volta) {
             if (!graph->disable_due_to_gpu_arch && ggml_cuda_graph_debug_enabled()) {
                 GGML_LOG_DEBUG("%s: disabling CUDA graphs due to GPU architecture\n", __func__);
             }
