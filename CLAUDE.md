@@ -1,5 +1,14 @@
 @AGENTS.md
 
+## このフォークでの例外ルール
+
+このリポジトリは upstream (ggml-org/llama.cpp) に PR を出さないフォークである。AGENTS.md のうち PR・issue・upstream への投稿に関するルールは適用しない。
+
+- `m10-opt` ブランチと `m10/*` ブランチへの `git commit` は、確認なしで行ってよい。それ以外のブランチ (master を含む) への commit は確認する
+- `git push`、`gh pr` / `gh issue` などの外部への書き込みは、引き続き必ず確認する
+- t120h-m10 の電源操作 (`experiments/m10/pause.sh` / `resume.sh`) は確認なしで行ってよい。他のサーバの電源には触れない
+- M10 最適化実験は [experiments/m10/PROTOCOL.md](experiments/m10/PROTOCOL.md) に従う。ユーザが「中断して」「再開して」と言ったら、PROTOCOL.md の「中断と再開」の手順を行う
+
 ## レポート作成ルール
 
 - レポートはプロジェクトルート以下の `report` ディレクトリに作成する
