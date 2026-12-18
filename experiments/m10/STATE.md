@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
 - status: running (2026-12-18 再開。ユーザが AC 抜き挿し + iLO で電源投入)
-- current_base: baseline (FA perf は途中で打ち切り。FA を比べるときは quick で取り直す)
-- 次にやること: resume.sh -> Qwen3-8B Q4_0 / Q4_K_M、Qwen3-4B Q8_0 のダウンロードを再開 (電源 OFF で止まった。`~/models/bench` で `curl -sSL --http1.1 -C - --retry 5 -o <file> <url>`。URL: https://huggingface.co/bartowski/Qwen_Qwen3-8B-GGUF/resolve/main/Qwen_Qwen3-8B-Q4_0.gguf , https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf , https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf) -> m10/nodp4a-port (b8d4824f1) を full で計測 (`bench.sh nodp4a-port` を worktree か checkout して実行) -> keep なら m10-opt に merge。その後 cuda-graphs (env で +4.8% を確認済み) を既定 ON にする施策へ。8B/4B の DL が終わっていれば baseline2 も取る
+- current_base: nodp4a-port (251d459fc 相当。results/nodp4a-port。FA perf は baseline と同じ絞った条件)
+- 次にやること: mmvq-params (sweep_mmvq.sh は m10/mmvq-params ブランチ。m10-opt に rebase してから実行。Q4_K/Q5_K/Q6_K の n=1 は nodp4a カーネルが受けるので、対象は Q4_0/Q8_0/IQ 型と n=2-8)。8B/4B の DL 完了後に baseline2 を取る
 
 ## 施策表
 
@@ -11,7 +11,7 @@
 | # | id | 施策 | 狙い | status | 結果 |
 |---|---|---|---|---|---|
 | 0 | baseline | 素の状態 (m10-opt 先頭) | - | done | TinyLlama (GPU2) pp512 435.9 / tg128 36.93, Qwen3.6-35B-A3B (GPU4-7) pp512 84.8 / tg128 11.12。8B/4B は DL 中で未計測 |
-| 0.5 | nodp4a-port | sacroferno/llama-cpp-nodp4a-opt の 02 パッチ (mmv/mm/fattn-dec nodp4a, Q4_K/Q5_K/Q6_K, q8_0 KV) を移植。ブランチ m10/nodp4a-port に commit 済み (テストケース未移植) | tg, pp (Q4_K), 長文 tg | provisional-keep | n=1 だけ新カーネルにした版 (b8d4824f1) で TinyLlama tg +61%、Qwen3.6-35B-A3B pp +18.5%、tg 変化なし。最初の版は n=2-8 で最大 -46% 悪化したので修正。full 計測は未実施。FA dec (q8_0, GQA 4/8) は perf の対象ケースが無く未評価。詳細 results/nodp4a-n1-targeted/summary.md |
+| 0.5 | nodp4a-port | sacroferno/llama-cpp-nodp4a-opt の 02 パッチ (mmv/mm/fattn-dec nodp4a, Q4_K/Q5_K/Q6_K, q8_0 KV) を移植。ブランチ m10/nodp4a-port に commit 済み (テストケース未移植) | tg, pp (Q4_K), 長文 tg | keep | full 計測 (results/nodp4a-port): TinyLlama tg128 36.93 -> 59.70 (+61.7%)、pp512 +0.9%。Qwen3.6-35B-A3B pp512 84.76 -> 101.03 (+19.2%)、tg128 +0.6%。正しさテストは全部 OK。MUL_MAT_ID に最大 -13% が出たが、パッチの対象外の型でも出ており、再計測で baseline と同じ値に戻ったので測定のばらつきと判断 (MMID perf は run 間で +-10% 程度ぶれる)。FA dec (q8_0) は perf 対象ケースが無く未評価 |
 | 1 | mmvq-params | MMVQ の Maxwell 用パラメータ表 (nwarps, rows_per_block) を sweep | tg | todo | |
 | 2 | cuda-graphs | CUDA graphs を cc 5.x で有効化 (nodp4a-port の env `GGML_CUDA_GRAPHS_PRE_VOLTA=1` で計測できる) | tg | todo | |
 | 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | todo | |
