@@ -17,13 +17,13 @@
 | 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | revert | nodp4a の fp32 カーネルを Q4_0/Q8_0 に広げた (ブランチ m10/mmvq-fp32)。正しさ OK だが m=4096 k=14336 n=1 で q4_0 549 -> 753 us、q8_0 998 -> 1448 us と MMVQ (施策 1 の 2:4) より遅い。K 型は施策 0.5 で対応済み |
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | keep (0.5 で移植済み) | nodp4a の FA デコードカーネル (q8_0 KV, GQA 4/8, D 128/256) を無効にした版 (ブランチ m10/fa-dec-off) と A/B。tg128@d4096 kv=q8_0: Qwen3-4B Q8_0 +17.6%、Qwen3-8B Q4_0 +15.3% / Q4_K_M +12.7%、Qwen3.6-35B-A3B +9.0%、TinyLlama (D=64 で対象外) +-0。results/fa-dec-q8-ab |
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | keep | Maxwell で MUL_MAT_ID の MMVQ 上限を 8 に (MXFP4 / Q8_0 は従来値: 32 expert / m=2880 の mxfp4 n=8 が -12%、q8_0 も -5% だったため)。A/B (results/mmid-batch-ab): Qwen3.6-35B-A3B pp8 +28.4% (2 組とも +23-34%)、dense は変化なし。op perf: n=8 で q4_0 +35%、q6_K +39%、q4_K +16% など。正しさ OK |
-| 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
-| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
-| 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
-| 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
+| 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | done | 結果はメモ (2026-12-19 moe-profile) |
 | 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
+| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
+| 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
+| 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
@@ -34,6 +34,13 @@
 | 20 | mmvq-ncols-sweep | Maxwell 表の ncols_dst 2-8 (今は既定の 4/2 warps) を sweep。mmid-batch と並列スロットに効く (Fable 深掘り 2) | 小バッチ、MoE pp8 | todo | |
 
 ## メモ
+
+- 2026-12-19 moe-profile (35B-A3B、4 GPU、m10-opt = mmid-batch 時点): 寸法は 40 層 (GDN 30 + attention 10)、256 expert / 8 使用、n_ff_exp 512、hidden 2048、vocab 248320。型: expert gate/up は Q4_K、down は Q5_K (4 層は Q6_K)、attention・GDN・shared expert・output・token_embd はすべて Q8_0、router と ssm_alpha/beta は F32。
+  - tg (nsys、graphs off、1 トークン約 65 ms、約 1480 カーネル): Q8_0 dense MMVQ 49% (約 32 ms、約 2.0 GB/token で 63 GB/s)、Q5_K expert down (MMVQ ids、k=512 で small_k、1 warp 32 レーン中 8 レーンしか働かない) 21% (13.8 ms、15 GB/s)、Q4_K expert gate/up 13% (43 GB/s)、GDN 4%、F32 mul_mat_vec_f 3%、Q6_K down 2%、quantize_q8_1 1.4%、他の小 op 約 5%。CUDA graphs は効いている (252 回再利用、warmup reset 4 回)
+  - pp2048 の -ub sweep: 256 = 82.0、512 = 96.8、1024 = 109.4、2048 = 117.7 t/s。expert あたりの列数で律速、MoE で -ub を下げる 12 (pipeline-pp) は逆効果なので 13 の後ろに下げた (dense 専用)
+  - pp512 (nsys): cuBLAS sgemm (Q8_0 dense を dequantize して SGEMM) 31%、mm_nodp4a の expert タイル計 約 27%、GDN 6.6%、dequantize q8_0 4.5%、get_rows 3.7%、FA 2.1%
+  - 判断: tg は 16 (mmv-nodp4a-ids) を最優先に繰り上げ。次の伸びしろは Q8_0 dense (49%、帯域の 76%) と MoE pp (MMQ 7)
+  - 既知の問題 (施策前から): test-backend-ops -o MUL_MAT が m10-opt でも GGML_ASSERT(convert_func != nullptr) (ggml-cuda.cu:1980、cuBLAS 経路) で落ちる。nvfp4 型など。MUL_MAT の正しさ確認は落ちる箇所の手前まで (1139 件 OK) で比べる
 
 - 2026-12-19: ユーザ許可: 計測が進んだら (特に moe-profile、MoE 限定 MMQ の結果が出たら) Fable に深掘りを再依頼してよい。Claude の判断で最大 3 回 (使用回数: 0/3)
 
