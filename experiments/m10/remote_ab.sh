@@ -11,7 +11,7 @@ DB=$3
 mkdir -p "$OUT"
 ARGS=${AB_ARGS:--p 512 -n 128}
 
-GPUS1="1 2 3 9 10 11"          # single-GPU runs (GPU0 runs hot)
+GPUS1="2 6 10 14"              # single-GPU runs, one per board (3 per board went over 90 C)
 GROUPS4="4,5,6,7 12,13,14,15"  # 4-GPU runs
 MODELS1="$HOME/.cache/llama.cpp/TheBloke_TinyLlama-1.1B-Chat-v1.0-GGUF_tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
 $HOME/models/bench/Qwen_Qwen3-8B-Q4_0.gguf

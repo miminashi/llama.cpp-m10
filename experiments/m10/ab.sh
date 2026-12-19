@@ -1,6 +1,6 @@
 #!/bin/bash
 # Paired llama-bench A/B on t120h-m10: A = a git ref (the base), B = the current working tree.
-# Both builds run on the same GPUs (6 single GPUs, 2 groups of 4), the summary gives per-GPU ratios B/A.
+# Both builds run on the same GPUs (4 single GPUs, one per board, and 2 groups of 4), the summary gives per-GPU ratios B/A.
 # Usage: ab.sh <label> <base_ref>   (env AB_ARGS / AB_SKIP4 are passed to remote_ab.sh)
 #   results go to experiments/m10/results/<label>-ab/
 # Exit codes: 0 = ok, 1 = sync/build failed, 3 = aborted (GPU too hot)
