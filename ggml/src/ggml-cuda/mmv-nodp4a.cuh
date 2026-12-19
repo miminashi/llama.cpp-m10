@@ -287,6 +287,67 @@ static __global__ void __launch_bounds__(256) mv_xs(const uint8_t * __restrict__
     }
 }
 
+// mv_xs for MUL_MAT_ID with one token: blockIdx.y is the expert slot c, the weights are those of expert ids[c].
+// With few super-blocks per row (nb < 4) the 4 lane groups of a warp split into GS groups per row, so that a warp
+// computes 4/GS row sets at once and no lane group idles.
+template <typename T, int R, int GS>
+static __global__ void __launch_bounds__(256) mv_ids(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                    const int32_t * __restrict__ ids, int nrows, int nb, int64_t row_stride,
+                                                    int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride) {
+    extern __shared__ float xs[];
+    const int c = blockIdx.y;
+    const int id = ids[c];
+    y += (int64_t) c*y_stride;
+    if (id < 0) {
+        // a negative id skips the expert, its rows of the result are zero
+        const int rows_per_block = blockDim.y*(4/GS)*R;
+        for (int k = threadIdx.y*32 + threadIdx.x; k < rows_per_block; k += blockDim.x*blockDim.y) {
+            const int row = blockIdx.x*rows_per_block + k;
+            if (row < nrows) y[row] = 0.f;
+        }
+        return;
+    }
+    W += (int64_t) id*expert_stride;
+    x += (int64_t) (c % nx)*x_stride;
+    for (int k = (threadIdx.y*32 + threadIdx.x)*4; k < nb*QK; k += blockDim.x*blockDim.y*4) {
+        *(float4 *) &xs[(k / QK)*XSB + xpad(k % QK)] = __ldg((const float4 *) (x + k));
+    }
+    __syncthreads();
+    const int lane = threadIdx.x, s = lane >> 3, p = lane & 7;
+    const int row0 = ((blockIdx.x * blockDim.y + threadIdx.y) * (4/GS) + s / GS) * R;
+    int lo, hi; T::xoff(p, lo, hi);
+    float acc[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) acc[r] = 0.f;
+    for (int i = s % GS; i < nb; i += GS) {
+        float xl[16], xh[16];
+        const float4 * pl = (const float4 *) &xs[i*XSB + xpad(lo)];
+        const float4 * ph = (const float4 *) &xs[i*XSB + xpad(hi)];
+#pragma unroll
+        for (int t = 0; t < 4; t++) {
+            const float4 a = pl[t], b = ph[t];
+            xl[4*t] = a.x; xl[4*t+1] = a.y; xl[4*t+2] = a.z; xl[4*t+3] = a.w;
+            xh[4*t] = b.x; xh[4*t+1] = b.y; xh[4*t+2] = b.z; xh[4*t+3] = b.w;
+        }
+        float sl = 0.f, sh = 0.f;
+#pragma unroll
+        for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
+#pragma unroll
+        for (int r = 0; r < R; r++) {
+            if (row0 + r < nrows) {
+                acc[r] += T::dot(W + (int64_t) (row0 + r)*row_stride + (int64_t) i*T::bytes, p, xl, xh, sl, sh);
+            }
+        }
+    }
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+        float a = acc[r];
+#pragma unroll
+        for (int o = 8*GS/2; o > 0; o >>= 1) a += __shfl_xor_sync(0xffffffff, a, o);
+        if ((lane & (8*GS - 1)) == 0 && row0 + r < nrows) y[row0 + r] = a;
+    }
+}
+
 template <int N> struct xs_access {
     const float * b; int lo, hi;  // b: super-block of this lane group in the chunk of vector 0
     __device__ __forceinline__ float l(int j, int i) const { return b[j*4*XSB + xpad(lo + (i & ~3)) + (i & 3)]; }
@@ -375,6 +436,40 @@ static inline void launch(int type_id, const void * W, const float * x, float * 
         case 1: mv<q5_K, ROWS_PER_WARP><<<grid, block, 0, stream>>>(w, x, y, nrows, nb, row_stride); break;
         case 2: mv<q6_K, ROWS_PER_WARP><<<grid, block, 0, stream>>>(w, x, y, nrows, nb, row_stride); break;
     }
+}
+
+// MUL_MAT_ID with one token: for expert slot c in [0, nchannels) y_c = W[ids[c]] x_(c % nx).
+// Same requirements as launch(); x_stride, y_stride in floats, expert_stride in bytes.
+template <int GS>
+static inline void launch_ids_impl(int type_id, const uint8_t * w, const float * x, float * y, const int32_t * ids, int nrows, int nb,
+                                   int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
+                                   cudaStream_t stream) {
+    constexpr int rows_per_block = XS_WARPS_PER_BLOCK*(4/GS)*XS_ROWS_PER_WARP;
+    const dim3 block(32, XS_WARPS_PER_BLOCK), grid((nrows + rows_per_block - 1) / rows_per_block, nchannels);
+    const size_t xs_bytes = (size_t) nb*XSB*sizeof(float);
+    switch (type_id) {
+        case 0: mv_ids<q4_K, XS_ROWS_PER_WARP, GS><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride); break;
+        case 1: mv_ids<q5_K, XS_ROWS_PER_WARP, GS><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride); break;
+        case 2: mv_ids<q6_K, XS_ROWS_PER_WARP, GS><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride); break;
+    }
+}
+
+static inline bool launch_ids(int type_id, const void * W, const float * x, float * y, const int32_t * ids, int nrows, int ncols,
+                              int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
+                              cudaStream_t stream) {
+    const int nb = ncols / QK;
+    if ((size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
+        return false;
+    }
+    const uint8_t * w = (const uint8_t *) W;
+    if (nb >= 4) {
+        launch_ids_impl<4>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, stream);
+    } else if (nb >= 2) {
+        launch_ids_impl<2>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, stream);
+    } else {
+        launch_ids_impl<1>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, stream);
+    }
+    return true;
 }
 
 // N vectors (2..MAX_N); same requirements as launch(), x_stride/y_stride in floats, x_stride a multiple of 4
