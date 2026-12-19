@@ -42,7 +42,7 @@
   - 判断: tg は 16 (mmv-nodp4a-ids) を最優先に繰り上げ。次の伸びしろは Q8_0 dense (49%、帯域の 76%) と MoE pp (MMQ 7)
   - 既知の問題 (施策前から): test-backend-ops -o MUL_MAT が m10-opt でも GGML_ASSERT(convert_func != nullptr) (ggml-cuda.cu:1980、cuBLAS 経路) で落ちる。nvfp4 型など。MUL_MAT の正しさ確認は落ちる箇所の手前まで (1139 件 OK) で比べる
 
-- 2026-12-19: ユーザ許可: 計測が進んだら (特に moe-profile、MoE 限定 MMQ の結果が出たら) Fable に深掘りを再依頼してよい。Claude の判断で最大 3 回 (使用回数: 0/3)
+- 2026-12-19: ユーザ許可: 計測が進んだら (特に moe-profile、MoE 限定 MMQ の結果が出たら) Fable に深掘りを再依頼してよい。Claude の判断で最大 3 回 (使用回数: 1/3、1 回目は moe-profile の結果で依頼)
 
 - 2026-12-19: Fable 深掘り 2 (「深掘りの余地: なし」で調査は終了): MMQ は cc 5.0 で pascal_older 設定に落ち、48 KB の共有メモリにも収まり、コードの抜けは無い。ソフト DP4A でも MoE の Q4_0/Q8_0/Q6_K は今のソート経路の 1.3-3 倍の見込み、Q4_K は同等以下。mxfp4 (32 expert, m=2880) の n=8 退行は「expert 数が少なく行列が大きいとソート経路が列をまとめられる」ためで実在 (再計測でも -12%)。GDN 層の主要部は既に融合済み、1 トークン約 1200 カーネルと推定 (前回の 1600-2000 は過大)。moe-profile では matvec の固定費か小 op かを見る (GGML_SCHED_DEBUG=2 でノード列も取れる)
 
