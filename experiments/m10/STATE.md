@@ -20,8 +20,17 @@
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化 | tg | todo | |
 | 7 | mmq | MMQ を Maxwell で有効化 (pascal-older 設定) | pp (MoE) | todo | |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
+| 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
+| 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
+| 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
+| 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
+| 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
+| 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
+| 15 | mmid-nodp4a | MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
 
 ## メモ
+
+- 2026-12-19: Fable に追加施策を相談。見立て: dp4a-sw は +10-15% が上限で見込み薄、mmq は dense pp に効かず MoE ソート経路の回避だけが価値 (mmid-nodp4a のほうが Maxwell 向き)、fusion は +0-3%。最大の伸びしろは複数 GPU の並列化 (pipeline-pp, sm-tensor)
 
 - 2026-12-13: ユーザから [sacroferno/llama-cpp-nodp4a-opt](https://github.com/sacroferno/llama-cpp-nodp4a-opt) (MIT) を教えてもらった。02 は施策 2 (graphs, `GGML_CUDA_GRAPHS_PRE_VOLTA=1` で opt-in)、3 (mmvq-fp32 相当)、4 (fa-vec-q8 相当) を含む。移植を先に評価し、3 と 4 はその結果で要否を決める。03 (recurrent fusion) と 05 (H2D staging) も後で候補にする
 - mmvq-params (施策 1) は 02 が扱わない型 (Q4_0, Q8_0, IQ など) 向けに続ける。sweep 用の一時コードは m10/mmvq-params に WIP commit 済み (`experiments/m10/sweep_mmvq.sh`)
