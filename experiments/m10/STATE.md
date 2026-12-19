@@ -39,6 +39,8 @@
 
 ## メモ
 
+- 2026-12-19 sm-tensor の GPU 数 ramp (Qwen3.6-35B-A3B、m10-opt 2fe5c3a97、GGML_CUDA_ALLREDUCE=none、-r 2、tools/ramp.sh で iLO 電力と GPU 温度を監視、results/sm-tensor-ramp): tensor の pp512 / tg128 / 最大電力 = 4 GPU 113.7 / 24.4 / 391 W、6: 108.3 / 22.3 / 410、8: 106.2 / 19.5 / 449、10: 105.9 / 18.8 / 486、12: 103.6 / 16.8 / 525、15: 101.4 / 14.3 / 566 W。layer は 4 GPU 100.6 / 16.6、15 GPU 99.5 / 16.7 (574 W)。tensor 4 GPU はボード 0-3 / 4-7 / 8-11 で tg 24.4 / 24.4 / 24.6 と揃う (先の 20.55 は外れ値)。35B は 4 GPU tensor が最速 (15 GPU layer 比 tg +46%、pp +14%)。GPU を増やすと allreduce が増えて遅くなる。電源 1 系統でも 15 GPU で 574 W までで、800 W に余裕あり
+
 - 2026-12-19 Fable 計測後 1 (「深掘りの余地: なし」): 小 op の固定費は約 5% で、tg の主役は Q8_0 dense (49%) と Q5_K down (21%)。pp512 で expert 経路は約 31% (前回推定 6 割の半分) なので 18 と 7 の期待値を下げ、7 (MoE 限定 MMQ) はこのモデルでは expert が Q4_K/Q5_K なのでほぼ 0 として後ろへ。fusion (6) は mv_ids と排他で +1% 未満なので最後へ。Q8_0 dense の pp は逆量子化 + SGEMM のままが妥当 (9 はこのモデルに効かない)。GDN の pp はトークン順次カーネルで、fp32 チャンク版は工数 L なので見送り。量子化の選び直し (出力層 Q4_K、dense が K 型の GGUF、tg +5-20%) と MoE で -ub 2048 (pp +22% 実測) は運用の判断なのでユーザに報告する。mv_ids には src0 の 16 byte 整列検査を足す
 
 - 2026-12-19 moe-profile (35B-A3B、4 GPU、m10-opt = mmid-batch 時点): 寸法は 40 層 (GDN 30 + attention 10)、256 expert / 8 使用、n_ff_exp 512、hidden 2048、vocab 248320。型: expert gate/up は Q4_K、down は Q5_K (4 層は Q6_K)、attention・GDN・shared expert・output・token_embd はすべて Q8_0、router と ssm_alpha/beta は F32。

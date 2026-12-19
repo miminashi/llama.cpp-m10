@@ -1,0 +1,24 @@
+== N=4 GPUs=0,1,2,3
+N=4 max_power=391 W max_temp=83C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        113.71 ± 0.39 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         24.40 ± 0.25 |
+== N=6 GPUs=0,1,2,3,4,5
+N=6 max_power=410 W max_temp=83C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        108.27 ± 2.14 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         22.32 ± 0.42 |
+== N=8 GPUs=0,1,2,3,4,5,6,7
+N=8 max_power=449 W max_temp=85C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        106.21 ± 0.82 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         19.54 ± 0.63 |
+== N=10 GPUs=0,1,2,3,4,5,6,7,8,9
+N=10 max_power=486 W max_temp=86C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        105.90 ± 0.06 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         18.77 ± 0.70 |
+== N=12 GPUs=0,1,2,3,4,5,6,7,8,9,10,11
+N=12 max_power=525 W max_temp=86C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        103.63 ± 0.82 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         16.83 ± 0.70 |
+== N=15 GPUs=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+N=15 max_power=566 W max_temp=86C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        101.41 ± 0.66 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         14.27 ± 0.61 |
