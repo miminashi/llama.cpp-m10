@@ -8,7 +8,7 @@ H=t120h-m10
 SSH="ssh -o ConnectTimeout=5 -o BatchMode=yes"
 
 if $SSH $H true 2>/dev/null; then
-    $SSH $H 'pkill -f "[b]uild/bin/llama-bench"; pkill -f "[b]uild/bin/test-backend-ops"; pkill -x nvidia-smi; pkill -f "[m]10-bench/remote_bench.sh"; true'
+    $SSH $H 'pkill -f "/[l]lama-bench"; pkill -f "/[l]lama-perplexity"; pkill -f "/[l]lama-speculative"; pkill -f "/[t]est-backend-ops"; pkill -x nvidia-smi; pkill -f "[m]10-bench/remote_bench.sh"; true'
     if $SSH $H 'pgrep -f "[b]in/llama-server" >/dev/null'; then
         echo "llama-server is running on $H. Not powering off." >&2
         $SSH $H 'ps -o pid,etime,args -p $(pgrep -d, -f "[b]in/llama-server")' >&2

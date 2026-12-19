@@ -49,6 +49,7 @@
   2. `experiments/m10/pause.sh` (ジョブ停止 -> ロック解放 -> 電源 OFF)
   3. STATE.md の `status` を `paused` にし、途中の施策と次にやることを書いて commit
   4. 「PAUSED」と報告する (これで /goal の条件が満たされて止まる)
+  - 2026-12-19 ユーザ指示: 「中断してください」は GPU の走行の中断と t120h-m10 のシャットダウンだけを意味する。GPU を使わない作業 (コードを書く、レポート、Fable への相談など) は続ける。サブエージェントが GPU を使っているときは、それも止めるよう伝える
 - ユーザが「再開して」と言ったら、または /goal を起動したときに STATE.md が `paused` なら:
   1. `experiments/m10/resume.sh` (電源 ON -> SSH 待ち -> ロック -> GPU 確認)
   2. STATE.md の `status` を `running` にして、書いてある「次にやること」から続ける
