@@ -18,8 +18,9 @@
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | keep (0.5 で移植済み) | nodp4a の FA デコードカーネル (q8_0 KV, GQA 4/8, D 128/256) を無効にした版 (ブランチ m10/fa-dec-off) と A/B。tg128@d4096 kv=q8_0: Qwen3-4B Q8_0 +17.6%、Qwen3-8B Q4_0 +15.3% / Q4_K_M +12.7%、Qwen3.6-35B-A3B +9.0%、TinyLlama (D=64 で対象外) +-0。results/fa-dec-q8-ab |
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | todo | |
 | 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
+| 7 | mmq | MMQ を Maxwell で有効化。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
-| 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応 fp32 タイルカーネル (同期なし)。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
+| 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
 | 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
@@ -28,10 +29,12 @@
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | todo | |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
-| 7 | mmq | MMQ を Maxwell で有効化 (pascal-older 設定) | pp (MoE) | todo | |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
+| 19 | lm-head | 出力層 (lm_head) の型を確認し、Q6_K なら mmv-nodp4a の Q6_K を詰める (42 -> 51 GB/s 目標)。出力層だけ Q4_K に再量子化する運用も比較 (Fable 深掘り 1) | tg (+3-6% 推定) | todo | |
 
 ## メモ
+
+- 2026-12-19: Fable 深掘り 1: #18 は mm-nodp4a タイルの流用だと今のソート経路 +20% 程度にとどまる (BN=16/32 が共有メモリで占有率不足)。先に 1 行変更で試せる MoE 限定 MMQ (7) を 14 の直後に移した。moe-profile では -p 2048 -ub 256,512,1024,2048 の sweep も取る (ub が大きいほど速ければ MoE で -ub を下げるパイプライン案は逆効果)。fusion のゲートは「cc 5.x で MUL_MAT かつ Q4_K/Q5_K/Q6_K のときだけ融合しない」、nodp4a の適用条件を共通関数にする。lm_head (推定 tg の約 15%) を 19 として追加
 
 - 2026-12-19: ユーザから「施策の順番の変更は Claude の判断でよい」と許可を得た。Fable 第 3 回を踏まえ 14 -> 12 -> 18 -> 16 -> 6 -> 13 -> 9 -> 10 -> 11 -> 17 -> 15 -> 7 -> 8 にした (MoE pp の伸びしろが最大、fusion は型の制限が要り利得小)
 
