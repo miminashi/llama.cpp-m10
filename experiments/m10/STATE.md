@@ -2,7 +2,7 @@
 
 - status: running (2026-12-19 15:53 JST 再開)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: sm-tensor (13): dense (8B、4B) を 4 GPU で -sm layer と -sm tensor を比べる
+- 次にやること: -sm tensor を GPU 数を増やして計測 (電源 1 系統で最大 800 W。iLO の値を見ながら 4 -> 6 -> 8 ... と増やし 750 W 超で止める)。その後、量子化の選び直し (ユーザ依頼)
 
 ## 施策表
 
@@ -24,7 +24,7 @@
 | 23 | nodp4a-ceiling | mmv-nodp4a (K 型 fp32) が上限 76 GB/s の 67% で止まる理由を調べて詰める (命令数か、ロードの並びか)。Q4_K dense と mv_ids の両方に効く | K 型 dense tg、MoE tg | revert | Fable 計測後 2 の命令モデル (シフト系が律速) を q4_K で検証 (branch m10/nodp4a-ceiling、GPU2 op perf)。(a) シフトをマスクに置き換え x を 2 のべき乗で事前スケール: 正しさ OK、dense 4096x4096 186 -> 188 us、14336x4096 629 -> 634 (変化なし)、mv_ids 158 -> 149 (-6%、tg では約 1%)。(b) マスクしたニブルを 2^23 の仮数部に OR して引く (I2F なし): 704 us と 9% 遅く、上位ニブルが仮数部からはみ出して結果も誤り。命令モデルは外れで、fp32 方式の Q4_K は約 51 GB/s が実質の上限と判断 |
 | 24 | q8-mmvq-load | Q8_0 MMVQ のロードを 32 bit 整列ロード + funnelshift にしてロード命令を減らす (今 63 GB/s、上限 76) | Q8_0 tg、35B tg (Q8_0 dense が 49%) | revert | branch m10/q8-mmvq-load。vec_dot_q8_0_q8_1 の重みを 32 bit 整列ロード 3 回 + funnelshift (Maxwell のみ)。正しさ OK。GPU2 op perf (q8_0 4096x14336): 分岐あり n=1 1003 -> 951 us (-5%) だが n=2/4/8 は +8/+37/+37% 遅い。分岐なし (w + (sh ? 2 : 1)) では n=1 -2.7%、n=2-8 は +0.5-5% 遅い。tg への効果は 1% 程度で採用基準に届かない |
 | 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | revert | branch m10/mmid-fp32-tile。mm_ids_helper (タイル幅 8) + mvn の ids 版 (重みをレジスタで逆量子化、8 列の活性化を 4 super-block ずつ共有メモリへ) を MUL_MAT_ID のバッチ (Q4_K / Q5_K) に使い、同期なし。正しさ 1518 件 OK。速度 (GPU2、q4_K、128 expert m=768): R=4/WP=4 で n=32 5.5 -> 42.5 ms、n=512 29.6 -> 221 ms (8 倍遅い)。R=1/WP=32 で n=32 13.7 ms、n=512 66.6 ms (2.3-2.5 倍遅い)。原因は 1 タイルの活性化 (8 列 x k) を行ブロックの数 (768/32 = 24 回) だけ読み直すこと。直すには 1 ブロックが expert の全行を回るなどの作り直しが要り、工数 L。いったん保留 |
-| 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
+| 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | keep (実行時オプション) | コード変更なし。GPU4-7、GGML_CUDA_ALLREDUCE=none (NCCL なしのビルド)、-fa 1 -r 3。Qwen3-8B Q4_K_M: pp512 66.9 -> 207.9、tg128 9.55 -> 25.04。Qwen3-4B Q8_0: pp512 121.2 -> 359.3、tg128 14.07 -> 27.43。Qwen3.6-35B-A3B (-r 2): pp512 89.9 -> 113.3、tg128 16.64 -> 20.55。perplexity (wikitext-2 test、-c 512 --chunks 20): 8B 10.9835 / 10.9833、35B 6.6353 / 6.6347 (layer / tensor) で一致。MoE にも効く (Fable と以前の経験に反する) |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
 | 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
