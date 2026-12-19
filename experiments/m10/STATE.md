@@ -2,7 +2,7 @@
 
 - status: running (2026-12-19 15:53 JST 再開)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: nodp4a-ceiling (23)。Fable に計測後 2 回目の深掘りを依頼してから着手
+- 次にやること: q8-mmvq-load (24): Q8_0 MMVQ の重みを 32 bit 整列ロード + funnelshift で読む
 
 ## 施策表
 
@@ -21,7 +21,7 @@
 | 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | keep | 1 トークンの MUL_MAT_ID (Q4_K / Q5_K) を mmv-nodp4a の mv_ids で計算。nb < 4 ではレーンの組を行ごとに分ける。Q6_K は MMVQ より 20% 遅いので対象外。A/B (results/mmv-nodp4a-ids-ab): Qwen3.6-35B-A3B tg128 +10.5% (2 組とも +9.4-11.7%)、他モデルは変化なし。op perf: Q4_K ids n=1 -13〜-15%。MUL_MAT_ID 1518 件 OK |
 | 21 | mmv-nodp4a-sweep | mmv-nodp4a (mv_xs / mv_ids) の XS_ROWS_PER_WARP と XS_WARPS_PER_BLOCK を sweep。fp32 系は約 50 GB/s で頭打ちで、占有率 (256 スレッド + 共有メモリ) が原因の可能性 (Fable 計測後 1) | MoE tg、K 型 dense tg (+5-10% 推定) | revert | 一時フック (branch m10/mmv-nodp4a-sweep) で R x W を 15 通り sweep (GPU2、op perf)。今の R=4 / W=8 がどの形状でも最速か同等: q4_K 4096x4096 は 4,8 = 188 us に対し 2,8 = 205、4,4 = 271、1,8 = 263、4,2 = 520。mv_ids も 4,8 = 158 us が最速 (4,4 = 161、8,4 = 166)。ブロックを小さくすると遅くなり、占有率仮説は外れ。k=14336 は共有メモリに入らず mv 経路 (R=4, W=2) で、R/W に依らず約 650 us |
 | 22 | bw-ceiling | 読み出し専用の帯域上限を測る (単純な読み出しカーネル)。68 GB/s 付近なら Q8_0 MMVQ のロード改善 (32 bit ロード + funnelshift) は見送り | 判断材料 | done | experiments/m10/tools/bw.cu (uint4 の __ldg 読み出し、512 MB)。GPU2 / GPU6 とも 76.1 GB/s で頭打ち (128 スレッド x 160 ブロック以上でほぼ到達)。今の到達率: Q8_0 MMVQ 63 GB/s = 83%、mmv-nodp4a Q4_K 51 GB/s = 67%、Q5_K k=14336 約 47 GB/s、Q6_K 約 42 GB/s。K 型 fp32 系の伸びしろの方が大きい |
-| 23 | nodp4a-ceiling | mmv-nodp4a (K 型 fp32) が上限 76 GB/s の 67% で止まる理由を調べて詰める (命令数か、ロードの並びか)。Q4_K dense と mv_ids の両方に効く | K 型 dense tg、MoE tg | todo | |
+| 23 | nodp4a-ceiling | mmv-nodp4a (K 型 fp32) が上限 76 GB/s の 67% で止まる理由を調べて詰める (命令数か、ロードの並びか)。Q4_K dense と mv_ids の両方に効く | K 型 dense tg、MoE tg | revert | Fable 計測後 2 の命令モデル (シフト系が律速) を q4_K で検証 (branch m10/nodp4a-ceiling、GPU2 op perf)。(a) シフトをマスクに置き換え x を 2 のべき乗で事前スケール: 正しさ OK、dense 4096x4096 186 -> 188 us、14336x4096 629 -> 634 (変化なし)、mv_ids 158 -> 149 (-6%、tg では約 1%)。(b) マスクしたニブルを 2^23 の仮数部に OR して引く (I2F なし): 704 us と 9% 遅く、上位ニブルが仮数部からはみ出して結果も誤り。命令モデルは外れで、fp32 方式の Q4_K は約 51 GB/s が実質の上限と判断 |
 | 24 | q8-mmvq-load | Q8_0 MMVQ のロードを 32 bit 整列ロード + funnelshift にしてロード命令を減らす (今 63 GB/s、上限 76) | Q8_0 tg、35B tg (Q8_0 dense が 49%) | todo | |
 | 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
