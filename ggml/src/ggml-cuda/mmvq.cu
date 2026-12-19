@@ -313,6 +313,10 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc) {
         if (cc >= GGML_CUDA_CC_TURING) {
             return get_mmvq_mmid_max_batch_turing_plus(type);
         }
+        // Maxwell: the sorted cuBLAS fallback dequantizes all experts and needs a stream sync, MMVQ is faster up to 8 tokens
+        if (cc < GGML_CUDA_CC_PASCAL) {
+            return MMVQ_MAX_BATCH_SIZE;
+        }
         return get_mmvq_mmid_max_batch_pascal_older(type);
     }
 
@@ -502,6 +506,8 @@ static constexpr __device__ int get_mmvq_mmid_max_batch_for_device() {
     return MMVQ_MAX_BATCH_SIZE;
 #elif !defined(GGML_USE_MUSA) && __CUDA_ARCH__ >= GGML_CUDA_CC_TURING
     return get_mmvq_mmid_max_batch_turing_plus(type);
+#elif !defined(GGML_USE_MUSA) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ < GGML_CUDA_CC_PASCAL
+    return MMVQ_MAX_BATCH_SIZE;
 #else
     return get_mmvq_mmid_max_batch_pascal_older(type);
 #endif
