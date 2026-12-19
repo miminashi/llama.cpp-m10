@@ -19,6 +19,7 @@
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | todo | |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化 | tg | todo | |
 | 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
+| 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
 | 7 | mmq | MMQ を Maxwell で有効化 (pascal-older 設定) | pp (MoE) | todo | |
@@ -27,13 +28,13 @@
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
 | 15 | mmid-nodp4a | MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
-| 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | todo | |
 
 ## メモ
 
 - 2026-12-19: Fable の追加調査 (-sm tensor と MoE): -sm tensor は expert を AXIS_1/AXIS_0 で全 GPU に薄く割り (expert 並列ではない)、層あたり 2-3 回の allreduce (1 トークン 80-150 回、レイテンシ律速) と router 等の重複起動が乗る。K 量子化の n_ff_exp=768 は最大 3 分割。35B-A3B の tg 67 ms/token のうち重み読みは約 48%、残りは起動・小 op・同期と推定され、-sm tensor では得にならない見込み。MoE には fusion (gate/up 融合と shared expert 融合が Maxwell で無効) が主要施策、次に ids 対応 nodp4a matvec、同期なし MUL_MAT_ID (MoE pp のパイプライン化の前提)。expert 並列、-ot による分散、GPU 数の増加は勧めない
 
+- 2026-12-19: ユーザ了承で 16 mmv-nodp4a-ids を 14 moe-profile の直後に繰り上げた
 - 2026-12-19: ユーザ了承のうえ順序を入れ替えた: 6 fusion -> 14 moe-profile -> 12 pipeline-pp -> 13 sm-tensor -> 7 mmq -> 8 dp4a-sw -> 9 -> 10 -> 11 -> 15。施策表は上から順に進める
 
 - 2026-12-19: Fable に追加施策を相談。見立て: dp4a-sw は +10-15% が上限で見込み薄、mmq は dense pp に効かず MoE ソート経路の回避だけが価値 (mmid-nodp4a のほうが Maxwell 向き)、fusion は +0-3%。最大の伸びしろは複数 GPU の並列化 (pipeline-pp, sm-tensor)
