@@ -2,7 +2,7 @@
 
 - status: running (2026-12-19 再開。電源 1 系統のあいだは NCCL の計測を最大 8 GPU、多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: nccl-sweep (29) を N=4 / 8 で
+- 次にやること: mvxs-gs (30): 先に op perf (n=1、k=512/256、q8_0 と q4_K)
 
 ## 施策表
 
@@ -27,7 +27,7 @@
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | keep (実行時オプション) | コード変更なし。GPU4-7、GGML_CUDA_ALLREDUCE=none (NCCL なしのビルド)、-fa 1 -r 3。Qwen3-8B Q4_K_M: pp512 66.9 -> 207.9、tg128 9.55 -> 25.04。Qwen3-4B Q8_0: pp512 121.2 -> 359.3、tg128 14.07 -> 27.43。Qwen3.6-35B-A3B (-r 2): pp512 89.9 -> 113.3、tg128 16.64 -> 20.55。perplexity (wikitext-2 test、-c 512 --chunks 20): 8B 10.9835 / 10.9833、35B 6.6353 / 6.6347 (layer / tensor) で一致。MoE にも効く (Fable と以前の経験に反する) |
 | 25 | tp-p2p-nsys | -sm tensor: GGML_CUDA_P2P=1 を試す (同じ PLX 配下の peer copy、perplexity で確認) と、nsys の cuda_api_sum で N=4 / 15 のホスト発行の比率を測る (Fable: GPU を増やすと遅くなる主因は 1 スレッドが台数に比例した CUDA 呼び出しを発行すること) | -sm tensor | todo | |
 | 28 | tp-nccl | NCCL をソースから sm_50 向けにビルドし (NVCC_GENCODE)、llama.cpp を NCCL ありで再ビルド。-sm tensor の N=4 / 8 で none 経路と速度・perplexity を比べる (ユーザ依頼) | -sm tensor | done (要注意) | NCCL v2.32.7 を NVCC_GENCODE=sm_50 でビルドでき、動いた (build-nccl、GGML_CUDA_ALLREDUCE=nccl)。35B-A3B tensor pp512 / tg128: N=4 118.7 / 26.9 (none 比 +4% / +10%)、N=8 123.1 / 26.7、N=12 120.0 / 23.4。N=15 の開始直後にサーバ本体と iLO がともに応答しなくなった (最後の iLO 値 471 W、3 秒ごと)。電源 1 系統での瞬間的な過負荷を疑う。results/sm-tensor-nccl |
-| 29 | nccl-sweep | NCCL_DEBUG=INFO で転送路 (P2P / SHM) を確認し、NCCL_ALGO (Tree/Ring)、NCCL_PROTO (LL/Simple) を N=4 / 8 で sweep。電源 1 系統のあいだは N<=8 | -sm tensor | todo | |
+| 29 | nccl-sweep | NCCL_DEBUG=INFO で転送路 (P2P / SHM) を確認し、NCCL_ALGO (Tree/Ring)、NCCL_PROTO (LL/Simple) を N=4 / 8 で sweep。電源 1 系統のあいだは N<=8 | -sm tensor | done | results/nccl-sweep。転送はボード内も含めすべて SHM/direct (P2P なし)。35B-A3B tensor pp512 / tg128 (-r 2): N=4 既定 118.9 / 26.9、LL 114.0 / 27.9、Simple 117.4 / 26.8、Ring 121.6 / 27.9、Tree 118.6 / 26.9、P2P_LEVEL=SYS 118.8 / 27.0。N=8 既定 121.3 / 26.6、**LL 118.8 / 31.5**、Simple 123.3 / 26.8、Ring 122.5 / 26.8、Tree 119.4 / 24.4、P2P_LEVEL=SYS 121.4 / 21.9。LL+Ring は N=4 103.9 / 23.4、N=8 86.5 / 25.3 と悪化。N=8 LL の PPL 5.8352 (元 5.8361)。最速は N=8 + NCCL_PROTO=LL (15 GPU layer の 16.7 に対し tg +89%) |
 | 30 | mvxs-gs | dense の mv_xs に mv_ids と同じ GS (nb<4 でレーン組を行ごとに分ける) を入れる。tensor 分割で k=2048/N になると nb=2 でレーンが半分空転する。先に op perf (n=1、k=512/256、q8_0 と q4_K) で確認 | K 型 dense の tensor tg | todo | |
 | 26 | tp-star-allreduce | ggml_backend_cuda_comm_try_allreduce_butterfly に小さいテンソル用のスター型 allreduce (N-1 台から 1 台へコピー、足すカーネル 1 回、配り戻し) を実装。今の none 経路は ADD のたびにグラフ実行を通る | -sm tensor tg (+10-20% 推定) | drop | NCCL が動くので取り下げ (Fable 5 回目) |
 | 27 | tp-issue-threads | meta backend の GPU ごとの発行を別スレッドに分ける (ggml-backend-meta.cpp の for j < n_backends) | -sm tensor の N>4 | todo | |
