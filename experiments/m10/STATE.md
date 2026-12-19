@@ -18,17 +18,19 @@
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | keep (0.5 で移植済み) | nodp4a の FA デコードカーネル (q8_0 KV, GQA 4/8, D 128/256) を無効にした版 (ブランチ m10/fa-dec-off) と A/B。tg128@d4096 kv=q8_0: Qwen3-4B Q8_0 +17.6%、Qwen3-8B Q4_0 +15.3% / Q4_K_M +12.7%、Qwen3.6-35B-A3B +9.0%、TinyLlama (D=64 で対象外) +-0。results/fa-dec-q8-ab |
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | todo | |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化 | tg | todo | |
+| 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
+| 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
+| 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
 | 7 | mmq | MMQ を Maxwell で有効化 (pascal-older 設定) | pp (MoE) | todo | |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
-| 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
-| 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
-| 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
 | 15 | mmid-nodp4a | MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
 
 ## メモ
+
+- 2026-12-19: ユーザ了承のうえ順序を入れ替えた: 6 fusion -> 14 moe-profile -> 12 pipeline-pp -> 13 sm-tensor -> 7 mmq -> 8 dp4a-sw -> 9 -> 10 -> 11 -> 15。施策表は上から順に進める
 
 - 2026-12-19: Fable に追加施策を相談。見立て: dp4a-sw は +10-15% が上限で見込み薄、mmq は dense pp に効かず MoE ソート経路の回避だけが価値 (mmid-nodp4a のほうが Maxwell 向き)、fusion は +0-3%。最大の伸びしろは複数 GPU の並列化 (pipeline-pp, sm-tensor)
 
