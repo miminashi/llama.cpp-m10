@@ -2,7 +2,7 @@
 
 - status: running (2026-12-19 再開。電源 1 系統のあいだは NCCL の計測を最大 8 GPU、多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: mvxs-gs (30): 先に op perf (n=1、k=512/256、q8_0 と q4_K)
+- 次にやること: spec-verify-cost (31)。PoC (33) はサブエージェントが worktree の m10/spec-overlap で実装中 (GPU 4-8 を使用)
 
 ## 施策表
 
@@ -28,7 +28,7 @@
 | 25 | tp-p2p-nsys | -sm tensor: GGML_CUDA_P2P=1 を試す (同じ PLX 配下の peer copy、perplexity で確認) と、nsys の cuda_api_sum で N=4 / 15 のホスト発行の比率を測る (Fable: GPU を増やすと遅くなる主因は 1 スレッドが台数に比例した CUDA 呼び出しを発行すること) | -sm tensor | todo | |
 | 28 | tp-nccl | NCCL をソースから sm_50 向けにビルドし (NVCC_GENCODE)、llama.cpp を NCCL ありで再ビルド。-sm tensor の N=4 / 8 で none 経路と速度・perplexity を比べる (ユーザ依頼) | -sm tensor | done (要注意) | NCCL v2.32.7 を NVCC_GENCODE=sm_50 でビルドでき、動いた (build-nccl、GGML_CUDA_ALLREDUCE=nccl)。35B-A3B tensor pp512 / tg128: N=4 118.7 / 26.9 (none 比 +4% / +10%)、N=8 123.1 / 26.7、N=12 120.0 / 23.4。N=15 の開始直後にサーバ本体と iLO がともに応答しなくなった (最後の iLO 値 471 W、3 秒ごと)。電源 1 系統での瞬間的な過負荷を疑う。results/sm-tensor-nccl |
 | 29 | nccl-sweep | NCCL_DEBUG=INFO で転送路 (P2P / SHM) を確認し、NCCL_ALGO (Tree/Ring)、NCCL_PROTO (LL/Simple) を N=4 / 8 で sweep。電源 1 系統のあいだは N<=8 | -sm tensor | done | results/nccl-sweep。転送はボード内も含めすべて SHM/direct (P2P なし)。35B-A3B tensor pp512 / tg128 (-r 2): N=4 既定 118.9 / 26.9、LL 114.0 / 27.9、Simple 117.4 / 26.8、Ring 121.6 / 27.9、Tree 118.6 / 26.9、P2P_LEVEL=SYS 118.8 / 27.0。N=8 既定 121.3 / 26.6、**LL 118.8 / 31.5**、Simple 123.3 / 26.8、Ring 122.5 / 26.8、Tree 119.4 / 24.4、P2P_LEVEL=SYS 121.4 / 21.9。LL+Ring は N=4 103.9 / 23.4、N=8 86.5 / 25.3 と悪化。N=8 LL の PPL 5.8352 (元 5.8361)。最速は N=8 + NCCL_PROTO=LL (15 GPU layer の 16.7 に対し tg +89%) |
-| 30 | mvxs-gs | dense の mv_xs に mv_ids と同じ GS (nb<4 でレーン組を行ごとに分ける) を入れる。tensor 分割で k=2048/N になると nb=2 でレーンが半分空転する。先に op perf (n=1、k=512/256、q8_0 と q4_K) で確認 | K 型 dense の tensor tg | todo | |
+| 30 | mvxs-gs | dense の mv_xs に mv_ids と同じ GS (nb<4 でレーン組を行ごとに分ける) を入れる。tensor 分割で k=2048/N になると nb=2 でレーンが半分空転する。先に op perf (n=1、k=512/256、q8_0 と q4_K) で確認 | K 型 dense の tensor tg | revert | branch m10/mvxs-gs。op perf (n=1) は nb<4 で速くなった (q4_K 2048x256 22.1->10.3 us、8192x512 82.8->53.5、q5_K 2048x256 36.6->12.7)、nb>=4 は同じ。test-backend-ops 30 OK。モデル全体 (tensor N=4 NCCL、GPU 0-3、65C 以下に冷えてから交互 2 周) は差なし: UD 27.0/27.2 -> 27.1/27.0、v2 30.1/30.2 -> 30.1/30.0、8B 26.8/26.8 -> 26.7/26.7。results/mvxs-gs |
 | 31 | spec-verify-cost | 投機の検証コスト c(n) = n / pp_n * tg を llama-bench -p 1,2,3,4,5,8 で測る (tensor N=4 NCCL_PROTO=LL と layer)。tensor の c(2) <= 1.4 かつ c(3) <= 1.7 なら 32 へ、c(2) >= 1.6 なら中止 (ユーザ提案、Fable 相談) | 判断材料 | todo | |
 | 32 | spec-mtp | Qwen3.6-35B-A3B-MTP で --spec-type draft-mtp、K=0..3 を llama-server で計測 (code / prose / tool の 3 種 prompt、temp 0、256 token)。平均 +15% 以上で採用、+5% 未満で不採用 | tg (1 推論) | todo | 31 が go のとき |
 | 33 | spec-overlap-poc | 別 GPU の小型ドラフト (Qwen3.5 0.8B 等、vocab 互換が条件) を先行させ、target の検証と重ねる PoC (PEARL 型、新 example 400-600 行)。先に 31 の c(n) と、llama-speculative-simple で小型ドラフトの受理率 a を測る。計測値は見込みの算出に使う (式 (E + p) / (c(k+1) + p))。2026-12-19 ユーザ指示で PoC は実装する (計測結果で中止しない)。最小版: greedy、1 seq、k=1-3、重ねなしとの A/B、出力が target 単体の greedy と一致すること | tg (1 推論) | todo | 31 の後。ユーザ指示で実施確定 |
@@ -47,6 +47,9 @@
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
+
+- 2026-12-20 v2 (Q8_0 dense を Q4_K にした再量子化版) は NCCL tensor N=4 で pp512 119.0 / tg128 30.1 (元のモデル 118.9 / 27.0、tg +11%)。none 経路での v2 の低下 (84.6 / 21.2) は none 経路の問題だった。PPL は 5.8778 (元 5.8361、+0.7%)。NCCL tensor で運用するなら v2 の型構成が候補 (正規の量子化で作り直すのが前提)
+- 2026-12-20 #30 の計測で、待機中の GPU 0/1 は 59-62C あり、続けて計測すると 86C に達して tg が 27 -> 21 に落ちた。A/B は 65C 以下に冷えるのを待って交互に行う
 
 - 2026-12-19 Fable 5 回目 (「もうこれ以上無い」): NCCL は allreduce を ncclGroupStart / ncclAllReduce x N / ncclGroupEnd で出すので、none 経路 (N=8 で 1 回 150 前後の CUDA 呼び出し) よりホスト発行が大幅に少ない。最適 N は 4 (電力あたり) か 8 (pp +4%)、N>8 の利点は無い。15 GPU の電源断は定常電力では説明できず、ncclCommInitAll の全 rank 同時初期化や NCCL カーネルの spin による瞬間負荷と、PSU 保護停止を疑う。1 系統のあいだは NCCL を N<=8 に制限し、多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を 1 秒周期で記録する。iLO ログ: 2026-12-19 21:45 JST に iLO の時計がリセットされ「Server power restored」「Server reset」(全給電の喪失と自動復帰)
 
