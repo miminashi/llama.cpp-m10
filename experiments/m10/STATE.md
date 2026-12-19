@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
-- status: stopped (安全柵: 2026-12-19 NCCL 15 GPU の計測開始直後に t120h-m10 と iLO が応答しなくなった。ユーザに電源の確認を依頼中)
+- status: running (2026-12-19 再開。電源 1 系統のあいだは NCCL の計測を最大 8 GPU、多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: -sm tensor を GPU 数を増やして計測 (電源 1 系統で最大 800 W。iLO の値を見ながら 4 -> 6 -> 8 ... と増やし 750 W 超で止める)。その後、量子化の選び直し (ユーザ依頼)
+- 次にやること: nccl-sweep (29) を N=4 / 8 で
 
 ## 施策表
 
