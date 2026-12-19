@@ -6,7 +6,7 @@ mkdir -p $OUT
 for N in "$@"; do
   G=$(seq -s, 0 $((N-1)))
   echo "== N=$N GPUs=$G" | tee -a $OUT/log.txt
-  ssh t120h-m10 "cd ~/llama.cpp-m10 && CUDA_VISIBLE_DEVICES=$G GGML_CUDA_ALLREDUCE=none timeout 1500 ./build/bin/llama-bench -m ~/models/bench/$M.gguf -ngl 99 -fa 1 -sm ${SM:-tensor} -p 512 -n 128 -r 2 -o md 2>&1" > $OUT/bench_$N.txt &
+  ssh t120h-m10 "cd ~/llama.cpp-m10 && CUDA_VISIBLE_DEVICES=$G GGML_CUDA_ALLREDUCE=${AR:-none} NCCL_DEBUG=${NCCL_DEBUG:-WARN} timeout 1500 ./${BIN:-build}/bin/llama-bench -m ~/models/bench/$M.gguf -ngl 99 -fa 1 -sm ${SM:-tensor} -p 512 -n 128 -r 2 -o md 2>&1" > $OUT/bench_$N.txt &
   SP=$!; MAX=0; TMAX=0; ABORT=0
   while kill -0 $SP 2>/dev/null; do
     W=$($P 2>/dev/null); [[ "$W" =~ ^[0-9]+$ ]] || W=0

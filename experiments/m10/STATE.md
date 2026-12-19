@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: running (2026-12-19 15:53 JST 再開)
+- status: stopped (安全柵: 2026-12-19 NCCL 15 GPU の計測開始直後に t120h-m10 と iLO が応答しなくなった。ユーザに電源の確認を依頼中)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 次にやること: -sm tensor を GPU 数を増やして計測 (電源 1 系統で最大 800 W。iLO の値を見ながら 4 -> 6 -> 8 ... と増やし 750 W 超で止める)。その後、量子化の選び直し (ユーザ依頼)
 
@@ -26,7 +26,7 @@
 | 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | revert | branch m10/mmid-fp32-tile。mm_ids_helper (タイル幅 8) + mvn の ids 版 (重みをレジスタで逆量子化、8 列の活性化を 4 super-block ずつ共有メモリへ) を MUL_MAT_ID のバッチ (Q4_K / Q5_K) に使い、同期なし。正しさ 1518 件 OK。速度 (GPU2、q4_K、128 expert m=768): R=4/WP=4 で n=32 5.5 -> 42.5 ms、n=512 29.6 -> 221 ms (8 倍遅い)。R=1/WP=32 で n=32 13.7 ms、n=512 66.6 ms (2.3-2.5 倍遅い)。原因は 1 タイルの活性化 (8 列 x k) を行ブロックの数 (768/32 = 24 回) だけ読み直すこと。直すには 1 ブロックが expert の全行を回るなどの作り直しが要り、工数 L。いったん保留 |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | keep (実行時オプション) | コード変更なし。GPU4-7、GGML_CUDA_ALLREDUCE=none (NCCL なしのビルド)、-fa 1 -r 3。Qwen3-8B Q4_K_M: pp512 66.9 -> 207.9、tg128 9.55 -> 25.04。Qwen3-4B Q8_0: pp512 121.2 -> 359.3、tg128 14.07 -> 27.43。Qwen3.6-35B-A3B (-r 2): pp512 89.9 -> 113.3、tg128 16.64 -> 20.55。perplexity (wikitext-2 test、-c 512 --chunks 20): 8B 10.9835 / 10.9833、35B 6.6353 / 6.6347 (layer / tensor) で一致。MoE にも効く (Fable と以前の経験に反する) |
 | 25 | tp-p2p-nsys | -sm tensor: GGML_CUDA_P2P=1 を試す (同じ PLX 配下の peer copy、perplexity で確認) と、nsys の cuda_api_sum で N=4 / 15 のホスト発行の比率を測る (Fable: GPU を増やすと遅くなる主因は 1 スレッドが台数に比例した CUDA 呼び出しを発行すること) | -sm tensor | todo | |
-| 28 | tp-nccl | NCCL をソースから sm_50 向けにビルドし (NVCC_GENCODE)、llama.cpp を NCCL ありで再ビルド。-sm tensor の N=4 / 8 で none 経路と速度・perplexity を比べる (ユーザ依頼) | -sm tensor | todo | |
+| 28 | tp-nccl | NCCL をソースから sm_50 向けにビルドし (NVCC_GENCODE)、llama.cpp を NCCL ありで再ビルド。-sm tensor の N=4 / 8 で none 経路と速度・perplexity を比べる (ユーザ依頼) | -sm tensor | done (要注意) | NCCL v2.32.7 を NVCC_GENCODE=sm_50 でビルドでき、動いた (build-nccl、GGML_CUDA_ALLREDUCE=nccl)。35B-A3B tensor pp512 / tg128: N=4 118.7 / 26.9 (none 比 +4% / +10%)、N=8 123.1 / 26.7、N=12 120.0 / 23.4。N=15 の開始直後にサーバ本体と iLO がともに応答しなくなった (最後の iLO 値 471 W、3 秒ごと)。電源 1 系統での瞬間的な過負荷を疑う。results/sm-tensor-nccl |
 | 26 | tp-star-allreduce | ggml_backend_cuda_comm_try_allreduce_butterfly に小さいテンソル用のスター型 allreduce (N-1 台から 1 台へコピー、足すカーネル 1 回、配り戻し) を実装。今の none 経路は ADD のたびにグラフ実行を通る | -sm tensor tg (+10-20% 推定) | todo | |
 | 27 | tp-issue-threads | meta backend の GPU ごとの発行を別スレッドに分ける (ggml-backend-meta.cpp の for j < n_backends) | -sm tensor の N>4 | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |

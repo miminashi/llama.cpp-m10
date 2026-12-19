@@ -1,0 +1,14 @@
+== N=4 GPUs=0,1,2,3
+N=4 max_power=377 W max_temp=67C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        118.70 ± 0.08 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         26.93 ± 0.16 |
+== N=8 GPUs=0,1,2,3,4,5,6,7
+N=8 max_power=440 W max_temp=74C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        123.09 ± 0.44 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         26.73 ± 0.81 |
+== N=12 GPUs=0,1,2,3,4,5,6,7,8,9,10,11
+N=12 max_power=546 W max_temp=78C
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           pp512 |        120.01 ± 0.69 |
+| qwen35moe 35B.A3B Q4_K - Medium |  20.81 GiB |    34.66 B | CUDA       |  99 | tensor |   1 |           tg128 |         23.36 ± 1.38 |
+== N=15 GPUs=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+N=15 max_power=471 W max_temp=78C
