@@ -14,8 +14,11 @@
 2. `git switch -c m10/<id> m10-opt`
 3. 実装する。変更は小さく、1 施策 1 論点にする。ggml-cuda の既存パターンに従う。cc 5.x 以外の経路は変えない (`__CUDA_ARCH__ < 600` / `cc < GGML_CUDA_CC_PASCAL` で囲む)
 4. `git commit` (確認不要。CLAUDE.md の例外ルール)
-5. `experiments/m10/bench.sh <id>` を実行する。時間がかかる (15-30 分) ので run_in_background で動かし、完了通知を待つ
-   - まず `quick` モード (正しさ + op perf) で見込みを確かめ、見込みがあれば full を回してよい
+5. `experiments/m10/bench.sh <id> quick` (正しさ + op perf、GPU2) と、`experiments/m10/ab.sh <id> m10-opt` (llama-bench の対比較) を実行する。時間がかかるので run_in_background で動かし、完了通知を待つ
+   - ab.sh は base (git ref) と作業ツリーを同じ GPU で交互に測る (1 GPU: GPU2/6/10/14 の 4 枚、4 GPU: GPU4-7 と 12-15)。GPU ごとの比 B/A を出すので、GPU の個体差が消える
+   - 引数を変えるときは `AB_ARGS="-ctk q8_0 -ctv q8_0 -p 0 -n 128 -d 4096"` のように渡す。`AB_SKIP4=1` で 4 GPU を省く
+   - ab.sh の実行中に ab.sh / remote_ab.sh を編集しない (bash が途中から読み直して壊れる)。スクラッチにコピーして実行するとよい
+   - 1 ボードで GPU を 3 枚同時に回すと 90°C を超える。同時に回すのは 1 ボード 1 枚まで (4 GPU 計測は除く)
 6. `python3 -I experiments/m10/summarize.py experiments/m10/results/<id> experiments/m10/results/<base>` で base と比べる。base は直前に keep した結果 (STATE.md の `current_base`)
 7. 判定 (下記) して、keep なら `git switch m10-opt && git merge --ff-only m10/<id>`、`current_base` を `<id>` にする。revert ならブランチはそのまま残して `git switch m10-opt`
 8. STATE.md の施策表に結果 (主な数値、keep/revert、理由 1 行) を書いて commit する
@@ -25,6 +28,8 @@
 
 - **必須**: bench.sh の exit code が 0 (ビルド成功、正しさテスト全件 OK、温度で中断していない)
 - **keep**: 狙った指標が +3% 以上、かつ改善幅が base の標準偏差の 2 倍以上。ほかの指標で -3% を超える悪化が無い
+  - ab.sh の結果では: 狙った指標の B/A 中央値が +3% 以上で、全 GPU で B/A > 0。ほかの指標の中央値が -3% を超えて悪化していない
+  - op perf の MUL_MAT_ID は run ごとに +-10-20% ぶれる。悪化に見えたら同じケースを数回測り直して判断する
 - **revert**: 上を満たさない。ただし狙った指標が +1-3% で悪化が無いものは `marginal` として記録し、まとめて再評価してよい
 - 正しさテストが落ちたら、直して再計測するのは 2 回まで。だめなら revert
 
