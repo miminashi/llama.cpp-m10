@@ -17,21 +17,23 @@
 | 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | revert | nodp4a の fp32 カーネルを Q4_0/Q8_0 に広げた (ブランチ m10/mmvq-fp32)。正しさ OK だが m=4096 k=14336 n=1 で q4_0 549 -> 753 us、q8_0 998 -> 1448 us と MMVQ (施策 1 の 2:4) より遅い。K 型は施策 0.5 で対応済み |
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | keep (0.5 で移植済み) | nodp4a の FA デコードカーネル (q8_0 KV, GQA 4/8, D 128/256) を無効にした版 (ブランチ m10/fa-dec-off) と A/B。tg128@d4096 kv=q8_0: Qwen3-4B Q8_0 +17.6%、Qwen3-8B Q4_0 +15.3% / Q4_K_M +12.7%、Qwen3.6-35B-A3B +9.0%、TinyLlama (D=64 で対象外) +-0。results/fa-dec-q8-ab |
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | todo | |
-| 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 | 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
-| 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
+| 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応 fp32 タイルカーネル (同期なし)。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
+| 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
+| 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
-| 7 | mmq | MMQ を Maxwell で有効化 (pascal-older 設定) | pp (MoE) | todo | |
-| 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
-| 15 | mmid-nodp4a | MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | todo | |
-| 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応 fp32 タイルカーネル (同期なし)。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
+| 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
+| 7 | mmq | MMQ を Maxwell で有効化 (pascal-older 設定) | pp (MoE) | todo | |
+| 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
 
 ## メモ
+
+- 2026-12-19: ユーザから「施策の順番の変更は Claude の判断でよい」と許可を得た。Fable 第 3 回を踏まえ 14 -> 12 -> 18 -> 16 -> 6 -> 13 -> 9 -> 10 -> 11 -> 17 -> 15 -> 7 -> 8 にした (MoE pp の伸びしろが最大、fusion は型の制限が要り利得小)
 
 - 2026-12-19: Fable 第 3 回: (1) 35B-A3B は 256 expert / n_ff_exp 512 / 40 層と推定 (要 gguf_dump 確認)。tg 65 ms の内訳推定: expert matvec 20 ms、dense matvec 14 ms、lm_head 7-9 ms、小 op 固定費 24 ms (1 トークン 1600-2000 カーネル)。(2) fusion を単純に有効化すると K 型 dense が nodp4a を外れて退行する。(3) MUL_MAT_ID のバッチ経路は dense SGEMM の 20-47% の効率 (perf ログで確定)、pp512 の約 6 割と推定。(4) dmon で 1 GPU 連続負荷の pclk は平均約 1060 MHz、1202 MHz は出ない (電力上限 53 W)。4 GPU の 35B は約 1137 MHz。(5) moe-profile では gguf_dump、GGML_CUDA_GRAPH_DEBUG の warmup reset 回数、nsys/nvprof のカーネル数、-b/-ub sweep を測る
 

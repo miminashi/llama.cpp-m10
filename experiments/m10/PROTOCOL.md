@@ -22,7 +22,7 @@
 6. `python3 -I experiments/m10/summarize.py experiments/m10/results/<id> experiments/m10/results/<base>` で base と比べる。base は直前に keep した結果 (STATE.md の `current_base`)
 7. 判定 (下記) して、keep なら `git switch m10-opt && git merge --ff-only m10/<id>`、`current_base` を `<id>` にする。revert ならブランチはそのまま残して `git switch m10-opt`
 8. STATE.md の施策表に結果 (主な数値、keep/revert、理由 1 行) を書いて commit する
-9. 次の施策へ。新しく思いついた施策は施策表の末尾に `todo` で足す
+9. 次の施策へ。新しく思いついた施策は施策表に `todo` で足す。施策の順番は、計測や調査の結果に応じて Claude の判断で入れ替えてよい (ユーザ許可済み)。入れ替えたら理由を STATE.md のメモに書く
 
 ## 判定基準
 
