@@ -19,11 +19,12 @@
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | keep | Maxwell で MUL_MAT_ID の MMVQ 上限を 8 に (MXFP4 / Q8_0 は従来値: 32 expert / m=2880 の mxfp4 n=8 が -12%、q8_0 も -5% だったため)。A/B (results/mmid-batch-ab): Qwen3.6-35B-A3B pp8 +28.4% (2 組とも +23-34%)、dense は変化なし。op perf: n=8 で q4_0 +35%、q6_K +39%、q4_K +16% など。正しさ OK |
 | 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | done | 結果はメモ (2026-12-19 moe-profile) |
 | 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
-| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
+| 21 | mmv-nodp4a-sweep | mmv-nodp4a (mv_xs / mv_ids) の XS_ROWS_PER_WARP と XS_WARPS_PER_BLOCK を sweep。fp32 系は約 50 GB/s で頭打ちで、占有率 (256 スレッド + 共有メモリ) が原因の可能性 (Fable 計測後 1) | MoE tg、K 型 dense tg (+5-10% 推定) | todo | |
+| 22 | bw-ceiling | 読み出し専用の帯域上限を測る (単純な読み出しカーネル)。68 GB/s 付近なら Q8_0 MMVQ のロード改善 (32 bit ロード + funnelshift) は見送り | 判断材料 | todo | |
 | 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
-| 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 | 13 | sm-tensor | -sm tensor を 1 ボード 4 GPU で計測 (Fable 案 3)。dense (8B) が対象。A3B MoE には効かない見込み (下のメモ)。3 GPU 以上は NCCL 必須、量子化 KV 不可 | multi-GPU tg | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
+| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
@@ -32,8 +33,11 @@
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
 | 19 | lm-head | 出力層 (lm_head) の型を確認し、Q6_K なら mmv-nodp4a の Q6_K を詰める (42 -> 51 GB/s 目標)。出力層だけ Q4_K に再量子化する運用も比較 (Fable 深掘り 1) | tg (+3-6% 推定) | todo | |
 | 20 | mmvq-ncols-sweep | Maxwell 表の ncols_dst 2-8 (今は既定の 4/2 warps) を sweep。mmid-batch と並列スロットに効く (Fable 深掘り 2) | 小バッチ、MoE pp8 | todo | |
+| 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
+
+- 2026-12-19 Fable 計測後 1 (「深掘りの余地: なし」): 小 op の固定費は約 5% で、tg の主役は Q8_0 dense (49%) と Q5_K down (21%)。pp512 で expert 経路は約 31% (前回推定 6 割の半分) なので 18 と 7 の期待値を下げ、7 (MoE 限定 MMQ) はこのモデルでは expert が Q4_K/Q5_K なのでほぼ 0 として後ろへ。fusion (6) は mv_ids と排他で +1% 未満なので最後へ。Q8_0 dense の pp は逆量子化 + SGEMM のままが妥当 (9 はこのモデルに効かない)。GDN の pp はトークン順次カーネルで、fp32 チャンク版は工数 L なので見送り。量子化の選び直し (出力層 Q4_K、dense が K 型の GGUF、tg +5-20%) と MoE で -ub 2048 (pp +22% 実測) は運用の判断なのでユーザに報告する。mv_ids には src0 の 16 byte 整列検査を足す
 
 - 2026-12-19 moe-profile (35B-A3B、4 GPU、m10-opt = mmid-batch 時点): 寸法は 40 層 (GDN 30 + attention 10)、256 expert / 8 使用、n_ff_exp 512、hidden 2048、vocab 248320。型: expert gate/up は Q4_K、down は Q5_K (4 層は Q6_K)、attention・GDN・shared expert・output・token_embd はすべて Q8_0、router と ssm_alpha/beta は F32。
   - tg (nsys、graphs off、1 トークン約 65 ms、約 1480 カーネル): Q8_0 dense MMVQ 49% (約 32 ms、約 2.0 GB/token で 63 GB/s)、Q5_K expert down (MMVQ ids、k=512 で small_k、1 warp 32 レーン中 8 レーンしか働かない) 21% (13.8 ms、15 GB/s)、Q4_K expert gate/up 13% (43 GB/s)、GDN 4%、F32 mul_mat_vec_f 3%、Q6_K down 2%、quantize_q8_1 1.4%、他の小 op 約 5%。CUDA graphs は効いている (252 回再利用、warmup reset 4 回)
