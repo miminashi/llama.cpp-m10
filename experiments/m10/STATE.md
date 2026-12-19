@@ -2,7 +2,7 @@
 
 - status: running (2026-12-19 15:53 JST 再開)
 - current_base: cuda-graphs (results/cuda-graphs。Qwen3-8B/4B 込み)
-- 次にやること: mmvq-fp32 (Q4_K/Q5_K/Q6_K は nodp4a カーネルで済。残りの Q4_0/Q8_0/IQ4_XS/MXFP4 の n=1 で fp32 FMA 版が MMVQ (2:4) に勝つかを見る)
+- 次にやること: bench.sh をスロット並列に対応 (スロット A: GPU2 + GPU4-7、スロット B: ボード 2/3 側) -> スロット B の基準を取る -> fa-vec-q8 と mmid-batch を並列に試す
 
 ## 施策表
 
@@ -14,7 +14,7 @@
 | 0.5 | nodp4a-port | sacroferno/llama-cpp-nodp4a-opt の 02 パッチ (mmv/mm/fattn-dec nodp4a, Q4_K/Q5_K/Q6_K, q8_0 KV) を移植。ブランチ m10/nodp4a-port に commit 済み (テストケース未移植) | tg, pp (Q4_K), 長文 tg | keep | full 計測 (results/nodp4a-port): TinyLlama tg128 36.93 -> 59.70 (+61.7%)、pp512 +0.9%。Qwen3.6-35B-A3B pp512 84.76 -> 101.03 (+19.2%)、tg128 +0.6%。正しさテストは全部 OK。MUL_MAT_ID に最大 -13% が出たが、パッチの対象外の型でも出ており、再計測で baseline と同じ値に戻ったので測定のばらつきと判断 (MMID perf は run 間で +-10% 程度ぶれる)。FA dec (q8_0) は perf 対象ケースが無く未評価 |
 | 1 | mmvq-params | MMVQ の Maxwell 用パラメータ表 (nwarps, rows_per_block) を sweep | tg | keep | 新しい表 MMVQ_PARAMETERS_MAXWELL (cc<600 の NVIDIA) で ncols_dst=1 を nwarps 2 / rows 4 にした (sweep: 4:1/4:2 既定に対し 2:4 がほぼ全型で最速か同等)。MUL_MAT n=1: q4_0 +41%、iq4_xs +39%、mxfp4 +25%、q8_0 +16.5%。Qwen3.6-35B-A3B tg128 11.19 -> 14.44 (+29.1%、MUL_MAT_ID n=1 の K 型が 337 -> 181 us)。TinyLlama は変化なし (Q4_K は nodp4a カーネルが受ける)。MUL_MAT_ID n>=8 の悪化は再計測でばらつきと確認。sweep_mmvq.sh のフックは削除済み (再 sweep するときは戻す) |
 | 2 | cuda-graphs | CUDA graphs を cc 5.x で有効化 (nodp4a-port の env `GGML_CUDA_GRAPHS_PRE_VOLTA=1` で計測できる) | tg | keep | cc 5.x で CUDA graphs を既定 ON (Pascal は env で opt-in のまま)。results/mmvq-params-full (graphs 無効の基準) 比で tg: TinyLlama +4.8%、Qwen3-8B Q4_0 +5.3% / Q4_K_M +2.8%、Qwen3-4B Q8_0 +5.4%、Qwen3.6-35B-A3B (4 GPU) +6.0%。pp +1.5-2.5% (35B は変化なし)。MUL_MAT_ID perf の悪化はこれまでと同じばらつき。途中で bench.sh の rsync が mtime を保つせいで再ビルドされない不具合を見つけて直した (235ab5353) |
-| 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | todo | |
+| 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | revert | nodp4a の fp32 カーネルを Q4_0/Q8_0 に広げた (ブランチ m10/mmvq-fp32)。正しさ OK だが m=4096 k=14336 n=1 で q4_0 549 -> 753 us、q8_0 998 -> 1448 us と MMVQ (施策 1 の 2:4) より遅い。K 型は施策 0.5 で対応済み |
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | todo | |
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | todo | |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化 | tg | todo | |
