@@ -1,0 +1,12 @@
+Qwen3.6-35B-A3B-UD-Q4_K_XL tensor:                   t/s          113.21 ± 0.56           24.46 ± 0.21 
+Qwen3.6-35B-A3B-UD-Q4_K_XL layer:                   t/s           97.74 ± 0.38           16.71 ± 0.20 
+Qwen3.6-35B-A3B-UD-Q4_K_XL ppl: 4.15.930.756 I Final estimate: PPL = 5.8361 +/- 0.13885
+35B-A3B-v1 tensor:                   t/s          113.36 ± 0.28           25.05 ± 0.26 
+35B-A3B-v1 layer:                   t/s           99.50 ± 0.01           17.72 ± 0.21 
+35B-A3B-v1 ppl: 4.13.780.737 I Final estimate: PPL = 5.8651 +/- 0.13978
+35B-A3B-v2 tensor:                   t/s           84.59 ± 1.39           21.15 ± 0.12 
+35B-A3B-v2 layer:                   t/s           70.18 ± 2.23           18.97 ± 1.28 
+35B-A3B-v2 ppl: 5.43.510.447 I Final estimate: PPL = 5.8778 +/- 0.14046
+35B-A3B-v3 tensor:                   t/s           83.91 ± 0.21           22.35 ± 1.38 
+35B-A3B-v3 layer:                   t/s           75.80 ± 0.18           18.26 ± 0.47 
+35B-A3B-v3 ppl: 5.31.286.656 I Final estimate: PPL = 5.8855 +/- 0.14029

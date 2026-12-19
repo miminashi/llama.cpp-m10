@@ -37,11 +37,13 @@
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | todo | |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
-| 19 | lm-head | 出力層 (lm_head) の型を確認し、Q6_K なら mmv-nodp4a の Q6_K を詰める (42 -> 51 GB/s 目標)。出力層だけ Q4_K に再量子化する運用も比較 (Fable 深掘り 1) | tg (+3-6% 推定) | todo | |
+| 19 | lm-head | 出力層 (lm_head) の型を確認し、Q6_K なら mmv-nodp4a の Q6_K を詰める (42 -> 51 GB/s 目標)。出力層だけ Q4_K に再量子化する運用も比較 (Fable 深掘り 1) | tg (+3-6% 推定) | done | results/requant-35b。下のメモ (2026-12-19 requant) |
 | 20 | mmvq-ncols-sweep | Maxwell 表の ncols_dst 2-8 (今は既定の 4/2 warps) を sweep。mmid-batch と並列スロットに効く (Fable 深掘り 2) | 小バッチ、MoE pp8 | todo | |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
+
+- 2026-12-19 requant (ユーザ依頼、Qwen3.6-35B-A3B、GPU4-7、-r 3、ppl は wikitext-2 test -c 512 --chunks 40 -sm tensor): llama-quantize --allow-requantize --tensor-type-file で全テンソルの型を明示し (同じ型はコピー)、一部だけ変更。Q8_0 から再量子化、imatrix なしなので正規の量子化より精度は悪めに出うる。pp512 / tg128 (tensor), pp512 / tg128 (layer), PPL: 元 113.2 / 24.46, 97.7 / 16.71, 5.8361。v1 (出力層だけ Q4_K) 113.4 / 25.05, 99.5 / 17.72, 5.8651 (+0.5%)。v2 (Q8_0 の dense 251 個を Q4_K) 84.6 / 21.15, 70.2 / 18.97, 5.8778。v3 (同 Q5_K、出力層は Q4_K) 83.9 / 22.35, 75.8 / 18.26, 5.8855。v1 は tg +2.4% (tensor) / +6% (layer) で ppl +0.5%。v2/v3 は dense が K 型になり pp が -25% (Q8_0 は dequant + cuBLAS、K 型は mm_nodp4a タイル)、tensor の tg も落ちるので不採用。1 回目は F32 の ssm_alpha/beta (60 個) を型指定から漏らして Q4_K にしてしまい、v1 が pp 83 まで落ちた (破棄して作り直し)
 
 - 2026-12-19 Fable (ユーザ依頼): -sm tensor が GPU を増やすほど遅くなる件。GGML_CUDA_ALLREDUCE=none は meta backend の allreduce_fallback (バタフライ、2 のべき乗でない N は足し込みと書き戻しが増える)。1 トークン 80-120 回の allreduce で、各回 GPU ごとにコピー 2-3 回と ADD グラフ 2-3 回を 1 スレッドが発行する。N=4 で 41 ms、N=15 で 70 ms/token、1 台増えるごとに約 2.6 ms 増え、ホストの発行が主因とみる。expert (n_ff_exp 512) は K 型の分割粒度 256 で 2 台にしか割れない。運用の最善は 4 GPU の tensor をボードごとに別インスタンスで動かすこと。25-27 を追加
 
