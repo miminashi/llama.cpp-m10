@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
 - status: running (2026-12-19 15:53 JST 再開)
-- current_base: cuda-graphs (results/cuda-graphs。Qwen3-8B/4B 込み)
-- 次にやること: mmid-batch (ブランチ m10/mmid-batch aff09960f 実装済み) を bench.sh quick + ab.sh (AB_ARGS="-p 4,8 -n 0") で計測。Fable に追加施策を相談中
+- current_base: mmid-batch (m10-opt。llama-bench は ab.sh で m10-opt と比べる)
+- 次にやること: moe-profile (14): gguf_dump で 35B-A3B の寸法と型、GGML_CUDA_GRAPH_DEBUG の warmup reset 回数、nsys/nvprof のカーネル別集計、GGML_SCHED_DEBUG=2 のノード数、-p 2048 -ub 256..2048 の sweep。結果が出たら Fable 深掘り (残り 3 回)
 
 ## 施策表
 
@@ -16,7 +16,7 @@
 | 2 | cuda-graphs | CUDA graphs を cc 5.x で有効化 (nodp4a-port の env `GGML_CUDA_GRAPHS_PRE_VOLTA=1` で計測できる) | tg | keep | cc 5.x で CUDA graphs を既定 ON (Pascal は env で opt-in のまま)。results/mmvq-params-full (graphs 無効の基準) 比で tg: TinyLlama +4.8%、Qwen3-8B Q4_0 +5.3% / Q4_K_M +2.8%、Qwen3-4B Q8_0 +5.4%、Qwen3.6-35B-A3B (4 GPU) +6.0%。pp +1.5-2.5% (35B は変化なし)。MUL_MAT_ID perf の悪化はこれまでと同じばらつき。途中で bench.sh の rsync が mtime を保つせいで再ビルドされない不具合を見つけて直した (235ab5353) |
 | 3 | mmvq-fp32 | MMVQ の内積を FP32 FMA で行う経路 (重みを float に展開) | tg | revert | nodp4a の fp32 カーネルを Q4_0/Q8_0 に広げた (ブランチ m10/mmvq-fp32)。正しさ OK だが m=4096 k=14336 n=1 で q4_0 549 -> 753 us、q8_0 998 -> 1448 us と MMVQ (施策 1 の 2:4) より遅い。K 型は施策 0.5 で対応済み |
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | keep (0.5 で移植済み) | nodp4a の FA デコードカーネル (q8_0 KV, GQA 4/8, D 128/256) を無効にした版 (ブランチ m10/fa-dec-off) と A/B。tg128@d4096 kv=q8_0: Qwen3-4B Q8_0 +17.6%、Qwen3-8B Q4_0 +15.3% / Q4_K_M +12.7%、Qwen3.6-35B-A3B +9.0%、TinyLlama (D=64 で対象外) +-0。results/fa-dec-q8-ab |
-| 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | todo | |
+| 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | keep | Maxwell で MUL_MAT_ID の MMVQ 上限を 8 に (MXFP4 / Q8_0 は従来値: 32 expert / m=2880 の mxfp4 n=8 が -12%、q8_0 も -5% だったため)。A/B (results/mmid-batch-ab): Qwen3.6-35B-A3B pp8 +28.4% (2 組とも +23-34%)、dense は変化なし。op perf: n=8 で q4_0 +35%、q6_K +39%、q4_K +16% など。正しさ OK |
 | 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | todo | |
 | 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
