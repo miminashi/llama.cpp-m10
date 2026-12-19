@@ -25,6 +25,10 @@ def main():
             continue
         for r in data:
             test = f"pp{r['n_prompt']}" if r['n_prompt'] else f"tg{r['n_gen']}"
+            if r.get('n_depth'):
+                test += f"@d{r['n_depth']}"
+            if r.get('type_k', 'f16') != 'f16':
+                test += f" kv={r['type_k']}"
             runs.setdefault((model, test), {}).setdefault(gpu, {})[v] = r['avg_ts']
     status = 'ABORTED' if os.path.exists(os.path.join(d, 'ABORTED')) else 'OK'
     print(f'status: {status}')

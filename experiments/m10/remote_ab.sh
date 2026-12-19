@@ -2,12 +2,14 @@
 # Runs on t120h-m10. Paired llama-bench A/B: every GPU runs both builds, so per-GPU offsets cancel in the ratio.
 # Half of the GPUs run A then B, the other half B then A, to balance drift (heat) over time.
 # Usage: remote_ab.sh <out_dir> <dir_A> <dir_B>
+# Env: AB_ARGS (llama-bench args, default "-p 512 -n 128"), AB_SKIP4=1 skips the 4-GPU model
 set -u
 
 OUT=$1
 DA=$2
 DB=$3
 mkdir -p "$OUT"
+ARGS=${AB_ARGS:--p 512 -n 128}
 
 GPUS1="1 2 3 9 10 11"          # single-GPU runs (GPU0 runs hot)
 GROUPS4="4,5,6,7 12,13,14,15"  # 4-GPU runs
@@ -41,7 +43,7 @@ run_one() {
         for m in "$@"; do
             [ -f "$m" ] || continue
             [ -f "$OUT/ABORTED" ] && return
-            CUDA_VISIBLE_DEVICES=$gpus "$d/build/bin/llama-bench" -m "$m" -ngl 99 -fa 1 -p 512 -n 128 -r 3 -o json \
+            CUDA_VISIBLE_DEVICES=$gpus "$d/build/bin/llama-bench" -m "$m" -ngl 99 -fa 1 $ARGS -r 3 -o json \
                 > "$OUT/${tag}_${v}_$(basename "$m" .gguf).json" 2> "$OUT/${tag}_${v}_$(basename "$m" .gguf).err"
         done
     done
@@ -55,6 +57,7 @@ for g in $GPUS1; do
 done
 wait $(jobs -p | grep -v -e "^$DMON$" -e "^$WATCH$")
 
+[ "${AB_SKIP4:-0}" = 1 ] && GROUPS4=""
 i=0
 for g in $GROUPS4; do
     [ $((i % 2)) -eq 0 ] && order="A B" || order="B A"

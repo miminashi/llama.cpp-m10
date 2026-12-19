@@ -1,7 +1,7 @@
 #!/bin/bash
 # Paired llama-bench A/B on t120h-m10: A = a git ref (the base), B = the current working tree.
 # Both builds run on the same GPUs (6 single GPUs, 2 groups of 4), the summary gives per-GPU ratios B/A.
-# Usage: ab.sh <label> <base_ref>
+# Usage: ab.sh <label> <base_ref>   (env AB_ARGS / AB_SKIP4 are passed to remote_ab.sh)
 #   results go to experiments/m10/results/<label>-ab/
 # Exit codes: 0 = ok, 1 = sync/build failed, 3 = aborted (GPU too hot)
 set -u
@@ -38,7 +38,8 @@ if [ $fail -ne 0 ]; then
     exit 1
 fi
 
-ssh $H "rm -rf ~/$REMOTE_OUT; bash ~/m10-bench/remote_ab.sh ~/$REMOTE_OUT ~/m10-ab-base ~/llama.cpp-m10"
+echo "llama-bench args: ${AB_ARGS:-default}" >> "$LOCAL_OUT/commit.txt"
+ssh $H "rm -rf ~/$REMOTE_OUT; AB_ARGS='${AB_ARGS:-}' AB_SKIP4=${AB_SKIP4:-0} bash ~/m10-bench/remote_ab.sh ~/$REMOTE_OUT ~/m10-ab-base ~/llama.cpp-m10"
 rc=$?
 rsync -az $H:~/$REMOTE_OUT/ "$LOCAL_OUT/"
 python3 -I "$ROOT/experiments/m10/ab_summarize.py" "$LOCAL_OUT" > "$LOCAL_OUT/summary.md"
