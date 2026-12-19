@@ -1654,7 +1654,7 @@ void ggml_cuda_mul_mat_vec_q(
         // MUL_MAT_ID with one token: src1 has 1 or n_expert_used columns, dst has n_expert_used columns. Q6_K is slower than MMVQ here
         if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && (type_id == 0 || type_id == 1) && ids && !fusion && src1->type == GGML_TYPE_F32 &&
                 ne2 == 1 && ne12 == 1 && ne13 == 1 && ne03 == 1 && ne00 % mmv_nodp4a::QK == 0 &&
-                ((uintptr_t) src1_d % 16) == 0 && (nb11 % 16) == 0 && ne01 <= INT_MAX &&
+                ((uintptr_t) src1_d % 16) == 0 && (nb11 % 16) == 0 && ((uintptr_t) src0->data % 16) == 0 && ne01 <= INT_MAX &&
                 mmv_nodp4a::launch_ids(type_id, src0->data, src1_d, dst_d, ids_d, (int) ne01, (int) ne00, nb01, nb02, (int) ne1,
                                        (int) ne11, nb11 / sizeof(float), nb1 / sizeof(float), stream)) {
             return;
