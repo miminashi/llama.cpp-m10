@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-19 01:23 JST、ユーザ指示。M10 は電源 OFF、ロック解放済み)
+- status: running (2026-12-19 15:53 JST 再開)
 - current_base: mmvq-params (results/mmvq-params)
 - 次にやること: resume.sh (電源が入らなければ AC 抜き挿し + iLO 投入をユーザに依頼) -> 8B/4B のダウンロードを再開 (`~/models/bench` で `curl -sSL --http1.1 -C - --retry 5 -o <file> <url>`。URL: https://huggingface.co/bartowski/Qwen_Qwen3-8B-GGUF/resolve/main/Qwen_Qwen3-8B-Q4_0.gguf , https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf , https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf) -> cuda-graphs: ブランチ m10/cuda-graphs (64727b124) は commit 済み、`bench.sh cuda-graphs` を途中で止めたので最初から計測し直す -> 8B/4B の DL 完了後に baseline2
 
