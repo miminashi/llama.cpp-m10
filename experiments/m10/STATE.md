@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
 - status: running (2026-12-19 15:53 JST 再開)
-- current_base: mmid-batch (m10-opt。llama-bench は ab.sh で m10-opt と比べる)
-- 次にやること: moe-profile (14): gguf_dump で 35B-A3B の寸法と型、GGML_CUDA_GRAPH_DEBUG の warmup reset 回数、nsys/nvprof のカーネル別集計、GGML_SCHED_DEBUG=2 のノード数、-p 2048 -ub 256..2048 の sweep。結果が出たら Fable 深掘り (残り 3 回)
+- current_base: mmv-nodp4a-ids (m10-opt)
+- 次にやること: mmv-nodp4a-sweep (21): mv_xs / mv_ids の rows per warp と warps per block の sweep
 
 ## 施策表
 
@@ -18,7 +18,7 @@
 | 4 | fa-vec-q8 | 量子化 KV (q8_0) の FA vec を改善 | 長文 tg | keep (0.5 で移植済み) | nodp4a の FA デコードカーネル (q8_0 KV, GQA 4/8, D 128/256) を無効にした版 (ブランチ m10/fa-dec-off) と A/B。tg128@d4096 kv=q8_0: Qwen3-4B Q8_0 +17.6%、Qwen3-8B Q4_0 +15.3% / Q4_K_M +12.7%、Qwen3.6-35B-A3B +9.0%、TinyLlama (D=64 で対象外) +-0。results/fa-dec-q8-ab |
 | 5 | mmid-batch | MoE の mmvq mmid 上限を Maxwell 用に引き上げ | MoE 小バッチ | keep | Maxwell で MUL_MAT_ID の MMVQ 上限を 8 に (MXFP4 / Q8_0 は従来値: 32 expert / m=2880 の mxfp4 n=8 が -12%、q8_0 も -5% だったため)。A/B (results/mmid-batch-ab): Qwen3.6-35B-A3B pp8 +28.4% (2 組とも +23-34%)、dense は変化なし。op perf: n=8 で q4_0 +35%、q6_K +39%、q4_K +16% など。正しさ OK |
 | 14 | moe-profile | 35B-A3B tg の op 別プロファイルと 53 W 上限でのクロック確認 (Fable 案 4, 10)。診断 | MoE tg | done | 結果はメモ (2026-12-19 moe-profile) |
-| 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | todo | |
+| 16 | mmv-nodp4a-ids | mmv-nodp4a を MUL_MAT_ID (ids、n=1) に対応させ、K 型 expert の tg を fp32 カーネルで (Fable 案、MoE tg +5-12% 推定) | MoE tg | keep | 1 トークンの MUL_MAT_ID (Q4_K / Q5_K) を mmv-nodp4a の mv_ids で計算。nb < 4 ではレーンの組を行ごとに分ける。Q6_K は MMVQ より 20% 遅いので対象外。A/B (results/mmv-nodp4a-ids-ab): Qwen3.6-35B-A3B tg128 +10.5% (2 組とも +9.4-11.7%)、他モデルは変化なし。op perf: Q4_K ids n=1 -13〜-15%。MUL_MAT_ID 1518 件 OK |
 | 21 | mmv-nodp4a-sweep | mmv-nodp4a (mv_xs / mv_ids) の XS_ROWS_PER_WARP と XS_WARPS_PER_BLOCK を sweep。fp32 系は約 50 GB/s で頭打ちで、占有率 (256 スレッド + 共有メモリ) が原因の可能性 (Fable 計測後 1) | MoE tg、K 型 dense tg (+5-10% 推定) | todo | |
 | 22 | bw-ceiling | 読み出し専用の帯域上限を測る (単純な読み出しカーネル)。68 GB/s 付近なら Q8_0 MMVQ のロード改善 (32 bit ロード + funnelshift) は見送り | 判断材料 | todo | |
 | 18 | mmid-fp32-tile | 全 expert を 1 起動で処理する ids 対応カーネル (同期なし、mmid.cu の ggml_cuda_launch_mm_ids_helper を使う)。今の mm-nodp4a タイルは狭い N で遅い (BN=16 と 32 が同時間) ので、重みをレジスタで逆量子化する狭い N 専用カーネルとして作り、dense 2-32 列 (施策 10) も兼ねる。mmq (7) の結果が悪いときに着手。MoE pp の約 6 割が dense の 1/3 効率のソート経路と推定 (Fable 第 3 回) | MoE pp (+30-50% 推定) | todo | |
