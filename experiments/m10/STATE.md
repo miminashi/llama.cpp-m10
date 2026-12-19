@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-20 ユーザ指示で中断。t120h-m10 は電源 OFF。再開時の注意: 電源 1 系統のあいだは電源 1 系統のあいだは NCCL の計測を最大 8 GPU、多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
+- status: paused (2026-12-20 ユーザ指示で中断。t120h-m10 は電源 OFF。再開時の注意: 電源 1 系統のあいだは NCCL の計測を最大 8 GPU、多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 次にやること: spec-mtp (32) と小型ドラフトの受理率。PoC (33) はサブエージェントが m10/spec-overlap で実装中 (中断時点で GPU 計測を止めるよう伝えた)。#31 の測り直し。
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
