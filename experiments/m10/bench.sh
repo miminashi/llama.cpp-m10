@@ -17,7 +17,8 @@ mkdir -p "$LOCAL_OUT"
 git rev-parse --short HEAD > "$LOCAL_OUT/commit.txt"
 git diff HEAD --stat >> "$LOCAL_OUT/commit.txt"
 
-rsync -az --delete --exclude '/build*/' --exclude '/report/' --exclude '/experiments/m10/results/' --exclude '.git/' ./ $H:~/llama.cpp-m10/ || exit 1
+# -c without -t: changed files get a new mtime so make rebuilds them even if the local mtime is older
+rsync -rlpz -c --delete --exclude '/build*/' --exclude '/report/' --exclude '/experiments/m10/results/' --exclude '.git/' ./ $H:~/llama.cpp-m10/ || exit 1
 scp -q experiments/m10/remote_bench.sh $H:~/m10-bench/remote_bench.sh || exit 1
 
 ssh $H 'cd ~/llama.cpp-m10 && export PATH=/usr/local/cuda-12.8/bin:$PATH && \
