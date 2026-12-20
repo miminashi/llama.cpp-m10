@@ -2,7 +2,7 @@
 
 - status: running (2026-12-20 再開。2026-12-20 に電源 2 系統へ戻った (iLO で 800 W x 2 とも OK)。NCCL の 9 GPU 以上も可だが段階的に増やす。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: spec-mtp (32)、#31 の測り直し (小型ドラフトの受理率は 33 の PoC で取れた)
+- 次にやること: 25 (tp-p2p-nsys)、その後カーネル系 (20, 17, 9, 7)。32 (spec-mtp) は MTP モデルのダウンロード待ち (LTE で約 1.1 MB/s、残り約 4 時間)
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
@@ -50,6 +50,8 @@
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
+
+- 2026-12-20: 31 の重なりの疑いは解消。33 の PoC で別に測った検証コスト (tensor c2 1.52、c3 1.97 / layer c2 1.38、c3 1.79) が 31 とほぼ一致したので、31 は測り直さない
 
 - 2026-12-20: 順番の変更: 34 (cuda-graph-per-shape) を 32 (spec-mtp) の前に置いた。MTP の検証はバッチ長が 1 と k+1 で変わるので、graph の warmup やり直しで tensor の MTP を過小に測ってしまうため (Fable の PoC レビュー)
 
