@@ -2,7 +2,7 @@
 
 - status: running (2026-12-20 再開。2026-12-20 に電源 2 系統へ戻った (iLO で 800 W x 2 とも OK)。NCCL の 9 GPU 以上も可だが段階的に増やす。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: spec-mtp (32) と小型ドラフトの受理率。#31 の測り直し。
+- 次にやること: spec-mtp (32)、#31 の測り直し (小型ドラフトの受理率は 33 の PoC で取れた)
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
