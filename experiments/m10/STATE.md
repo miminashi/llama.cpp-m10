@@ -40,7 +40,7 @@
 | 36 | tp-mmid-nosync | -sm tensor の pp で、MUL_MAT_ID のホスト同期 (ids を CPU へ同期コピー) が 1 スレッドの発行を止め、他の GPU が待つ。27 のスレッド化で N=4 pp512 +26% が出たのはこの分。同期を無くす (ids を GPU 上で扱う経路、または同期の前に全 GPU の発行を済ませる順序) | MoE pp (tensor) | running | 2026-12-20 サブエージェントが GPU 0-7 で実施中 (branch m10/tp-mmid-nosync、サーバ ~/llama.cpp-m10-t) |
 | 37 | tp-graph-capture | -sm tensor で GPU ごとに 1 トークン分 (NCCL を含む) を 1 本の CUDA graph に capture し、graph 起動と event record (N=8 で 1 トークン約 12 ms) を減らす。工数 L | tg (tensor N=8) | todo | 27 から。Fable (2026-12-20): このままの形では着手しない。42 で NCCL を外した後なら、普通のカーネルだけの capture になる |
 | 38 | nccl-launch-env | NCCL の起動まわりの環境変数: NCCL_GRAPH_MIXING_SUPPORT=0 (内部ストリームと event record/wait の対を無くす)、NCCL_MAX_NCHANNELS=1、NCCL_NTHREADS=64/128。tensor N=4 / 8、LL (Fable 2026-12-20 案 1) | tg (tensor) N=8 +5-10% 推定 | running | 2026-12-20 N=4 を GPU 8-11 で計測中。変数名は v2.32.7 のソースで確認済み |
-| 39 | host-cpu | ホスト 1 スレッドの速さ: CPU governor を performance に (今は powersave、Xeon Silver 4110 2.1 GHz / 最大 3.0 GHz)、発行スレッドとメモリをボードのあるソケットに固定 (numactl) (Fable 案 2) | tg (tensor) 0-10% | todo | governor の変更は sudo が要るのでユーザ判断。numactl の A/B は可 |
+| 39 | host-cpu | ホスト 1 スレッドの速さ: CPU governor を performance に (今は powersave、Xeon Silver 4110 2.1 GHz / 最大 3.0 GHz)、発行スレッドとメモリをボードのあるソケットに固定 (numactl) (Fable 案 2) | tg (tensor) 0-10% | running | 2026-12-20 13:04 UTC にユーザが performance に切り替えた。38 のスイープの 1 周目 X=1 (powersave) と 2 周目 X=1 (performance) で目安を出す |
 | 40 | nccl-zero-send | 寄与の無い rank の cudaMemsetAsync を止め、静的なゼロ領域を sendbuff に渡す (ggml-cuda.cu の NCCL allreduce) (Fable 案 4a) | tg (tensor) 1-3% | todo | |
 | 41 | async-inputs | 入力のアップロード (ggml-cuda.cu の set_tensor、cudaStreamPerThread + 毎回の同期) を非同期にして GPU ごとに 1 回だけ同期。1 トークンあたり N=4 で 64 回、N=8 で 127 回の cudaStreamSynchronize の出どころと推定 (要確認) (Fable 案 4b) | tg (tensor) 1-5% | todo | nsys のコールスタックで呼び出し元を先に確認 |
 | 42 | flat-allreduce | 小さいテンソル用に、ピン留めした host mapped メモリ上の 1 段 allreduce カーネル (各 GPU が部分和と通番を自分の枠に書き、全員の通番を待って足す)。NCCL の proxy / event / tree を通らない。GGML_CUDA_ALLREDUCE=flat (Fable 案 5) | tg (tensor) N=8 +15-30%、N=4 +10-20% (NCCL の遅延が主なら) | todo | 先に単体マイクロベンチ (2048 float、N=4 / 8) で NCCL LL の半分以下か確認 |
@@ -58,6 +58,8 @@
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
+
+- 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
 - 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 1/5
 
