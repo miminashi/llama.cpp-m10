@@ -4931,8 +4931,20 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t 
     GGML_UNUSED(reg);
 }
 
+static bool ggml_backend_cuda_node_needs_sync(ggml_backend_t backend, const ggml_tensor * node) {
+    if (node->op != GGML_OP_MUL_MAT_ID) {
+        return false;
+    }
+    const ggml_backend_cuda_context * cuda_ctx = (const ggml_backend_cuda_context *) backend->context;
+    ggml_cuda_set_device(cuda_ctx->device);
+    return ggml_cuda_mul_mat_id_needs_sync(node, ggml_cuda_info().devices[cuda_ctx->device].cc);
+}
+
 static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {
     GGML_UNUSED(reg);
+    if (strcmp(name, "ggml_backend_node_needs_sync") == 0) {
+        return (void *)ggml_backend_cuda_node_needs_sync;
+    }
     if (strcmp(name, "ggml_backend_comm_init") == 0) {
         return (void *)ggml_backend_cuda_comm_init;
     }
