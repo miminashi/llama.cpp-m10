@@ -50,11 +50,11 @@
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
-| 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | running | 2026-12-20 サブエージェント。branch m10/mmid-params f94e8391a: Maxwell の ncols 1 で small_k のとき 1 warp x 4 rows。op 単体で q4_0 / q6_K の k=512 (35B の down) が +112-133%、q8_0 +10%、K 型 q4_K/q5_K は mv_ids 経路で変化なし。test-backend-ops OK。llama-bench A/B は未実施 (サーバ ~/llama.cpp-m10-k17) |
+| 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | revert | 2026-12-21 f94e8391a (Maxwell ncols 1 small_k で 1 warp x 4 rows)。op 単体では q4_0/q6_K k=512 が 2 倍以上だが、35B-A3B tg128 -0.3% (目標 +3% 未達)、pp2/4/8 +3.5/+4.6/+6.4% (4 GPU 1 組)。Q4_0/Q6_K/Q8_0 expert の MoE を使うなら再評価。branch m10/mmid-params、results/mmid-params |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | todo | |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | todo | |
 | 19 | lm-head | 出力層 (lm_head) の型を確認し、Q6_K なら mmv-nodp4a の Q6_K を詰める (42 -> 51 GB/s 目標)。出力層だけ Q4_K に再量子化する運用も比較 (Fable 深掘り 1) | tg (+3-6% 推定) | done | results/requant-35b。下のメモ (2026-12-19 requant) |
-| 20 | mmvq-ncols-sweep | Maxwell 表の ncols_dst 2-8 (今は既定の 4/2 warps) を sweep。mmid-batch と並列スロットに効く (Fable 深掘り 2) | 小バッチ、MoE pp8 | running | 2026-12-20 サブエージェント。branch m10/mmvq-ncols-sweep f24f757e0: Maxwell 表で Q4_0/Q8_0 は ncols 2-8 で 1 warp x 4 rows、K 型は n<=4 で 2x4、n>=5 で 1x2、MoE (MUL_MAT_ID n>1) は rows 4。op 単体で q8_0 +9-69%、q4_0 +9-32%、K 型 +1-24%、MUL_MAT_ID 35B down +18-27%。test-backend-ops OK。llama-bench A/B は未実施 (サーバ ~/llama.cpp-m10-k、base ~/m10-ab-base-k、スクリプト ~/m10-k/remote_ab_k.sh) |
+| 20 | mmvq-ncols-sweep | Maxwell 表の ncols_dst 2-8 (今は既定の 4/2 warps) を sweep。mmid-batch と並列スロットに効く (Fable 深掘り 2) | 小バッチ、MoE pp8 | keep | 2026-12-21 m10-opt へ merge。f24f757e0: Maxwell 表で Q4_0/Q8_0 は ncols 2-8 で 1 warp x 4 rows、K 型は n<=4 で 2x4、n>=5 で 1x2、MoE (MUL_MAT_ID n>1) は rows 4。llama-bench A/B: pp2/4/8 が Qwen3-4B Q8_0 +13/+25/+24%、8B Q4_0 +20/+17/+16%、8B Q4_K_M +13/+9/+6%、35B-A3B 4 GPU +12.5/+20.6/+20.0%。pp512 -1.4..+2.4%、tg128 -1.2..0%。test-backend-ops OK。results/mmvq-ncols-sweep, -ab |
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
