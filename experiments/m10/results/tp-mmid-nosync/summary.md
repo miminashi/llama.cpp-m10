@@ -1,6 +1,6 @@
 # tp-mmid-nosync: -sm tensor の pp で MUL_MAT_ID のホスト同期が GPU を直列化する問題
 
-- 日時: 2026-12-20 21:30 - 2026-12-21 00:05 (JST)、coordinator の PAUSE 指示で途中終了
+- 日時: 2026-12-20 21:30 - 2026-12-21 00:05 (JST)、PAUSE で中断、2026-12-21 11:16-11:30 に ab2 を実施
 - サーバ: t120h-m10、GPU 0-7 のみ (8-15 は別エージェント)
 - ビルド: branch m10/tp-mmid-nosync (m10-opt efda80865 から、コードは m10-opt 718f7117e と同一)、`-DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCMAKE_CUDA_ARCHITECTURES=50 -DGGML_CUDA_NCCL=ON` (NCCL 2.32.7 sm_50)、CUDA 12.8
 - 環境: `GGML_CUDA_ALLREDUCE=nccl NCCL_PROTO=LL NCCL_DEBUG=ERROR`
@@ -48,9 +48,20 @@ llama-bench -ngl 99 -fa 1 -r 3、交互 2 ラウンド (r1: base -> new、r2: ne
 
 施策 27 (スレッド) は N=4 pp +26% / N=8 pp +0% / tg -3-5% だった。今回は N=8 でも効き、tg は落ちない。
 
-## ab2 (base vs meta+sort、commit 8ba49090e): 未実施
+## A/B (ab2: base = m10-opt vs new = meta+sort、commit 8ba49090e)
 
-PAUSE 指示の時点で温度待ちのまま 1 本も走っていない。残り: `bash ab.sh <out> t4 t8 l4` (run2.sh の最後の行)。counting sort の単独効果は layer N=4 pp512 で見える見込み。
+2026-12-21 11:16-11:30 (JST)、サーバ再起動後。条件は ab1 と同じ。90 C 超えなし。
+
+| config | test | base r1 | base r2 | new r1 | new r2 | new/base |
+|---|---|---|---|---|---|---|
+| tensor N=4 | pp512 | 112.48 | 112.81 | 170.38 | 170.59 | +51.4% |
+| tensor N=4 | tg128 | 27.89 | 27.92 | 28.03 | 27.98 | +0.4% |
+| tensor N=8 | pp512 | 118.96 | 117.91 | 181.92 | 181.27 | +53.3% |
+| tensor N=8 | tg128 | 31.64 | 31.49 | 31.54 | 31.41 | -0.3% |
+| layer N=4 | pp512 | 100.73 | 100.06 | 104.46 | 103.66 | +3.6% |
+| layer N=4 | tg128 | 16.96 | 16.88 | 16.90 | 16.93 | -0.1% |
+
+counting sort だけの効果: layer N=4 pp512 +3.6% (meta は layer に効かない)。tensor pp512 は meta のみ (ab1 平均 N=4 154.9、N=8 163.4) から meta+sort で 170.5 / 181.6 (+10% / +11%、ラウンドをまたいだ比較)。
 
 ## tg の cudaStreamSynchronize 16 回 / GPU / token の出どころ (案 c)
 
@@ -64,9 +75,9 @@ gdb で cudaStreamSynchronize の呼び出し元を数えた (tensor N=8、llama
 
 ggml-backend.cpp の sched は meta backend に `fast_async_host_input` を使わない (`!ggml_backend_is_meta(...)`、upstream #30685)。そのため入力 (GGML_TENSOR_FLAG_INPUT) 1 つごとに全 GPU の同期 + GPU ごとの同期コピーになる。meta で set_tensor_async を使えるようにすれば 1 token あたり N x 15 回の同期を減らせる (新しい施策の候補)。
 
-## 判定 (暫定)
+## 判定
 
-meta のみ (bfa791263) は keep 基準を満たす: 狙いの tensor pp512 が N=4 +38.8% / N=8 +39.6%、ほかの指標の悪化なし、PPL 一致。counting sort (8ba49090e) は正しさ OK (tbo 1520 OK、PPL 一致) だが速度の A/B が未実施。
+keep (両 commit)。狙いの tensor pp512 は N=4 +51.4% / N=8 +53.3% (base 比)、tg と layer / 1 GPU に -3% を超える悪化なし、PPL 一致、test-backend-ops OK。counting sort 単独でも layer pp512 +3.6%、tensor pp +10% 前後。
 
 ## 再現
 
@@ -78,5 +89,5 @@ bash ppl.sh ~/llama.cpp-m10-t/tmmid/ppl1               # perplexity base/new + t
 bash syncs.sh ~/llama.cpp-m10-t/tmmid/syncs1           # gdb で cudaStreamSynchronize の呼び出し元
 python3 parse_syncs.py syncs1/gdb_n8.txt syncs1/gdb_n24.txt
 python3 summarize_ab.py ab1
-bash run2.sh                                           # meta+sort: tbo、perplexity、ab2 (未完)
+bash run2.sh                                           # meta+sort: tbo、perplexity、ab2
 ```
