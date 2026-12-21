@@ -2005,6 +2005,8 @@ struct ggml_backend_meta_context {
         ggml_cgraph * cgraph_main = nullptr;
         int           offset      = 0; // Node offset vs. original graph
 
+        std::vector<int> sync_splits; // nodes in cgraph_main that block the host, issued per phase across all backends
+
         std::vector<ggml_cgraph *> cgraphs_aux;
     };
     struct backend_config {
@@ -2032,6 +2034,7 @@ struct ggml_backend_meta_context {
 
     void *                               comm_ctx       = nullptr;
     ggml_backend_comm_allreduce_tensor_t comm_allreduce = nullptr;
+    ggml_backend_node_needs_sync_t       node_needs_sync = nullptr;
 
     ggml_backend_meta_context(ggml_backend_dev_t meta_dev, const char * params) {
         const size_t n_devs = ggml_backend_meta_dev_n_devs(meta_dev);
@@ -2057,6 +2060,10 @@ struct ggml_backend_meta_context {
             if (comm_init != nullptr) {
                 comm_ctx = comm_init(simple_backends.data(), simple_backends.size());
             }
+        }
+        if (n_devs > 1) {
+            node_needs_sync = (ggml_backend_node_needs_sync_t) ggml_backend_reg_get_proc_address(
+                ggml_backend_dev_backend_reg(ggml_backend_get_device(simple_backends[0])), "ggml_backend_node_needs_sync");
         }
         if (comm_ctx != nullptr) {
             comm_allreduce = (ggml_backend_comm_allreduce_tensor_t)
@@ -2535,6 +2542,16 @@ static enum ggml_status ggml_backend_meta_graph_compute(ggml_backend_t backend, 
                     cgraph_ij->use_counts[hash_pos_ij] = cgraph->use_counts[hash_pos_orig];
                 }
                 cgraph_ij->uid = ggml_graph_next_uid();
+
+                // A node that blocks the host would delay the issue to the next backends, split before it:
+                std::vector<int> & sync_splits = bcj.cgraphs[i_graph].sync_splits;
+                sync_splits.clear();
+                for (int i_node = 1; backend_ctx->node_needs_sync && i_node < cgraph_ij->n_nodes; i_node++) {
+                    ggml_tensor * node_ij = cgraph_ij->nodes[i_node];
+                    if ((node_ij->flags & GGML_TENSOR_FLAG_COMPUTE) && backend_ctx->node_needs_sync(bcj.backend, node_ij)) {
+                        sync_splits.push_back(i_node);
+                    }
+                }
             }
         }
     }
@@ -2688,11 +2705,35 @@ static enum ggml_status ggml_backend_meta_graph_compute(ggml_backend_t backend, 
 
 
     for (size_t i = 0; i < backend_ctx->n_subgraphs; i++) {
+        size_t n_phases = 1;
         for (size_t j = 0; j < n_backends; j++) {
-            auto & bcj = backend_ctx->backend_configs[j];
-            const ggml_status status = ggml_backend_graph_compute_async(bcj.backend, bcj.cgraphs[i].cgraph_main);
-            if (status != GGML_STATUS_SUCCESS) {
-                return status;
+            n_phases = std::max(n_phases, backend_ctx->backend_configs[j].cgraphs[i].sync_splits.size() + 1);
+        }
+        // phase k issues the nodes between split k-1 and split k to all backends, so a host sync on one backend
+        // only waits for work that runs in parallel with the other backends
+        for (size_t k = 0; k < n_phases; k++) {
+            for (size_t j = 0; j < n_backends; j++) {
+                auto & bcj = backend_ctx->backend_configs[j];
+                ggml_cgraph * cgraph_ij = bcj.cgraphs[i].cgraph_main;
+                const std::vector<int> & sync_splits = bcj.cgraphs[i].sync_splits;
+                ggml_status status;
+                if (sync_splits.empty()) {
+                    if (k > 0) {
+                        continue;
+                    }
+                    status = ggml_backend_graph_compute_async(bcj.backend, cgraph_ij);
+                } else {
+                    if (k > sync_splits.size()) {
+                        continue;
+                    }
+                    const int i0 = k == 0 ? 0 : sync_splits[k - 1];
+                    const int i1 = k < sync_splits.size() ? sync_splits[k] : cgraph_ij->n_nodes;
+                    ggml_cgraph cgraph_view = ggml_graph_view(cgraph_ij, i0, i1);
+                    status = ggml_backend_graph_compute_async(bcj.backend, &cgraph_view);
+                }
+                if (status != GGML_STATUS_SUCCESS) {
+                    return status;
+                }
             }
         }
 
