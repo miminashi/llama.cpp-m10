@@ -2,7 +2,7 @@
 
 - status: paused (2026-12-21 ユーザ指示で中断、t120h-m10 電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止。再起動で CPU governor は powersave に戻る (39 で差なし)。電源は 2 系統 (800 W x 2))
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: 再開したら ~/v2/kld.sh を再実行 (base.kld と kld_v1.log は済み、v2 から。wdp.sh も起動)。KLD で v2/v2i/v2ir から採用案を決め、MTP 版 (35B-A3B-MTP-v2i.gguf は作成済み、r 版が良ければ作り直し) で 47 の K=2 を測る。その後 52 (優先度低)、最終 A/B、レポート
+- 次にやること: 再開したら ~/v2/kld.sh を再実行 (base.kld と kld_v1.log は済み、v2 から。wdp.sh も起動)。KLD で v2/v2i/v2ir を測り、続けて 55 の Q5_K (v3)/Q6_K/混在版の tg と KLD を取って採用案を決め、MTP 版 (35B-A3B-MTP-v2i.gguf は作成済み、r 版が良ければ作り直し) で 47 の K=2 を測る。その後 52 (優先度低)、最終 A/B、レポート
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
@@ -62,6 +62,7 @@
 | 52 | n-ramp | flat+split で N=8/10/11 (GPU 0-7 + 12-14、8-11 は禁止)。電力を見て 1 段ずつ | pp +10-20%、tg 0-5% | todo | |
 | 53 | expert-replica | expert を 2-3 重に複製し、選ばれた expert を保持 GPU のうち最も負荷の低いものに決定的に割り当てる | tg N=8 +5-8% | skip | 2026-12-21 50 で計算時間は GPU 間で差がなく、expert の偏りは小さい (mv_ids 3.2-4.1 ms)。効果は最大でも約 1 ms |
 | 54 | router-f16 | v2i に加えて F32 の ffn_gate_inp (router、全 GPU に mirror) を F16 にする。50 で mirror の mmvf が 2.1 ms/token | tg N=8 +2-4% | todo | PPL と top-k の変化を確認 |
+| 55 | dense-type-curve | dense (今 Q8_0 の 251 個) の型を Q4_K / Q5_K / Q6_K / 混在 (attn_v、ssm_out、ffn_down_shexp など敏感なものだけ Q6_K か Q8_0) で作り、N=8 tg と KLD (base.kld に対して) の曲線を取って採用を決める (外部の助言、2026-12-22) | tg と品質の trade-off | todo | Q5_K は既存の v3 (出力層 Q4_K) を流用。混在版は v2 の KLD 結果を見て対象テンソルを決める |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | revert | 2026-12-21 f94e8391a (Maxwell ncols 1 small_k で 1 warp x 4 rows)。op 単体では q4_0/q6_K k=512 が 2 倍以上だが、35B-A3B tg128 -0.3% (目標 +3% 未達)、pp2/4/8 +3.5/+4.6/+6.4% (4 GPU 1 組)。Q4_0/Q6_K/Q8_0 expert の MoE を使うなら再評価。branch m10/mmid-params、results/mmid-params |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | skip |  2026-12-21 Fable 3 回目で見送り: 同期は段階発行で解決済み |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | skip |  2026-12-21 Fable 3 回目で見送り: 同上 (1 GPU / layer でだけ効く) |
