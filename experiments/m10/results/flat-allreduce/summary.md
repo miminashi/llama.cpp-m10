@@ -1,7 +1,7 @@
 # flat-allreduce: ホスト mapped メモリでの flat allreduce と NCCL の microbench
 
 - 日時: 2026-12-21 12:50 - 13:10 (JST)
-- サーバ: t120h-m10、GPU 4-7 のみ (0-3 は施策 32 が使用)。N=8 は未測定
+- サーバ: t120h-m10、microbench は GPU 4-7 (N=8 は後で 0-7、n8.txt)
 - コード: flat_ar.cu (このディレクトリ、branch m10/flat-allreduce は m10-opt f98790119 から)。`nvcc -O3 -arch=sm_50`、CUDA 12.8、NCCL 2.32.7 (sm_50)、`NCCL_PROTO=LL`
 - 出力: n2.txt、n4.txt (既定ブロック数: 4096 floats 未満 1、以上 4)、n2_b16.txt、n4_b16.txt (16 ブロック)、bench_8b_n2.txt
 
@@ -35,7 +35,7 @@ N=4 (GPU 4-7):
 | 8192 (32 KB) | 116.1 | 66.7 | 70.0 | 118.1 | 70.0 | 127.8 | 65.1 |
 | 16384 (64 KB) | 184.6 | 121.6 | 123.1 | 187.0 | 126.0 | 195.8 | 119.7 |
 
-- N=2 では flat は NCCL と同等以下 (2 KB だけ速い)。実機でも、既存の 2 GPU 専用の internal allreduce (allreduce.cu、同じ host-flag 方式) は 8B -sm tensor N=2 で NCCL より遅い: tg128 16.57 / 16.60 vs 17.31 / 17.24 (-4%)、pp512 125.7 vs 127.6 (bench_8b_n2.txt、~/llama.cpp-m10-t のビルド)
+- N=2 では flat は NCCL と同等以下 (2 KB だけ速い)。(訂正) 以前ここに「既存の internal allreduce は 8B N=2 で NCCL より -4%」と書いたが、internal は cc < 7.0 で init に失敗し meta の butterfly に fallback していた。bench_8b_n2.txt の "internal" は butterfly の数字で、host-flag カーネルの比較ではない
 - N=4 では flat が NCCL の 1.5-2.9 倍速い。35B-A3B の tg の 1 回 (hidden 2048 f32 = 8 KB) は 64 -> 25 us
 - NCCL は N=2 -> 4 で 2048 floats が 20 -> 64 us と 3 倍。flat は 25-30 us でほぼ変わらない (各 GPU の読み出しは N x 8 KB、PCIe のレイテンシが主)
 - CUDA graph に入れても NCCL は速くならない (むしろ +10%)。flat は graph で 1-3 us 縮む
@@ -54,4 +54,55 @@ NCCL_PROTO=LL NCCL_DEBUG=ERROR CUDA_VISIBLE_DEVICES=4,5 ./flat_ar 2 1000 > n2.tx
 NCCL_PROTO=LL NCCL_DEBUG=ERROR CUDA_VISIBLE_DEVICES=4,5,6,7 ./flat_ar 4 1000 > n4.txt
 NCCL_PROTO=LL NCCL_DEBUG=ERROR CUDA_VISIBLE_DEVICES=4,5,6,7 ./flat_ar 4 1000 16 > n4_b16.txt
 # N=8: CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./flat_ar 8 1000
+```
+
+## 実装: GGML_CUDA_ALLREDUCE=flat (2026-12-21 13:15 - 13:55 JST)
+
+- コード: allreduce.cu に `ggml_cuda_ar_flat_*` (N GPU、F32、小テンソル)、ggml-cuda.cu の comm init に "flat"。NCCL も init し、flat に乗らないテンソル (F32 以外、非連続、上限超) は NCCL へ
+- 既定: N >= 3 のときだけ flat (`GGML_CUDA_AR_FLAT_MIN_DEVICES`、既定 3)。上限 `GGML_CUDA_AR_FLAT_MAX_BYTES` 既定 min(64 KB, 1 MB / N^2) = N=4 64 KB、N=8 16 KB (n8.txt で N=8 は 4096 floats 以上で NCCL と同等以下)
+- sm_50 対応: 待ちは volatile spin のみ。`__nanosleep` は `__CUDA_ARCH__ >= 700` のときだけ
+- CUDA graph 対応: token はカーネル引数にしない。GPU ごとの device カウンタ (cudaMalloc 2 int) を読み、token = c + 1、最後に終わったブロックが c に token を書く。stream 上で直列なので graph replay でも進む
+- ホスト同期なし: parity 2 面 (token & 1)。呼び出し t-1 の待ちで全 GPU が t-1 を開始済み = t-2 を読み終え済み
+- 総和は rank 順の固定順なので全 GPU で同じ値。非アクティブ shard は 0 を書く。ブロック数: 2048 floats 以下 1、それより上 4
+
+### 正しさ (graphs 有効、35B Qwen3.6-35B-A3B-UD-Q4_K_XL、wikitext 20 chunks、-fa 1 -sm tensor)
+
+| | base (m10-opt f98790119 相当) nccl | new nccl | new flat |
+|---|---|---|---|
+| N=4 (GPU 0-3) ub 512 | 6.6354 | 6.6354 | 6.6354 |
+| N=4 (GPU 4-7) ub 512 | - | - | 6.6354 |
+| N=8 (GPU 0-7) ub 512 | 6.6266 | - | 6.6266 |
+| N=4 (GPU 4-7) ub 8 | - | 6.6345 | 6.6296 |
+
+- 期待値 6.6371 / 6.6320 とは違うが、同じ日の base ビルドも 6.6354 / 6.6266 で、flat は base と一致 (ub 512 では 8 KB の allreduce は無く、大きいテンソルは NCCL のまま)。期待値は以前の m10-opt (counting sort や mmvq 変更の前) の値と思われる
+- ub 8 は 8x2048 f32 = 64 KB が flat に乗るので和の順序が NCCL と変わり 6.6296 vs 6.6345 (+-0.229 の範囲内)
+- 8B (ppl8b): hidden 4096 x 8 = 128 KB は上限超で NCCL、flat/nccl で同一 (flat 経路の検証にはならない)
+- tg512 (flat): N=4 20.83 t/s、N=8 32.40 t/s、ハングなし
+- クラッシュ: A/B 8 回 + PPL 7 回 + tg512 2 回、graphs 有効でいずれも CUDA error なし (base/new とも)
+
+### A/B (base nccl vs new flat、交互 2 ラウンド、各 -r 3、<= 65 C 待ち)
+
+| | test | base r1 | base r2 | flat r1 | flat r2 | flat/base |
+|---|---|---|---|---|---|---|
+| N=4 (GPU 4-7) | pp512 | 175.16 | 170.03 | 168.87 | 169.94 | -1.8% |
+| N=4 (GPU 4-7) | tg128 | 28.06 | 27.76 | 30.34 | 30.21 | +8.5% |
+| N=8 (GPU 0-7) | pp512 | 142.14 | 187.38 | 186.40 | 187.40 | +13.4% (base r1 が外れ値、r2 同士は 0%) |
+| N=8 (GPU 0-7) | tg128 | 31.61 | 31.47 | 31.76 | 32.15 | +1.3% |
+
+- N=4 tg +8.5% は見積り上限 (+8%) どおり。pp512 は allreduce が全部 NCCL のままなので差はノイズ (-1.8%、-3% 以内)
+- N=8 tg は +1.3% のみ。microbench では 8 KB で NCCL 58 us -> flat 40 us と差が N=4 (64 -> 25) より小さく、N=8 の 1 token は他の部分 (発行、MoE) が大きい
+- 最初の N=4 A/B は check の直後に GPU 4 が 92 C になり、watchdog で 1 回も走らずに中止。冷えてから再実行した (ab4 は再実行分)。N=8 の最高温度は 89 C (check8/wd.log)
+
+### 判断
+
+- keep (N=4 tg +8.5%、悪化は -1.8% のみ)。N=8 は +1.3% で基準未満だが悪化なし。既定の allreduce は nccl のままで、flat は GGML_CUDA_ALLREDUCE=flat で選ぶ
+
+### 再現
+
+```bash
+# サーバ: ~/llama.cpp-m10-t (この branch)、~/m10-ab-base-t (f98790119)、ビルドは -DGGML_CUDA_NCCL=ON -DCMAKE_CUDA_ARCHITECTURES=50
+GPUS=4,5,6,7 bash check.sh ~/flat-ar/check4
+GPUS=4,5,6,7 bash ab.sh ~/flat-ar/ab4 t
+bash run8.sh   # N=8: microbench n8.txt、PPL、tg512、A/B ab8 (wd.sh を並行で温度監視)
+python3 summarize_ab.py ab4
 ```
