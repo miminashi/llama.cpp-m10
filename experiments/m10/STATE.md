@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: running (2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
+- status: running (2026-12-21 GPU 9 障害のため GPU 8-11 は使用禁止。2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 次にやること: 42 の flat allreduce 実装 (サブエージェント、GPU 0-7)、7 (mmq、サブエージェント、GPU 8-14)、Fable 2 回目の回答待ち。32 の N=8 は GPU 0-7 が空いたら
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
@@ -64,7 +64,7 @@
 
 ## メモ
 
-- 2026-12-21 重要: m10-opt (676167cfc) の 35B tg が時々 CUDA error で落ちる (illegal memory access など、1 台で、ggml_backend_cuda_synchronize で abort)。base 4/11、layer 1/3、GGML_CUDA_DISABLE_GRAPHS=1 で 0/3、efda80865 で 0/2。上流 #34526 (Maxwell + MoE + graphs) と同じ症状。36 (counting sort) か 20 (mmvq 表) を疑う。サブエージェントが GPU 8-14 で切り分け中 (branch m10/crash-fix)。2026-12-21 切り分け結果 (results/crash-fix、branch m10/crash-fix 0c69b2795、コード変更なし): クラッシュはすべてボード 3 (GPU 8-11) で、他の GPU に負荷があるときだけ (負荷なし 0/10、別ボード負荷 2/10、graphs off でも 1/10)。compute-sanitizer は 0 件。エラーの種類は毎回ばらばら。05:09 UTC に GPU 9 (89:00.0) が SW Power Cap で 135 MHz / 20 W に張り付き、単体で約 1/7 の速さに。ソフトの原因は示されず、ボード 3 のハード / 電源の異常を第一に疑う。GPU 8-11 は A/B に使わない。ユーザにボード 3 の確認 (Xid、GPU 9 のリセットか電源の入れ直し) を依頼。2026-12-21 16:40 JST に電源を入れ直し (pause.sh / resume.sh)、GPU 9 は回復 (4B Q8_0 pp512 123.9 / tg32 14.1、GPU 8 と同じ)
+- 2026-12-21 重要: m10-opt (676167cfc) の 35B tg が時々 CUDA error で落ちる (illegal memory access など、1 台で、ggml_backend_cuda_synchronize で abort)。base 4/11、layer 1/3、GGML_CUDA_DISABLE_GRAPHS=1 で 0/3、efda80865 で 0/2。上流 #34526 (Maxwell + MoE + graphs) と同じ症状。36 (counting sort) か 20 (mmvq 表) を疑う。サブエージェントが GPU 8-14 で切り分け中 (branch m10/crash-fix)。2026-12-21 切り分け結果 (results/crash-fix、branch m10/crash-fix 0c69b2795、コード変更なし): クラッシュはすべてボード 3 (GPU 8-11) で、他の GPU に負荷があるときだけ (負荷なし 0/10、別ボード負荷 2/10、graphs off でも 1/10)。compute-sanitizer は 0 件。エラーの種類は毎回ばらばら。05:09 UTC に GPU 9 (89:00.0) が SW Power Cap で 135 MHz / 20 W に張り付き、単体で約 1/7 の速さに。ソフトの原因は示されず、ボード 3 のハード / 電源の異常を第一に疑う。GPU 8-11 は A/B に使わない。ユーザにボード 3 の確認 (Xid、GPU 9 のリセットか電源の入れ直し) を依頼。2026-12-21 16:40 JST に電源を入れ直し (pause.sh / resume.sh)、GPU 9 は回復 (4B Q8_0 pp512 123.9 / tg32 14.1、GPU 8 と同じ)。電源の入れ直し後、ボード 3 に負荷 (layer N=4 + GPU 12/14 負荷) をかけて約 4 分で GPU 9 の電力読み取りが [Unknown Error] になり、ドライバ全体が停滞 (nvidia-smi 30-60 s、他 GPU のプロセスも D 状態)。GPU 9 のハード障害と判断。以後 GPU 8-11 (ボード 3) は使わない。07:45 UTC 以降の計測は無効の可能性
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
