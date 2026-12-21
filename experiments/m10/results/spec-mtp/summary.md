@@ -1,0 +1,16 @@
+# 32 spec-mtp (Qwen3.6-35B-A3B-MTP UD-Q4_K_XL, llama-server, -sm tensor N=4, NCCL LL)
+
+m10-opt 39730e859 build-nccl, GPUs 0-3, -fa 1 -c 4096 -np 1, temp 0, max_tokens 256, thinking off, 2 rounds (each K: server restart, cool to <=65 C).
+
+| K | code t/s (acc) | prose t/s (acc) | tool t/s (acc) | mean | vs K=0 |
+|---|---|---|---|---|---|
+| 0 | 27.35 | 27.50 | 27.34 | 27.40 | - |
+| 1 | 31.95 (0.89) | 31.02 (0.81) | 31.66 (0.93) | 31.54 | +15.1% |
+| 2 | 34.51 (0.84) | 29.98 (0.64) | 34.34 (0.84) | 32.94 | +20.2% |
+| 3 | 32.77 (0.71) | 27.27 (0.51) | 33.50 (0.73) | 31.18 | +13.8% |
+
+acc = draft_n_accepted / draft_n. Rounds agree within 2%.
+
+Output vs K=0 (greedy): code/tool same for K=1,2; prose diverges at char 61 for all K (near-tie token, "European Renaissance" vs "Democratization of Knowledge"); K=3 diverges for code (char 698) and tool (char 7, key name). Same output in both rounds, so it is batch-size numerics (verify batch k+1 vs 1 token), not nondeterminism.
+
+Run: `G=0,1,2,3 OUT=n4 bash run.sh` (run.sh, prompt_*.txt in this dir).
