@@ -2,7 +2,7 @@
 
 - status: running (2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: 32 (spec-mtp、GPU 0-3、自分で実行)、42 の microbench (サブエージェント、GPU 4-7)、7 (mmq、サブエージェント、GPU 8-14)、そのあと Fable 2 回目
+- 次にやること: 42 の flat allreduce 実装 (サブエージェント、GPU 0-7)、7 (mmq、サブエージェント、GPU 8-14)、Fable 2 回目の回答待ち。32 の N=8 は GPU 0-7 が空いたら
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
@@ -61,7 +61,7 @@
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
-- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 1/5
+- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 2/5 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付)
 
 - 2026-12-20: 31 の重なりの疑いは解消。33 の PoC で別に測った検証コスト (tensor c2 1.52、c3 1.97 / layer c2 1.38、c3 1.79) が 31 とほぼ一致したので、31 は測り直さない
 
