@@ -1,8 +1,9 @@
 # M10 最適化実験の状態
 
-- status: running (2026-12-21 GPU 9 障害のため GPU 8-11 は使用禁止。2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
+- status: paused (2026-12-21 ユーザ指示で中断、t120h-m10 電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止。再起動で CPU governor は powersave に戻る (39 で差なし)。電源は 2 系統 (800 W x 2))
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: v2i / MTP-v2i の量子化 (CPU) -> PPL と速度、47 の MTP K=2、52 n-ramp、最終 A/B
+- 次にやること: 再開したら ~/v2/kld.sh を再実行 (base.kld と kld_v1.log は済み、v2 から。wdp.sh も起動)。KLD で v2/v2i/v2ir から採用案を決め、MTP 版 (35B-A3B-MTP-v2i.gguf は作成済み、r 版が良ければ作り直し) で 47 の K=2 を測る。その後 52 (優先度低)、最終 A/B、レポート
+- 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
@@ -60,6 +61,7 @@
 | 51 | slowest-gpu | tg 中の GPU 別 pclk/温度 (dmon -s pc)。熱い GPU を 12-14 と入れ替えて A/B | tg N=8 0-15% | skip | 2026-12-21 50 の dmon で SM clock は全 GPU 1137-1150 MHz、最高 73 C。熱による遅い GPU はない |
 | 52 | n-ramp | flat+split で N=8/10/11 (GPU 0-7 + 12-14、8-11 は禁止)。電力を見て 1 段ずつ | pp +10-20%、tg 0-5% | todo | |
 | 53 | expert-replica | expert を 2-3 重に複製し、選ばれた expert を保持 GPU のうち最も負荷の低いものに決定的に割り当てる | tg N=8 +5-8% | skip | 2026-12-21 50 で計算時間は GPU 間で差がなく、expert の偏りは小さい (mv_ids 3.2-4.1 ms)。効果は最大でも約 1 ms |
+| 54 | router-f16 | v2i に加えて F32 の ffn_gate_inp (router、全 GPU に mirror) を F16 にする。50 で mirror の mmvf が 2.1 ms/token | tg N=8 +2-4% | todo | PPL と top-k の変化を確認 |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | revert | 2026-12-21 f94e8391a (Maxwell ncols 1 small_k で 1 warp x 4 rows)。op 単体では q4_0/q6_K k=512 が 2 倍以上だが、35B-A3B tg128 -0.3% (目標 +3% 未達)、pp2/4/8 +3.5/+4.6/+6.4% (4 GPU 1 組)。Q4_0/Q6_K/Q8_0 expert の MoE を使うなら再評価。branch m10/mmid-params、results/mmid-params |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | skip |  2026-12-21 Fable 3 回目で見送り: 同期は段階発行で解決済み |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | skip |  2026-12-21 Fable 3 回目で見送り: 同上 (1 GPU / layer でだけ効く) |
