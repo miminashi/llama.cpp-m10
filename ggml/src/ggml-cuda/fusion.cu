@@ -154,19 +154,6 @@ static bool ggml_cuda_should_fuse_mul_mat_vec_f(const ggml_tensor * tensor, cons
     return use_mul_mat_vec_f;
 }
 
-// GPUs without __dp4a do these unfused one-token k-quant products in mmv-nodp4a.cuh, which is faster than fused MMVQ
-static bool ggml_cuda_nodp4a_takes(const ggml_tensor * tensor, int cc) {
-    const ggml_tensor * src0 = tensor->src[0];
-    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A || tensor->src[1]->type != GGML_TYPE_F32 || src0->ne[0] % 256 != 0) {
-        return false;
-    }
-    if (tensor->op == GGML_OP_MUL_MAT_ID) {
-        return (src0->type == GGML_TYPE_Q4_K || src0->type == GGML_TYPE_Q5_K) && tensor->ne[2] == 1;
-    }
-    return (src0->type == GGML_TYPE_Q4_K || src0->type == GGML_TYPE_Q5_K || src0->type == GGML_TYPE_Q6_K) &&
-        tensor->ne[1] == 1 && tensor->ne[2] == 1 && tensor->ne[3] == 1;
-}
-
 bool ggml_cuda_should_fuse_mul_mat_vec_q(const ggml_tensor * tensor) {
     ggml_tensor *       src0 = tensor->src[0];
     ggml_tensor *       src1 = tensor->src[1];
@@ -180,12 +167,8 @@ bool ggml_cuda_should_fuse_mul_mat_vec_q(const ggml_tensor * tensor) {
     bool use_mul_mat_vec_q = ggml_cuda_should_use_mmvq(src0->type, cc, src1->ne[1]) && !bad_padding_clear &&
                              (src1->type == GGML_TYPE_F32 || src1->type == GGML_TYPE_BF16) && dst->type == GGML_TYPE_F32;
 
-    // fusion is not universally faster on Pascal, GGML_CUDA_MMVQ_FUSION_PRE_VOLTA=1 enables it there
-    static const bool fuse_pre_volta = [] {
-        const char * env = getenv("GGML_CUDA_MMVQ_FUSION_PRE_VOLTA");
-        return env != nullptr && atoi(env) != 0;
-    }();
-    if (cc < GGML_CUDA_CC_VOLTA && (!fuse_pre_volta || ggml_cuda_nodp4a_takes(tensor, cc))) {
+    // fusion is not universally faster on Pascal
+    if (cc < GGML_CUDA_CC_VOLTA) {
         return false;
     }
     //we only support fusion for ncols_dst = 1
