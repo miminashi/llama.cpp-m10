@@ -51,7 +51,7 @@
 | 47 | mtp-v2-requant | MTP モデルを v2 型 (dense を Q4_K) に再量子化して K=2 を測る (Fable 2 回目 案 6) | tg (MTP) N=4 33 -> 36 推定 | todo | 既存の type file を使う |
 | 48 | rebuild-profile | 形状変更時の 18 ms (build_graph + sched_alloc) を perf record で見る。split_state のキャッシュ全消去 (ggml-backend-meta.cpp 1266-1274) が主なら 35 は S-M に (Fable 2 回目 案 7) | 35 の判断材料 | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
-| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | running |  2026-12-21 サブエージェントが GPU 8-14 で実施 (branch m10/mmq) |
+| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | revert | 2026-12-21 branch m10/mmq 4f74f35bf (Maxwell で MoE の MMQ を型とトークン数でゲート: Q4_0/Q8_0 は n>=256 か n>=2 x n_expert、Q5_K/Q6_K は 128<=n<=2 x n_expert、Q4_K は使わない)。op は q4_0/q8_0 で 2-3 倍だが 35B は expert の大半が Q4_K。A/B: tensor N=4 pp512 +2.4%、layer N=4 pp512 -4.5%。PPL 差 0.07% 以内。Q4_0/Q8_0 expert の MoE なら再評価。results/mmq |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
@@ -63,6 +63,8 @@
 | 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo | |
 
 ## メモ
+
+- 2026-12-21 重要: m10-opt (676167cfc) の 35B tg が時々 CUDA error で落ちる (illegal memory access など、1 台で、ggml_backend_cuda_synchronize で abort)。base 4/11、layer 1/3、GGML_CUDA_DISABLE_GRAPHS=1 で 0/3、efda80865 で 0/2。上流 #34526 (Maxwell + MoE + graphs) と同じ症状。36 (counting sort) か 20 (mmvq 表) を疑う。サブエージェントが GPU 8-14 で切り分け中 (branch m10/crash-fix)
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
