@@ -56,6 +56,10 @@
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | skip |  2026-12-21 Fable 3 回目で見送り: 同上 |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
 | 49 | mmid-local-ids-once | split 時の mmid_local_ids_kernel を層ごとに 1 回にまとめる (今は gate/up/down で 3 回、120/GPU/token) | tg (tensor) 80 kernel 減 | todo | safety-fusion で見つけた候補。6 の結果から kernel 数の効きは小さい可能性 |
+| 50 | n8-gpu-trace | N=8 tg32 を nvprof --print-gpu-trace (graphs 有/無)。GPU 別・token 別に kernel 時間 top15、flat kernel 合計、busy、idle、token 境界 gap | 診断 | todo | Fable 4 回目の最優先 |
+| 51 | slowest-gpu | tg 中の GPU 別 pclk/温度 (dmon -s pc)。熱い GPU を 12-14 と入れ替えて A/B | tg N=8 0-15% | todo | 50 で skew が大なら |
+| 52 | n-ramp | flat+split で N=8/10/11 (GPU 0-7 + 12-14、8-11 は禁止)。電力を見て 1 段ずつ | pp +10-20%、tg 0-5% | todo | |
+| 53 | expert-replica | expert を 2-3 重に複製し、選ばれた expert を保持 GPU のうち最も負荷の低いものに決定的に割り当てる | tg N=8 +5-8% | todo | 50 で FFN 後の flat 待ちが大きい場合のみ |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | revert | 2026-12-21 f94e8391a (Maxwell ncols 1 small_k で 1 warp x 4 rows)。op 単体では q4_0/q6_K k=512 が 2 倍以上だが、35B-A3B tg128 -0.3% (目標 +3% 未達)、pp2/4/8 +3.5/+4.6/+6.4% (4 GPU 1 組)。Q4_0/Q6_K/Q8_0 expert の MoE を使うなら再評価。branch m10/mmid-params、results/mmid-params |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | skip |  2026-12-21 Fable 3 回目で見送り: 同期は段階発行で解決済み |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | skip |  2026-12-21 Fable 3 回目で見送り: 同上 (1 GPU / layer でだけ効く) |
@@ -69,7 +73,7 @@
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
-- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 4/5 (4 回目 2026-12-21: 6 の結果を添えて N=8 tg の内訳と次の手を質問。回答待ち。3 回目 2026-12-21: 44/42/46/45 の結果とコードレビュー依頼。回答: 42 は正しさの問題なし (1 台が落ちると残りが永久 spin、上限とエラーフラグが欲しい)。46 は潜在バグ 1 つ: float 型 expert で mmvf.cu が id -1 を見ない (35B は K 型で無関係)、N=3/6 の PPL 未検証、CPU に落ちた MUL_MAT_ID の assert が欲しい。クラッシュはコードから特定できず、Xid/AER と負荷の種類別の再現率で切り分け。N=8 tg 28.7 ms のうち約 20 ms はカーネル数 x 固定遅延と推定、6 fusion を最優先に。40/48/35/12/9/10/8/15 は見送り、43/47 はやる。flat と split は env 既定に留め、クラッシュの原因が分かるまでコード既定にしない)。2 回目 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付。回答: N=8 tg はホスト発行 (1 区間 225 us) と allreduce 待ちが直列に噛み合う。診断は遅延注入の傾き (44)。37 は傾き 0.5 以上なら 5-10 層ごとの chunk graph で (token 全体 1 本は不可、flat の世代番号は mapped カウンタで)。MTP N=8 も K=2 最良見込み。新案 44-48。深掘りの余地あり)
+- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 4/5 (4 回目 2026-12-21: 6 の結果を添えて N=8 tg の内訳と次の手を質問。回答: カーネル数 x 固定遅延説は撤回。N=4->8 で byte に比例する分は 4-6 ms だけで、22-24 ms は N で変わらない。最有力は GPU 間の skew (最も遅い GPU 待ち: expert の偏り、熱で clock が落ちた GPU)。まず N=8 の nvprof GPU trace (50) で flat kernel の時間と GPU 別 busy を見る。判定: flat 計 >8 ms/token なら skew (51、53)、計算 kernel >15 ms なら上位 3 kernel、境界外の idle >5 ms なら直列化。49 は効果 0-2%。fusion/graph/NCCL/kernel param は見送り。3 回目 2026-12-21: 44/42/46/45 の結果とコードレビュー依頼。回答: 42 は正しさの問題なし (1 台が落ちると残りが永久 spin、上限とエラーフラグが欲しい)。46 は潜在バグ 1 つ: float 型 expert で mmvf.cu が id -1 を見ない (35B は K 型で無関係)、N=3/6 の PPL 未検証、CPU に落ちた MUL_MAT_ID の assert が欲しい。クラッシュはコードから特定できず、Xid/AER と負荷の種類別の再現率で切り分け。N=8 tg 28.7 ms のうち約 20 ms はカーネル数 x 固定遅延と推定、6 fusion を最優先に。40/48/35/12/9/10/8/15 は見送り、43/47 はやる。flat と split は env 既定に留め、クラッシュの原因が分かるまでコード既定にしない)。2 回目 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付。回答: N=8 tg はホスト発行 (1 区間 225 us) と allreduce 待ちが直列に噛み合う。診断は遅延注入の傾き (44)。37 は傾き 0.5 以上なら 5-10 層ごとの chunk graph で (token 全体 1 本は不可、flat の世代番号は mapped カウンタで)。MTP N=8 も K=2 最良見込み。新案 44-48。深掘りの余地あり)
 
 - 2026-12-20: 31 の重なりの疑いは解消。33 の PoC で別に測った検証コスト (tensor c2 1.52、c3 1.97 / layer c2 1.38、c3 1.79) が 31 とほぼ一致したので、31 は測り直さない
 
