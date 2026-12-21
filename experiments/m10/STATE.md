@@ -64,7 +64,7 @@
 
 ## メモ
 
-- 2026-12-21 重要: m10-opt (676167cfc) の 35B tg が時々 CUDA error で落ちる (illegal memory access など、1 台で、ggml_backend_cuda_synchronize で abort)。base 4/11、layer 1/3、GGML_CUDA_DISABLE_GRAPHS=1 で 0/3、efda80865 で 0/2。上流 #34526 (Maxwell + MoE + graphs) と同じ症状。36 (counting sort) か 20 (mmvq 表) を疑う。サブエージェントが GPU 8-14 で切り分け中 (branch m10/crash-fix)。2026-12-21 切り分け結果 (results/crash-fix、branch m10/crash-fix 0c69b2795、コード変更なし): クラッシュはすべてボード 3 (GPU 8-11) で、他の GPU に負荷があるときだけ (負荷なし 0/10、別ボード負荷 2/10、graphs off でも 1/10)。compute-sanitizer は 0 件。エラーの種類は毎回ばらばら。05:09 UTC に GPU 9 (89:00.0) が SW Power Cap で 135 MHz / 20 W に張り付き、単体で約 1/7 の速さに。ソフトの原因は示されず、ボード 3 のハード / 電源の異常を第一に疑う。GPU 8-11 は A/B に使わない。ユーザにボード 3 の確認 (Xid、GPU 9 のリセットか電源の入れ直し) を依頼
+- 2026-12-21 重要: m10-opt (676167cfc) の 35B tg が時々 CUDA error で落ちる (illegal memory access など、1 台で、ggml_backend_cuda_synchronize で abort)。base 4/11、layer 1/3、GGML_CUDA_DISABLE_GRAPHS=1 で 0/3、efda80865 で 0/2。上流 #34526 (Maxwell + MoE + graphs) と同じ症状。36 (counting sort) か 20 (mmvq 表) を疑う。サブエージェントが GPU 8-14 で切り分け中 (branch m10/crash-fix)。2026-12-21 切り分け結果 (results/crash-fix、branch m10/crash-fix 0c69b2795、コード変更なし): クラッシュはすべてボード 3 (GPU 8-11) で、他の GPU に負荷があるときだけ (負荷なし 0/10、別ボード負荷 2/10、graphs off でも 1/10)。compute-sanitizer は 0 件。エラーの種類は毎回ばらばら。05:09 UTC に GPU 9 (89:00.0) が SW Power Cap で 135 MHz / 20 W に張り付き、単体で約 1/7 の速さに。ソフトの原因は示されず、ボード 3 のハード / 電源の異常を第一に疑う。GPU 8-11 は A/B に使わない。ユーザにボード 3 の確認 (Xid、GPU 9 のリセットか電源の入れ直し) を依頼。2026-12-21 16:40 JST に電源を入れ直し (pause.sh / resume.sh)、GPU 9 は回復 (4B Q8_0 pp512 123.9 / tg32 14.1、GPU 8 と同じ)
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
