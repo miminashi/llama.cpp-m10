@@ -25,3 +25,14 @@ Run: `G=0,1,2,3 OUT=n4 bash run.sh` (run.sh, prompt_*.txt in this dir).
 | 3 | 34.27 (0.68) | 29.96 (0.52) | 38.58 (0.80) | 34.27 | +8.4% |
 
 Draft p_min defaults to 0, so the verify shape is already fixed at K+1 (the p-min 0 test from row 45 is moot).
+
+## N=8 with expert split (row 46), LLAMA_SPLIT_EXPERTS=1, flat, m10-opt f01ba4bf1, GPUs 0-7, 2 rounds
+
+| K | code t/s (acc) | prose t/s (acc) | tool t/s (acc) | mean | vs K=0 |
+|---|---|---|---|---|---|
+| 0 | 33.59 | 34.50 | 32.53 | 33.54 | - |
+| 1 | 36.11 (0.90) | 36.71 (0.82) | 35.72 (0.93) | 36.18 | +7.9% |
+| 2 | 42.88 (0.84) | 38.78 (0.64) | 42.45 (0.83) | 41.37 | +23.3% |
+| 3 | 41.86 (0.72) | 35.38 (0.51) | 44.88 (0.80) | 40.71 | +21.4% |
+
+With the expert split, the verify batch spreads over all GPUs: K=2 gain grows from +10.8% to +23.3%, and K=2 reaches 41.4 t/s (vs 35.0 without split).
