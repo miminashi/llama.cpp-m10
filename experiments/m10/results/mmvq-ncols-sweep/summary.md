@@ -24,3 +24,15 @@
 - m10/mmid-params f94e8391a (行 17): Maxwell の ncols 1 で small_k のとき 1 warp x 4 rows
 - 正しさ: test-backend-ops -o MUL_MAT (nvfp4 と非連続を除く) / -o MUL_MAT_ID は両ブランチとも rc=0 で FAIL なし (GPU 12 / 14)。MUL_MAT 2151 OK、MUL_MAT_ID 1520 OK
 - 未実施: 標準ケースでの op perf の再確認と llama-bench A/B。サーバ停止 (PAUSE) で中断した。ログはサーバの ~/m10-k/verify1 にあり、回収できていない
+
+## llama-bench A/B (2026-12-21、追記)
+- A = m10-opt efda80865、B = f24f757e0。-p 2,4,8,512 -n 128 -r 3 -fa 1。1 GPU は GPU 10 / 14、35B は GPU 8-11 の 4 GPU。結果は ../mmvq-ncols-sweep-ab/summary.md
+- B/A の中央値
+  - Qwen3-4B Q8_0: pp2 +13.0%、pp4 +25.3%、pp8 +23.7%
+  - Qwen3-8B Q4_0: pp2 +19.9%、pp4 +17.2%、pp8 +16.3%
+  - Qwen3-8B Q4_K_M: pp2 +13.0%、pp4 +8.7%、pp8 +5.8%
+  - TinyLlama: pp2 +15.5%、pp4 +9.3%、pp8 +10.6%
+  - 35B-A3B (4 GPU): pp2 +12.5%、pp4 +20.6%、pp8 +20.0%、pp512 +2.4%
+- 悪化: tg128 は -1.2% (35B) から +0.0%、pp512 は -1.4% (8B Q4_K_M) から +2.4%。-3% を超える悪化なし
+- 判定: keep
+- 正しさテストのログ: ../mmvq-ncols-verify/
