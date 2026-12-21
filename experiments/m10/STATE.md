@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-21 ユーザ指示で中断。GPU の走行を止め、t120h-m10 を電源 OFF。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
+- status: running (2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: 再開したら (1) 36 の ab2 (sort 込み) を流して m10-opt へ merge、(2) 20 / 17 の llama-bench A/B (36 の merge 後に rebase して測る)、(3) 41 (meta の入力アップロードの非同期化)、(4) Fable 2 回目に向けた計測 (nsys node trace、flat allreduce microbench)、(5) 32 は MTP モデルのダウンロード (13.3/22.9 GB、再開後に /tmp/dl.sh を再起動、curl -C で続きから)
+- 次にやること: 36 の ab2 (サブエージェント、GPU 0-7) と 20 / 17 の A/B (サブエージェント、GPU 8-14) を実行中。続けて (1) 36 の ab2 (sort 込み) を流して m10-opt へ merge、(2) 20 / 17 の llama-bench A/B (36 の merge 後に rebase して測る)、(3) 41 (meta の入力アップロードの非同期化)、(4) Fable 2 回目に向けた計測 (nsys node trace、flat allreduce microbench)、(5) 32 は MTP モデルのダウンロード (13.3/22.9 GB、再開後に /tmp/dl.sh を再起動、curl -C で続きから)
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
