@@ -45,6 +45,11 @@
 | 41 | async-inputs | 入力のアップロード (ggml-cuda.cu の set_tensor、cudaStreamPerThread + 毎回の同期) を非同期にして GPU ごとに 1 回だけ同期。1 トークンあたり N=4 で 64 回、N=8 で 127 回の cudaStreamSynchronize の出どころと推定 (要確認) (Fable 案 4b) | tg (tensor) 1-5% | revert | 2026-12-21 branch m10/async-inputs 632584fdc (meta で fast_async_host_input を有効化、条件を満たす入力は GPU ごとに非同期 set)。同期は 16 -> 4 回/GPU/token。PPL 同一。A/B (交互 3 回、base の外れ値 1 回を除く): tensor N=4 / 8 で pp +0.2%、tg -2.7..+0.8%。消えた同期はトークン頭の GPU 空き時間のもので数 us ずつ、残りは graph 起動と event record の発行。results/async-inputs |
 | 42 | flat-allreduce | 小さいテンソル用に、ピン留めした host mapped メモリ上の 1 段 allreduce カーネル (各 GPU が部分和と通番を自分の枠に書き、全員の通番を待って足す)。NCCL の proxy / event / tree を通らない。GGML_CUDA_ALLREDUCE=flat (Fable 案 5) | tg (tensor) N=8 +15-30%、N=4 +10-20% (NCCL の遅延が主なら) | running | 2026-12-21 microbench (branch m10/flat-allreduce def3542df、GPU 4-7): 8 KB (35B tg 1 回分) で NCCL LL N=2 20 us / N=4 64 us、flat (host mapped + flag) N=2 25 us / N=4 25 us。N に依存しない。N=4 で 80 回 x 39 us = 約 3 ms/token (tg 最大 +8%)。N=2 は NCCL のほうが速い (既存 internal は 8B N=2 tg -4%)。graph 内でも flat は動く。次は allreduce.cu の chunked 経路を N GPU に一般化して実装 |
 | 43 | v2-n8 | v2 型構成 (dense を Q4_K) を N=8 LL で測る。良ければ元の重みから imatrix ありで正規に量子化し直す (Fable 案 7) | tg (tensor) N=8 31.5 -> 約 34 | todo | 既存の v2 ファイルで 1 回測る |
+| 44 | host-delay-slope | 診断: meta の発行ループ (graph_compute_async の直後) に環境変数で us 単位の busy-wait を入れ、0/5/10/20 us で tg を測る。1 token 時間の増分 / 注入量が 1 に近ければホスト律速 (37 に価値)、0 に近ければ GPU 側律速 (Fable 2 回目 案 1) | 判断材料 | todo | N=4 と N=8 |
+| 45 | spec-mtp-n8 | MTP を tensor N=8 で K=1/2、--spec-draft-p-min 0 (形状固定) と既定の比較 (Fable 2 回目 案 2) | tg (1 推論) 36-38 t/s 推定 | todo | 32 の run.sh を流用 |
+| 46 | expert-axis-split | -sm tensor で *_exps を expert 番号 (axis 2) で分け、各 GPU が担当 expert を丸ごと持つ。MUL_MAT_ID は担当外をゼロに、出力 PARTIAL (Fable 2 回目 案 3、1 回目の「価値なし」を pp / 検証バッチについて撤回) | pp N=8 +30-60%、MTP +8-10 pt | todo | 先に nsys pp512 N=8 で FFN 区間 / mixer 区間の比を見る。上流の分割規則も確認。工数 M-L |
+| 47 | mtp-v2-requant | MTP モデルを v2 型 (dense を Q4_K) に再量子化して K=2 を測る (Fable 2 回目 案 6) | tg (MTP) N=4 33 -> 36 推定 | todo | 既存の type file を使う |
+| 48 | rebuild-profile | 形状変更時の 18 ms (build_graph + sched_alloc) を perf record で見る。split_state のキャッシュ全消去 (ggml-backend-meta.cpp 1266-1274) が主なら 35 は S-M に (Fable 2 回目 案 7) | 35 の判断材料 | todo | |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
 | 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | running |  2026-12-21 サブエージェントが GPU 8-14 で実施 (branch m10/mmq) |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
@@ -61,7 +66,7 @@
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
-- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 2/5 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付)
+- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 2/5 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付。回答: N=8 tg はホスト発行 (1 区間 225 us) と allreduce 待ちが直列に噛み合う。診断は遅延注入の傾き (44)。37 は傾き 0.5 以上なら 5-10 層ごとの chunk graph で (token 全体 1 本は不可、flat の世代番号は mapped カウンタで)。MTP N=8 も K=2 最良見込み。新案 44-48。深掘りの余地あり)
 
 - 2026-12-20: 31 の重なりの疑いは解消。33 の PoC で別に測った検証コスト (tensor c2 1.52、c3 1.97 / layer c2 1.38、c3 1.79) が 31 とほぼ一致したので、31 は測り直さない
 
