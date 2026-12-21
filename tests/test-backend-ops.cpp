@@ -7626,6 +7626,35 @@ struct test_mul_mat_id_w4a4 : public test_mul_mat_id {
 };
 
 // GGML_OP_MUL_MAT_ID + GGML_OP_ADD or GGML_OP_MUL
+// expert split of MUL_MAT_ID: src0 holds the experts [offset, offset + ne02), the other ids are skipped
+// the param indices are GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT and GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET in ggml-impl.h
+static void set_mul_mat_id_expert_split(ggml_context * ctx, int32_t offset) {
+    for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
+        if (t->op == GGML_OP_MUL_MAT_ID) {
+            t->op_params[14] = 1;
+            t->op_params[15] = offset;
+        }
+    }
+}
+
+// ids are in [0, n_mats), so the ids below offset are skipped
+struct test_mul_mat_id_expert_split : public test_mul_mat_id {
+    const int32_t offset;
+
+    std::string vars() override {
+        return test_mul_mat_id::vars() + "," + VAR_TO_STR(offset);
+    }
+
+    test_mul_mat_id_expert_split(ggml_type type_a, int n_mats, int n_used, int64_t n, int32_t offset)
+        : test_mul_mat_id(type_a, GGML_TYPE_F32, n_mats, n_used, false, 96, n, 256, 0, false, true), offset(offset) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * out = test_mul_mat_id::build_graph(ctx);
+        set_mul_mat_id_expert_split(ctx, offset);
+        return out;
+    }
+};
+
 struct test_mul_mat_id_fusion : public test_case {
     const ggml_type type_a;
     const ggml_type type_b;
@@ -10214,6 +10243,25 @@ struct test_mul_mat_fusion : public test_case {
             return 2e-2;
         }
         return max_nmse_err();
+    }
+};
+
+struct test_mul_mat_fusion_expert_split : public test_mul_mat_fusion {
+    const int32_t offset;
+
+    std::string vars() override {
+        return test_mul_mat_fusion::vars() + "," + VAR_TO_STR(offset);
+    }
+
+    test_mul_mat_fusion_expert_split(ggml_type type, ggml_glu_op op, int64_t m, bool with_gate, int32_t offset)
+        : test_mul_mat_fusion(type, op, m, 32, 256, true, 16, 8, false, false, with_gate, false, {1, 1}, true), offset(offset) {}
+
+    using test_mul_mat_fusion::build_graph;
+
+    ggml_tensor * build_graph(ggml_context * ctx, ggml_context * ctx_weights) override {
+        ggml_tensor * out = test_mul_mat_fusion::build_graph(ctx, ctx_weights);
+        set_mul_mat_id_expert_split(ctx, offset);
+        return out;
     }
 };
 
@@ -15350,6 +15398,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16, GGML_TYPE_F32, 4, 4, false, 512, 64, 256, 0, false, true));
     test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16, GGML_TYPE_F32, 1, 1, false, 8, 16, 1, 0, false, true));
     test_cases.emplace_back(new test_mul_mat_id_fusion(GGML_TYPE_F16, GGML_TYPE_F32, 16, 16, false, 32, 32, 32, 3, false, true));
+    // expert split, every token path of each type
+    for (ggml_type type_a : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16, GGML_TYPE_Q4_0, GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q8_0}) {
+        for (int n : {1, 2, 4, 8, 9, 16, 33, 129}) {
+            test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, 3));
+        }
+        test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 8, 4, 0));
+        test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 2, 4, 8));
+    }
 
     for (int bs : {1, 4, 512}) {
         for (ggml_type type_a : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_Q4_0, GGML_TYPE_Q4_K}) {
@@ -16521,6 +16577,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         false, 1, 1, false, false, false, true, {2, 1}));
     test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_F8_E4M3, GGML_GLU_OP_SWIGLU, 16, 31, 257,
         false, 1, 1, false, false, false, true, {1, 1}));
+
+    for (ggml_type type : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16, GGML_TYPE_Q4_0, GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q8_0}) {
+        for (bool with_gate : {false, true}) {
+            for (int64_t m : {1, 2, 8, 16, 33}) {
+                test_cases.emplace_back(new test_mul_mat_fusion_expert_split(type, GGML_GLU_OP_SWIGLU, m, with_gate, 5));
+            }
+        }
+    }
 
     for (ggml_type type : base_types) {
         for (bool with_gate : {false, true}) {

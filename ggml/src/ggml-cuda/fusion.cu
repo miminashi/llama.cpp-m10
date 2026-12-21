@@ -98,6 +98,12 @@ static bool ggml_cuda_should_fuse_mul_mat(const ggml_tensor * ffn_up,
         return false;
     }
 
+    // the fused kernel maps the ids of both with the expert split params of up
+    if (is_mul_mat_id && (ggml_get_op_params_i32(ffn_up, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) != ggml_get_op_params_i32(ffn_gate, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) ||
+            ggml_get_op_params_i32(ffn_up, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET) != ggml_get_op_params_i32(ffn_gate, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET))) {
+        return false;
+    }
+
     static constexpr std::array<ggml_glu_op, 4> valid_glu_ops = { GGML_GLU_OP_SWIGLU, GGML_GLU_OP_GEGLU, GGML_GLU_OP_SWIGLU_OAI, GGML_GLU_OP_SWIGLU_CLAMP };
 
     if (std::find(valid_glu_ops.begin(), valid_glu_ops.end(), ggml_get_glu_op(glu)) == valid_glu_ops.end()) {
