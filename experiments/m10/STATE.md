@@ -2,7 +2,7 @@
 
 - status: running (2026-12-21 GPU 9 障害のため GPU 8-11 は使用禁止。2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: 42 の flat allreduce 実装 (サブエージェント、GPU 0-7)、7 (mmq、サブエージェント、GPU 8-14)、Fable 2 回目の回答待ち。32 の N=8 は GPU 0-7 が空いたら
+- 次にやること: Fable 4 回目 (6 の結果を添えて)、43 v2-n8 (GPU 0-7)、47、49
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
@@ -55,12 +55,13 @@
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | skip |  2026-12-21 Fable 3 回目で見送り: 計算は支配項でない |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | skip |  2026-12-21 Fable 3 回目で見送り: 同上 |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
+| 49 | mmid-local-ids-once | split 時の mmid_local_ids_kernel を層ごとに 1 回にまとめる (今は gate/up/down で 3 回、120/GPU/token) | tg (tensor) 80 kernel 減 | todo | safety-fusion で見つけた候補。6 の結果から kernel 数の効きは小さい可能性 |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | revert | 2026-12-21 f94e8391a (Maxwell ncols 1 small_k で 1 warp x 4 rows)。op 単体では q4_0/q6_K k=512 が 2 倍以上だが、35B-A3B tg128 -0.3% (目標 +3% 未達)、pp2/4/8 +3.5/+4.6/+6.4% (4 GPU 1 組)。Q4_0/Q6_K/Q8_0 expert の MoE を使うなら再評価。branch m10/mmid-params、results/mmid-params |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | skip |  2026-12-21 Fable 3 回目で見送り: 同期は段階発行で解決済み |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | skip |  2026-12-21 Fable 3 回目で見送り: 同上 (1 GPU / layer でだけ効く) |
 | 19 | lm-head | 出力層 (lm_head) の型を確認し、Q6_K なら mmv-nodp4a の Q6_K を詰める (42 -> 51 GB/s 目標)。出力層だけ Q4_K に再量子化する運用も比較 (Fable 深掘り 1) | tg (+3-6% 推定) | done | results/requant-35b。下のメモ (2026-12-19 requant) |
 | 20 | mmvq-ncols-sweep | Maxwell 表の ncols_dst 2-8 (今は既定の 4/2 warps) を sweep。mmid-batch と並列スロットに効く (Fable 深掘り 2) | 小バッチ、MoE pp8 | keep | 2026-12-21 m10-opt へ merge。f24f757e0: Maxwell 表で Q4_0/Q8_0 は ncols 2-8 で 1 warp x 4 rows、K 型は n<=4 で 2x4、n>=5 で 1x2、MoE (MUL_MAT_ID n>1) は rows 4。llama-bench A/B: pp2/4/8 が Qwen3-4B Q8_0 +13/+25/+24%、8B Q4_0 +20/+17/+16%、8B Q4_K_M +13/+9/+6%、35B-A3B 4 GPU +12.5/+20.6/+20.0%。pp512 -1.4..+2.4%、tg128 -1.2..0%。test-backend-ops OK。results/mmvq-ncols-sweep, -ab |
-| 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | todo |  2026-12-21 Fable 3 回目で最優先に格上げ: tensor ではカーネル数 (約 1480/GPU/token、N で減らない) x 固定遅延が支配と推定。fusion.cu の cc 条件を env で外して tensor N=4/8 で A/B。期待 N=8 tg +10-25% |
+| 6 | fusion | MMVQ fusion を cc 5.x で有効化。ただし K 型 dense の n=1 は nodp4a 経路 (`!fusion` 条件) を失うので、cc 5.x では MUL_MAT_ID か非 K 型に限る | tg | revert | 2026-12-21 m10/safety-fusion (merge 済み、正味は安全修正のみ)。env GGML_CUDA_MMVQ_FUSION_PRE_VOLTA=1 で A/B: kernel 1694->1574/GPU/token (-7%) だが tg N=4 -1.2% N=8 -0.6%、pp4/pp8 -14..-26%。fused MMVQ は Maxwell で 3 kernel より遅い。PPL 同一。results/safety-fusion/。同時に安全修正 (CPU の split 対応、meta の backend 確認、fusion の offset 確認、flat の spin 上限、test 追加) と N=6 PPL (問題なし) を入れた。 2026-12-21 Fable 3 回目で最優先に格上げ: tensor ではカーネル数 (約 1480/GPU/token、N で減らない) x 固定遅延が支配と推定。fusion.cu の cc 条件を env で外して tensor N=4/8 で A/B。期待 N=8 tg +10-25% |
 
 ## メモ
 
@@ -68,7 +69,7 @@
 
 - 2026-12-20 13:04 UTC (22:04 JST) ごろ、ユーザが t120h-m10 の CPU governor を powersave から performance に切り替えた (sysfs、再起動で powersave に戻る)。これ以降の計測は performance。それより前の値と比べるときは注意
 
-- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 3/5 (3 回目 2026-12-21: 44/42/46/45 の結果とコードレビュー依頼。回答: 42 は正しさの問題なし (1 台が落ちると残りが永久 spin、上限とエラーフラグが欲しい)。46 は潜在バグ 1 つ: float 型 expert で mmvf.cu が id -1 を見ない (35B は K 型で無関係)、N=3/6 の PPL 未検証、CPU に落ちた MUL_MAT_ID の assert が欲しい。クラッシュはコードから特定できず、Xid/AER と負荷の種類別の再現率で切り分け。N=8 tg 28.7 ms のうち約 20 ms はカーネル数 x 固定遅延と推定、6 fusion を最優先に。40/48/35/12/9/10/8/15 は見送り、43/47 はやる。flat と split は env 既定に留め、クラッシュの原因が分かるまでコード既定にしない)。2 回目 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付。回答: N=8 tg はホスト発行 (1 区間 225 us) と allreduce 待ちが直列に噛み合う。診断は遅延注入の傾き (44)。37 は傾き 0.5 以上なら 5-10 層ごとの chunk graph で (token 全体 1 本は不可、flat の世代番号は mapped カウンタで)。MTP N=8 も K=2 最良見込み。新案 44-48。深掘りの余地あり)
+- 2026-12-20: ユーザ依頼で Fable に新しい手を相談 (これまでの知見から。前回と同じく最大 5 回まで深掘り)。使用回数: 4/5 (4 回目 2026-12-21: 6 の結果を添えて N=8 tg の内訳と次の手を質問。回答待ち。3 回目 2026-12-21: 44/42/46/45 の結果とコードレビュー依頼。回答: 42 は正しさの問題なし (1 台が落ちると残りが永久 spin、上限とエラーフラグが欲しい)。46 は潜在バグ 1 つ: float 型 expert で mmvf.cu が id -1 を見ない (35B は K 型で無関係)、N=3/6 の PPL 未検証、CPU に落ちた MUL_MAT_ID の assert が欲しい。クラッシュはコードから特定できず、Xid/AER と負荷の種類別の再現率で切り分け。N=8 tg 28.7 ms のうち約 20 ms はカーネル数 x 固定遅延と推定、6 fusion を最優先に。40/48/35/12/9/10/8/15 は見送り、43/47 はやる。flat と split は env 既定に留め、クラッシュの原因が分かるまでコード既定にしない)。2 回目 (2 回目 2026-12-21: 36/20/41/42/32 の結果を添えて送付。回答: N=8 tg はホスト発行 (1 区間 225 us) と allreduce 待ちが直列に噛み合う。診断は遅延注入の傾き (44)。37 は傾き 0.5 以上なら 5-10 層ごとの chunk graph で (token 全体 1 本は不可、flat の世代番号は mapped カウンタで)。MTP N=8 も K=2 最良見込み。新案 44-48。深掘りの余地あり)
 
 - 2026-12-20: 31 の重なりの疑いは解消。33 の PoC で別に測った検証コスト (tensor c2 1.52、c3 1.97 / layer c2 1.38、c3 1.79) が 31 とほぼ一致したので、31 は測り直さない
 
