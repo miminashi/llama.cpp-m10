@@ -2,7 +2,7 @@
 
 - status: running (2026-12-21 再開。再起動で CPU governor は powersave に戻った (39 で差なしなのでそのまま)。MTP のダウンロードは ~/dl.sh / ~/dl.log に移した (/tmp は再起動で消える)。電源は 2 系統 (800 W x 2)。多 GPU では nvidia-smi dmon -s p -d 1 で GPU 別電力を記録)
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: 41 (async-inputs、サブエージェント、GPU 0-7)、20 / 17 の A/B (サブエージェント、GPU 8-14)、32 は MTP ダウンロード待ち、そのあと Fable 2 回目 (36 の結果と同期の出どころを添える)
+- 次にやること: 41 (async-inputs、サブエージェント、GPU 0-7)、7 (mmq、サブエージェント、GPU 8-14)、32 は MTP ダウンロード完了後に空いた GPU で、そのあと Fable 2 回目
 - 中断時のダウンロード状況: 0.8B は完了。2B は /tmp/dl.log で FAIL (取り直す)。35B-MTP は ~/models/bench/Qwen3.6-35B-A3B-MTP-UD-Q4_K_XL.gguf.part まで (curl -C - で続きから取れる。/tmp/dl.sh は再起動で消える)
 
 ## 施策表
@@ -46,7 +46,7 @@
 | 42 | flat-allreduce | 小さいテンソル用に、ピン留めした host mapped メモリ上の 1 段 allreduce カーネル (各 GPU が部分和と通番を自分の枠に書き、全員の通番を待って足す)。NCCL の proxy / event / tree を通らない。GGML_CUDA_ALLREDUCE=flat (Fable 案 5) | tg (tensor) N=8 +15-30%、N=4 +10-20% (NCCL の遅延が主なら) | todo | 先に単体マイクロベンチ (2048 float、N=4 / 8) で NCCL LL の半分以下か確認 |
 | 43 | v2-n8 | v2 型構成 (dense を Q4_K) を N=8 LL で測る。良ければ元の重みから imatrix ありで正規に量子化し直す (Fable 案 7) | tg (tensor) N=8 31.5 -> 約 34 | todo | 既存の v2 ファイルで 1 回測る |
 | 12 | pipeline-pp | layer split の pp を -b/-ub 縮小でパイプライン並列に。GGML_SCHED_MAX_COPIES 引き上げ (Fable 案 1, 2)。コード変更なしの計測から | multi-GPU pp | todo | |
-| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | todo | |
+| 7 | mmq | MMQ を Maxwell で有効化。Q4_K/Q5_K は mm-nodp4a に残す型別ゲートを付け、GGML_CUDA_DISABLE_GRAPHS=1 あり/なしの両方で正しさを確認 (上流 #34526 の sm_52 + MoE + graphs の不具合に注意)。まず MoE 限定 (mmq.cu の `cc >= PASCAL && n_experts > 0` の cc 条件を外す 1 行) で試す。ids ヘルパ経由で同期なし (Fable 深掘り 1) | MoE pp | running |  2026-12-21 サブエージェントが GPU 8-14 で実施 (branch m10/mmq) |
 | 9 | mm-nodp4a-types | mm-nodp4a (9-256 列) を Q6_K / Q8_0 / Q4_0 に広げる (Fable 案 6) | MoE pp、小バッチ | todo | |
 | 10 | fewcol-fp32 | 2-8 列用の fp32 カーネルを Q4_0 / Q8_0 に (Fable 案 7)。評価は -np / pp4,pp8 | 並列スロット、投機デコード | todo | |
 | 11 | mmnodp4a-maxn | mm_nodp4a::MAX_N (256) の sweep (Fable 案 8) | 1 GPU pp512 | todo | |
