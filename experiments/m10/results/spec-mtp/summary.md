@@ -14,3 +14,14 @@ acc = draft_n_accepted / draft_n. Rounds agree within 2%.
 Output vs K=0 (greedy): code/tool same for K=1,2; prose diverges at char 61 for all K (near-tie token, "European Renaissance" vs "Democratization of Knowledge"); K=3 diverges for code (char 698) and tool (char 7, key name). Same output in both rounds, so it is batch-size numerics (verify batch k+1 vs 1 token), not nondeterminism.
 
 Run: `G=0,1,2,3 OUT=n4 bash run.sh` (run.sh, prompt_*.txt in this dir).
+
+## N=8 (row 45), GGML_CUDA_ALLREDUCE=flat, m10-opt 7e1ea62b4 + delay patch at 0 (llama.cpp-m10-d), GPUs 0-7, 2 rounds
+
+| K | code t/s (acc) | prose t/s (acc) | tool t/s (acc) | mean | vs K=0 |
+|---|---|---|---|---|---|
+| 0 | 31.37 | 32.14 | 31.38 | 31.63 | - |
+| 1 | 34.25 (0.89) | 34.34 (0.81) | 34.28 (0.93) | 34.29 | +8.4% |
+| 2 | 36.81 (0.84) | 31.04 (0.58) | 37.28 (0.84) | 35.04 | +10.8% |
+| 3 | 34.27 (0.68) | 29.96 (0.52) | 38.58 (0.80) | 34.27 | +8.4% |
+
+Draft p_min defaults to 0, so the verify shape is already fixed at K+1 (the p-min 0 test from row 45 is moot).
