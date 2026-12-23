@@ -68,7 +68,7 @@
 | 56 | sustained | N=8 で 10-15 分連続生成し、GPU 別の温度と clock を記録。定常 t/s を burst 値と並べる (Fable 5 回目) | 報告値の妥当性 | todo | 最優先 (推奨の前提) |
 | 57 | soak | 最終 GPU 組・最終 commit で pp/tg/MTP を数時間、失敗 0 を確認。flat の spin 上限を意図的に発火させてエラー経路を確認 | 安定性 | todo | 最優先 |
 | 58 | ladder | 同一 commit・同一 GPU で layer N=4 -> tensor NCCL N=4 -> +flat -> +split -> N=8 -> +v2 -> +MTP を交互 3 回以上 | 寄与の切り分け | todo | 最終 A/B を兼ねる |
-| 59 | kld-domain | KLD (平均、99%、top-1) を code / tool call / chat の文章でも取る。全版で同じ chunk | 品質 | todo | 55 の判定に使う |
+| 59 | kld-domain | KLD (平均、99%、top-1) を code / tool call / chat の文章でも取る。全版で同じ chunk | 品質 | done | code/ja/docs で v2o/v5o/v6o。順位は wikitext と同じ、docs が最悪 (v2o 0.042)。tool call / chat は未計測 (results/dense-type-curve) |
 | 60 | split-numerics | base で layer と tensor N=8 の KLD。PPL のずれ (6.6371 vs 6.6354) の大きさを数値化 | 品質 | todo | |
 | 61 | prod-shape | depth 4k/16k/32k の tg と GPU 別メモリ、llama-server の TTFT・prompt cache・checkpoint、-np 2/4 (MTP 有無)、MTP を 3 組以上の prompt と temp>0、test-backend-ops 全体、電力 (t/s/W) | 運用 | todo | |
 | 62 | mmvq-slice-shape | N=8 の slice 形状 (約 256x2048) で MMVQ のパラメータ sweep。dense Q8_0 が約 36 GB/s しか出ていない | tg +5% 推定 | todo | |

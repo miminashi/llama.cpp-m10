@@ -36,3 +36,16 @@
 ./kld2.sh      # kld.sh を変種ごとに (base.kld は kld.sh が作る)
 ./run2.sh      # tg A/B
 ```
+
+## 59 kld-domain: 文章の種類ごとの KLD (20 chunks、-c 512、N=8、base の logits 比)
+
+コーパス: code = ggml-cuda の mmvq.cu 等と llama-quant.cpp、server-context.cpp (160 KB)。ja = このフォークの実験メモ (日本語の Markdown、150 KB)。docs = docs/build.md と tools/server/README.md (英語の Markdown、160 KB)。tool call と chat の文章は未計測。
+
+| 変種 | code KLD / 99% / top1 | ja | docs | wikitext (参考) |
+|---|---|---|---|---|
+| v2o | 0.0101 / 0.131 / 97.0% | 0.0267 / 0.185 / 91.7% | 0.0422 / 0.475 / 93.3% | 0.0206 / 0.181 / 93.9% |
+| v5o | 0.0042 / 0.057 / 98.3% | 0.0106 / 0.080 / 95.0% | 0.0196 / 0.264 / 95.2% | 0.0092 / 0.088 / 95.8% |
+| v6o | 0.0032 / 0.037 / 98.7% | 0.0077 / 0.059 / 95.9% | 0.0128 / 0.162 / 96.3% | 0.0067 / 0.062 / 96.8% |
+
+- 順位はどの文章でも同じ (v6o < v5o < v2o)。v2o の KLD は v5o の 2.2-2.5 倍
+- docs (英語の Markdown、コマンド例が多い) が最も悪く、v2o は wikitext の 2 倍。code は最もよい
