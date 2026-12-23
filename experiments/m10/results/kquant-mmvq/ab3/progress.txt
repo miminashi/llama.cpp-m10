@@ -1,0 +1,65 @@
+11:53:10 r1 t4 base old
+  exit 0
+11:53:59 r1 t4 base kq
+  exit 0
+11:55:19 r1 t4 v2o old
+  exit 0
+11:56:32 r1 t4 v2o kq
+  exit 0
+11:58:05 r1 t4 v5o old
+  exit 0
+12:00:05 r1 t4 v5o kq
+  exit 0
+12:01:49 r1 t4 v6o old
+  exit 0
+12:03:52 r1 t4 v6o kq
+  exit 0
+12:17:59 r1 t8 base old
+  exit 0
+12:22:00 r1 t8 base kq
+  exit 0
+12:26:16 r1 t8 v2o old
+  exit 0
+12:29:45 r1 t8 v2o kq
+  exit 0
+12:33:08 r1 t8 v5o old
+  exit 0
+12:36:48 r1 t8 v5o kq
+  exit 0
+12:40:23 r1 t8 v6o old
+  exit 0
+12:44:20 r1 t8 v6o kq
+  exit 0
+12:44:45 r2 t4 base kq
+  exit 0
+12:45:08 r2 t4 base old
+  exit 0
+12:45:37 r2 t4 v2o kq
+  exit 0
+12:46:54 r2 t4 v2o old
+  exit 0
+12:48:33 r2 t4 v5o kq
+  exit 0
+12:50:06 r2 t4 v5o old
+  exit 0
+12:51:55 r2 t4 v6o kq
+  exit 0
+12:53:56 r2 t4 v6o old
+  exit 0
+13:07:35 r2 t8 base kq
+  exit 0
+13:11:15 r2 t8 base old
+  exit 0
+13:15:27 r2 t8 v2o kq
+  exit 0
+13:18:44 r2 t8 v2o old
+  exit 0
+13:21:47 r2 t8 v5o kq
+  exit 0
+13:25:00 r2 t8 v5o old
+  exit 0
+13:28:25 r2 t8 v6o kq
+  exit 0
+13:31:44 r2 t8 v6o old
+  exit 0
+AB_DONE

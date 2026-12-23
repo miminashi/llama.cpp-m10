@@ -73,7 +73,7 @@
 | 61 | prod-shape | depth 4k/16k/32k の tg と GPU 別メモリ、llama-server の TTFT・prompt cache・checkpoint、-np 2/4 (MTP 有無)、MTP を 3 組以上の prompt と temp>0、test-backend-ops 全体、電力 (t/s/W) | 運用 | todo | |
 | 62 | mmvq-slice-shape | N=8 の slice 形状 (約 256x2048) で MMVQ のパラメータ sweep。dense Q8_0 が約 36 GB/s しか出ていない | tg +5% 推定 | todo | |
 | 63 | two-n4 | 8 GPU を N=4 x 2 インスタンスにした場合の合計 t/s (約 63 推定) と N=8 (35) を用途別に比較 | 運用の推奨 | todo | |
-| 64 | kquant-mmvq-maxwell | Q5_K / Q6_K の mmvq が Maxwell で遅い (Q6_K は Q8_0 より 14% 遅い、55)。dp4a なしの内積経路を見直し、Q5_K を Q4_K 並みにできれば品質 (KLD 0.009) と速度を両取りできる | tg (v5o) t8 34.8 -> 37 以上 | running | branch m10/kquant-mmvq (11ecdd931): 1 GPU で q4_K 52->63、q5_K 47->61、q6_K 43->62 GB/s (q8_0 62)。test-backend-ops OK。e2e A/B 実行中 (~/v2/ab3.sh) |
+| 64 | kquant-mmvq-maxwell | Q5_K / Q6_K の mmvq が Maxwell で遅い (Q6_K は Q8_0 より 14% 遅い、55)。dp4a なしの内積経路を見直し、Q5_K を Q4_K 並みにできれば品質 (KLD 0.009) と速度を両取りできる | tg (v5o) t8 34.8 -> 37 以上 | keep | 2026-12-23 merge。1 GPU で q4_K 52->63、q5_K 47->61、q6_K 43->62 GB/s。e2e tg: base t4 +5.8% t8 +4.8%、v5o +8.6%/+7.9%、v6o +16.6%/+15.0% (results/kquant-mmvq)。v5o+kq は t8 37.2 で旧 base 34.5 より速く KLD 0.009 |
 | 17 | mmid-params | MUL_MAT_ID の形状 (m=768 x 8 expert) で MMVQ パラメータを再 sweep | MoE tg | revert | 2026-12-21 f94e8391a (Maxwell ncols 1 small_k で 1 warp x 4 rows)。op 単体では q4_0/q6_K k=512 が 2 倍以上だが、35B-A3B tg128 -0.3% (目標 +3% 未達)、pp2/4/8 +3.5/+4.6/+6.4% (4 GPU 1 組)。Q4_0/Q6_K/Q8_0 expert の MoE を使うなら再評価。branch m10/mmid-params、results/mmid-params |
 | 15 | mmid-nodp4a | (18 に統合予定) MUL_MAT_ID のソート経路を mm-nodp4a 版に置き換え、同期を消す (Fable 案 9、工数大) | MoE pp | skip |  2026-12-21 Fable 3 回目で見送り: 同期は段階発行で解決済み |
 | 8 | dp4a-sw | ソフト DP4A の命令列の改善 | tg | skip |  2026-12-21 Fable 3 回目で見送り: 同上 (1 GPU / layer でだけ効く) |

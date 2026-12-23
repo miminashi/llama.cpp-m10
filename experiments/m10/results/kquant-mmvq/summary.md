@@ -102,3 +102,16 @@ nvcc -O3 -arch=sm_50 -std=c++17 -I ggml/src/ggml-cuda experiments/m10/results/kq
 CUDA_VISIBLE_DEVICES=12 ./mvbench 200      # launch() / launch_ids() at the shapes above
 CUDA_VISIBLE_DEVICES=12 ./mvbench 100 2    # mvg sweep over RG and warps per block
 ```
+
+## e2e A/B (2026-12-23、親セッションで計測)
+
+llama-bench `-sm tensor -p 0 -n 128 -fa 1 -r 3`、env flat + split + NCCL_PROTO=LL、2 巡 (ビルドの順を反転)、開始前 65 C 以下。old = m10-opt build-nccl (f01ba4bf1)、kq = このブランチ (11ecdd931) の NCCL ビルド。32 本すべて exit 0。t4 = GPU 2,3,6,7、t8 = GPU 0-7。平均 t/s:
+
+| | t4 old | t4 kq | 差 | t8 old | t8 kq | 差 |
+|---|---|---|---|---|---|---|
+| base | 31.49 | 33.30 | +5.8% | 34.49 | 36.16 | +4.8% |
+| v2o | 34.78 | 36.64 | +5.4% | 37.31 | 39.01 | +4.5% |
+| v5o | 32.13 | 34.89 | +8.6% | 34.46 | 37.18 | +7.9% |
+| v6o | 26.80 | 31.24 | +16.6% | 29.38 | 33.80 | +15.0% |
+
+生データ: ab3/、スクリプト: ab3.sh
