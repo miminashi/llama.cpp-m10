@@ -6,12 +6,15 @@
 // multiplied with the fp32 activations by FMA, so the kernel is bound by reading the weights:
 //   - a lane reads 16 bytes of quants (32 weights) per step; 8 lanes cover one 256-weight super-block,
 //   - a warp processes R rows at once, the activations a lane needs are loaded once and reused for the R rows,
-//   - per-block scales are decoded without branches from whole 32-bit words.
+//   - per-block scales are decoded without branches from whole 32-bit words,
+//   - weights become floats by byte_perm into the mantissa (bf), not by int-to-float conversion,
+//   - with 16-byte aligned rows (k a multiple of 2048) mvg is used: all loads are 16 bytes wide, also for Q6_K.
 // Self-contained (byte offsets of the ggml block layouts), so the same code can be tested outside ggml.
 
 #include <climits>
 #include <cstdint>
 #include <cuda_fp16.h>
+#include <type_traits>
 
 namespace mmv_nodp4a {
 
@@ -27,6 +30,39 @@ static __device__ __forceinline__ uint4 load16_unaligned(const uint8_t * p) {
                       __funnelshift_r(w2, w3, sh), __funnelshift_r(w3, w4, sh));
 }
 
+// 0.5 + b/256 for byte k of v (each byte < 128): the byte goes to the top mantissa bits, which is cheaper than an
+// int-to-float conversion (quarter rate on Maxwell). A dot product of such weights is 0.5*sum(x) + sum(b*x)/256.
+static __device__ __forceinline__ float bf(uint32_t v, int k) {
+    return __uint_as_float(__byte_perm(v, 0x3F000000u, 0x7054 | (k << 8)));
+}
+
+// 16 bytes at p, where p is M bytes past a 16-byte boundary (M even, known at compile time): 16-byte loads only
+template <int M>
+static __device__ __forceinline__ uint4 load16_m(const uint8_t * p) {
+    if constexpr (M == 0) {
+        return __ldg((const uint4 *) p);
+    } else {
+        const uint4 * a = (const uint4 *) (p - M);
+        const uint4 c0 = __ldg(a), c1 = __ldg(a + 1);
+        const uint32_t w[8] = {c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w};
+        constexpr int o = M / 4;
+        if constexpr (M % 4 == 0) {
+            return make_uint4(w[o], w[o + 1], w[o + 2], w[o + 3]);
+        } else {
+            return make_uint4(__byte_perm(w[o], w[o + 1], 0x5432), __byte_perm(w[o + 1], w[o + 2], 0x5432),
+                              __byte_perm(w[o + 2], w[o + 3], 0x5432), __byte_perm(w[o + 3], w[o + 4], 0x5432));
+        }
+    }
+}
+
+template <int I, int N, typename F>
+static __device__ __forceinline__ void static_for(F && f) {
+    if constexpr (I < N) {
+        f(std::integral_constant<int, I>{});
+        static_for<I + 1, N>(f);
+    }
+}
+
 // Q4_K / Q5_K scales and mins of sub-blocks 2c and 2c+1 from the three 32-bit words of scales[12]
 static __device__ __forceinline__ void k4_scales(int c, uint32_t u0, uint32_t u1, uint32_t u2,
                                                  float & sc1, float & sc2, float & m1, float & m2) {
@@ -38,159 +74,270 @@ static __device__ __forceinline__ void k4_scales(int c, uint32_t u0, uint32_t u1
 }
 
 // Each type: block size, where a lane's 16 low-nibble and 16 high-nibble weights sit inside the super-block
-// (x offsets), and the lane's partial dot product for one block given those 32 activations.
+// (x offsets), the raw data a lane loads from a block, its weights as bytes < 128 (decode, 4 bytes per word) and
+// the lane's partial dot product of the block from the sums dl, dh of bf(weight) * x and the activation sums sl, sh.
 // Lane coordinates inside its 8-lane group: p = 0..7.
 
 struct q4_K {
     static constexpr int bytes = 144;  // d, dmin, scales[12], qs[128]
+    struct raw { uint4 hd, q; };
     static __device__ __forceinline__ void xoff(int p, int & lo, int & hi) { const int c = p >> 1, h = p & 1; lo = c*64 + 16*h; hi = lo + 32; }
-    static __device__ __forceinline__ float dot(const uint8_t * blk, int p, const float * xl, const float * xh, float sl, float sh) {
+    static __device__ __forceinline__ raw load(const uint8_t * blk, int p) {
         const int c = p >> 1, h = p & 1;
-        const uint4 hd = __ldg((const uint4 *) blk);
-        const uint4 q  = __ldg((const uint4 *) (blk + 16 + c*32 + 16*h));
-        const uint32_t qw[4] = {q.x, q.y, q.z, q.w};
-        float dl = 0.f, dh = 0.f;
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-#pragma unroll
-            for (int k = 0; k < 4; k++) {
-                dl += (float) ((qw[t] >> (8*k))     & 0xF) * xl[4*t + k];
-                dh += (float) ((qw[t] >> (8*k + 4)) & 0xF) * xh[4*t + k];
-            }
-        }
-        float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
-        const float2 dm = __half22float2(*(const __half2 *) &hd.x);
-        return dm.x*(sc1*dl + sc2*dh) - dm.y*(m1*sl + m2*sh);
+        return { __ldg((const uint4 *) blk), __ldg((const uint4 *) (blk + 16 + c*32 + 16*h)) };
     }
-    // the same per vector for N vectors: the weights are decoded once
-    template <int N, typename XA>
-    static __device__ __forceinline__ void dotn(const uint8_t * blk, int p, const XA & x, const float * sl, const float * sh, float * out) {
-        const int c = p >> 1, h = p & 1;
-        const uint4 hd = __ldg((const uint4 *) blk);
-        const uint4 q  = __ldg((const uint4 *) (blk + 16 + c*32 + 16*h));
-        const uint32_t qw[4] = {q.x, q.y, q.z, q.w};
-        float dl[N], dh[N];
+    template <int M> static __device__ __forceinline__ raw load_m(const uint8_t * blk, int p) { return load(blk, p); }
+    static __device__ __forceinline__ void decode(const raw & w, int p, uint32_t * l, uint32_t * h) {
+        const uint32_t qw[4] = {w.q.x, w.q.y, w.q.z, w.q.w};
 #pragma unroll
-        for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-#pragma unroll
-            for (int k = 0; k < 4; k++) {
-                const float wl = (float) ((qw[t] >> (8*k))     & 0xF);
-                const float wh = (float) ((qw[t] >> (8*k + 4)) & 0xF);
-#pragma unroll
-                for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
-            }
-        }
-        float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
-        const float2 dm = __half22float2(*(const __half2 *) &hd.x);
-#pragma unroll
-        for (int j = 0; j < N; j++) out[j] = dm.x*(sc1*dl[j] + sc2*dh[j]) - dm.y*(m1*sl[j] + m2*sh[j]);
+        for (int t = 0; t < 4; t++) { l[t] = qw[t] & 0x0F0F0F0Fu; h[t] = (qw[t] >> 4) & 0x0F0F0F0Fu; }
+    }
+    static __device__ __forceinline__ float combine(const raw & w, int p, float dl, float dh, float sl, float sh) {
+        float sc1, sc2, m1, m2; k4_scales(p >> 1, w.hd.y, w.hd.z, w.hd.w, sc1, sc2, m1, m2);
+        const float2 dm = __half22float2(*(const __half2 *) &w.hd.x);
+        return 256.f*dm.x*(sc1*(dl - 0.5f*sl) + sc2*(dh - 0.5f*sh)) - dm.y*(m1*sl + m2*sh);
     }
 };
 
 struct q5_K {
     static constexpr int bytes = 176;  // d, dmin, scales[12], qh[32], qs[128]
+    struct raw { uint4 hd, qh, q; };
     static __device__ __forceinline__ void xoff(int p, int & lo, int & hi) { const int c = p >> 1, h = p & 1; lo = c*64 + 16*h; hi = lo + 32; }
-    static __device__ __forceinline__ float dot(const uint8_t * blk, int p, const float * xl, const float * xh, float sl, float sh) {
+    static __device__ __forceinline__ raw load(const uint8_t * blk, int p) {
         const int c = p >> 1, h = p & 1;
-        const uint4 hd = __ldg((const uint4 *) blk);
-        const uint4 qh = __ldg((const uint4 *) (blk + 16 + 16*h));
-        const uint4 q  = __ldg((const uint4 *) (blk + 48 + c*32 + 16*h));
-        const uint32_t qw[4] = {q.x, q.y, q.z, q.w}, hw[4] = {qh.x, qh.y, qh.z, qh.w};
-        float dl = 0.f, dh = 0.f;
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-            const uint32_t hl = hw[t] >> (2*c), hh = hw[t] >> (2*c + 1);  // bit 2c / 2c+1 of each qh byte
-#pragma unroll
-            for (int k = 0; k < 4; k++) {
-                dl += (float) (((qw[t] >> (8*k))     & 0xF) | (((hl >> (8*k)) & 1) << 4)) * xl[4*t + k];
-                dh += (float) (((qw[t] >> (8*k + 4)) & 0xF) | (((hh >> (8*k)) & 1) << 4)) * xh[4*t + k];
-            }
-        }
-        float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
-        const float2 dm = __half22float2(*(const __half2 *) &hd.x);
-        return dm.x*(sc1*dl + sc2*dh) - dm.y*(m1*sl + m2*sh);
+        return { __ldg((const uint4 *) blk), __ldg((const uint4 *) (blk + 16 + 16*h)), __ldg((const uint4 *) (blk + 48 + c*32 + 16*h)) };
     }
-    template <int N, typename XA>
-    static __device__ __forceinline__ void dotn(const uint8_t * blk, int p, const XA & x, const float * sl, const float * sh, float * out) {
-        const int c = p >> 1, h = p & 1;
-        const uint4 hd = __ldg((const uint4 *) blk);
-        const uint4 qh = __ldg((const uint4 *) (blk + 16 + 16*h));
-        const uint4 q  = __ldg((const uint4 *) (blk + 48 + c*32 + 16*h));
-        const uint32_t qw[4] = {q.x, q.y, q.z, q.w}, hw[4] = {qh.x, qh.y, qh.z, qh.w};
-        float dl[N], dh[N];
-#pragma unroll
-        for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
+    template <int M> static __device__ __forceinline__ raw load_m(const uint8_t * blk, int p) { return load(blk, p); }
+    static __device__ __forceinline__ void decode(const raw & w, int p, uint32_t * l, uint32_t * h) {
+        const int c = p >> 1;
+        const uint32_t qw[4] = {w.q.x, w.q.y, w.q.z, w.q.w}, hw[4] = {w.qh.x, w.qh.y, w.qh.z, w.qh.w};
 #pragma unroll
         for (int t = 0; t < 4; t++) {
-            const uint32_t hl = hw[t] >> (2*c), hh = hw[t] >> (2*c + 1);
-#pragma unroll
-            for (int k = 0; k < 4; k++) {
-                const float wl = (float) (((qw[t] >> (8*k))     & 0xF) | (((hl >> (8*k)) & 1) << 4));
-                const float wh = (float) (((qw[t] >> (8*k + 4)) & 0xF) | (((hh >> (8*k)) & 1) << 4));
-#pragma unroll
-                for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
-            }
+            const uint32_t g = hw[t] >> (2*c);  // bit 0 / 1 of each byte: bit 2c / 2c+1 of each qh byte
+            l[t] = (qw[t] & 0x0F0F0F0Fu) | ((g << 4) & 0x10101010u);
+            h[t] = ((qw[t] >> 4) & 0x0F0F0F0Fu) | ((g << 3) & 0x10101010u);
         }
-        float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
-        const float2 dm = __half22float2(*(const __half2 *) &hd.x);
-#pragma unroll
-        for (int j = 0; j < N; j++) out[j] = dm.x*(sc1*dl[j] + sc2*dh[j]) - dm.y*(m1*sl[j] + m2*sh[j]);
+    }
+    static __device__ __forceinline__ float combine(const raw & w, int p, float dl, float dh, float sl, float sh) {
+        return q4_K::combine({w.hd, w.q}, p, dl, dh, sl, sh);
     }
 };
 
 struct q6_K {
     static constexpr int bytes = 210;  // ql[128], qh[64], scales[16] (int8), d
+    struct raw { uint4 ql, qh; int s1, s2; unsigned short d; };
     // p: half n = p/4 (128 weights each), q = p%4; low nibbles -> 128n + 16q + k, high nibbles -> +64
     static __device__ __forceinline__ void xoff(int p, int & lo, int & hi) { const int n = p >> 2, q = p & 3; lo = 128*n + 16*q; hi = lo + 64; }
-    static __device__ __forceinline__ float dot(const uint8_t * blk, int p, const float * xl, const float * xh, float sl, float sh) {
+    static __device__ __forceinline__ raw load(const uint8_t * blk, int p) {
         const int n = p >> 2, q = p & 3, odd = q & 1, upper = q >> 1;
-        const uint4 ql = load16_unaligned(blk + 64*n + 16*q);
-        const uint4 qh = load16_unaligned(blk + 128 + 32*n + 16*odd);
-        const uint32_t lw[4] = {ql.x, ql.y, ql.z, ql.w}, hw[4] = {qh.x, qh.y, qh.z, qh.w};
-        const int shl = 2*upper, shh = 4 + 2*upper;  // qh bit pairs: (0,4) for ql[l], (2,6) for ql[l+32]
-        float dl = 0.f, dh = 0.f;
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-#pragma unroll
-            for (int k = 0; k < 4; k++) {
-                dl += (float) (((lw[t] >> (8*k))     & 0xF) | (((hw[t] >> (8*k + shl)) & 3) << 4)) * xl[4*t + k];
-                dh += (float) (((lw[t] >> (8*k + 4)) & 0xF) | (((hw[t] >> (8*k + shh)) & 3) << 4)) * xh[4*t + k];
-            }
-        }
         const int8_t * sc = (const int8_t *) (blk + 192 + 8*n);
-        const float d = __half2float(__ushort_as_half(__ldg((const unsigned short *) (blk + 208))));
-        const float s1 = (float) __ldg(sc + odd + 2*upper), s2 = (float) __ldg(sc + odd + 2*upper + 4);
-        return d*(s1*(dl - 32.f*sl) + s2*(dh - 32.f*sh));
+        return { load16_unaligned(blk + 64*n + 16*q), load16_unaligned(blk + 128 + 32*n + 16*odd),
+                 __ldg(sc + odd + 2*upper), __ldg(sc + odd + 2*upper + 4), __ldg((const unsigned short *) (blk + 208)) };
     }
-    template <int N, typename XA>
-    static __device__ __forceinline__ void dotn(const uint8_t * blk, int p, const XA & x, const float * sl, const float * sh, float * out) {
+    // the same for a block M bytes past a 16-byte boundary
+    template <int M> static __device__ __forceinline__ raw load_m(const uint8_t * blk, int p) {
         const int n = p >> 2, q = p & 3, odd = q & 1, upper = q >> 1;
-        const uint4 ql = load16_unaligned(blk + 64*n + 16*q);
-        const uint4 qh = load16_unaligned(blk + 128 + 32*n + 16*odd);
-        const uint32_t lw[4] = {ql.x, ql.y, ql.z, ql.w}, hw[4] = {qh.x, qh.y, qh.z, qh.w};
-        const int shl = 2*upper, shh = 4 + 2*upper;
-        float dl[N], dh[N];
-#pragma unroll
-        for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
+        // scales and d: bytes 192..209, from the 32 bytes at the 16-byte boundary before byte 192
+        const uint4 * a = (const uint4 *) (blk + 192 - M);
+        const uint4 c0 = __ldg(a), c1 = __ldg(a + 1);
+        const uint32_t w[8] = {c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w};
+        constexpr int o = M / 4, b0 = M % 4;
+        // scales[8n + odd + 2 upper] and the one 4 bytes later: byte b0 + odd + 2 upper of the word pairs at o + 2n, o + 2n + 1
+        const uint32_t p0 = n ? w[o + 2] : w[o], p1 = n ? w[o + 3] : w[o + 1], p2 = n ? w[o + 4] : w[o + 2];
+        const int sel = b0 + odd + 2*upper;
+        return { load16_m<M>(blk + 64*n + 16*q), load16_m<M>(blk + 128 + 32*n + 16*odd),
+                 (int8_t) __byte_perm(p0, p1, sel), (int8_t) __byte_perm(p1, p2, sel),
+                 (unsigned short) (w[(16 + M) / 4] >> (8*((16 + M) % 4))) };
+    }
+    static __device__ __forceinline__ void decode(const raw & w, int p, uint32_t * l, uint32_t * h) {
+        const int upper = (p >> 1) & 1;
+        // qh bit pairs: (0,4) for ql[l], (2,6) for ql[l+32]; moved to bits 4,5 of each byte
+        const int shl = 4 - 2*upper, shh = 2*upper;
+        const uint32_t lw[4] = {w.ql.x, w.ql.y, w.ql.z, w.ql.w}, hw[4] = {w.qh.x, w.qh.y, w.qh.z, w.qh.w};
 #pragma unroll
         for (int t = 0; t < 4; t++) {
-#pragma unroll
-            for (int k = 0; k < 4; k++) {
-                const float wl = (float) (((lw[t] >> (8*k))     & 0xF) | (((hw[t] >> (8*k + shl)) & 3) << 4));
-                const float wh = (float) (((lw[t] >> (8*k + 4)) & 0xF) | (((hw[t] >> (8*k + shh)) & 3) << 4));
-#pragma unroll
-                for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
-            }
+            l[t] = (lw[t] & 0x0F0F0F0Fu) | ((hw[t] << shl) & 0x30303030u);
+            h[t] = ((lw[t] >> 4) & 0x0F0F0F0Fu) | ((hw[t] >> shh) & 0x30303030u);
         }
-        const int8_t * sc = (const int8_t *) (blk + 192 + 8*n);
-        const float d = __half2float(__ushort_as_half(__ldg((const unsigned short *) (blk + 208))));
-        const float s1 = (float) __ldg(sc + odd + 2*upper), s2 = (float) __ldg(sc + odd + 2*upper + 4);
-#pragma unroll
-        for (int j = 0; j < N; j++) out[j] = d*(s1*(dl[j] - 32.f*sl[j]) + s2*(dh[j] - 32.f*sh[j]));
+    }
+    static __device__ __forceinline__ float combine(const raw & w, int p, float dl, float dh, float sl, float sh) {
+        const float d = __half2float(__ushort_as_half(w.d));
+        return 256.f*d*((float) w.s1*(dl - 0.625f*sl) + (float) w.s2*(dh - 0.625f*sh));
     }
 };
+
+template <typename T>
+static __device__ __forceinline__ float dot(const typename T::raw & w, int p, const float * xl, const float * xh, float sl, float sh) {
+    uint32_t l[4], h[4];
+    T::decode(w, p, l, h);
+    float dl = 0.f, dh = 0.f;
+#pragma unroll
+    for (int t = 0; t < 4; t++) {
+#pragma unroll
+        for (int k = 0; k < 4; k++) {
+            dl += bf(l[t], k) * xl[4*t + k];
+            dh += bf(h[t], k) * xh[4*t + k];
+        }
+    }
+    return T::combine(w, p, dl, dh, sl, sh);
+}
+
+// the same per vector for N vectors: the weights are decoded once
+template <typename T, int N, typename XA>
+static __device__ __forceinline__ void dotn(const typename T::raw & w, int p, const XA & x, const float * sl, const float * sh, float * out) {
+    uint32_t l[4], h[4];
+    T::decode(w, p, l, h);
+    float dl[N], dh[N];
+#pragma unroll
+    for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
+#pragma unroll
+    for (int t = 0; t < 4; t++) {
+#pragma unroll
+        for (int k = 0; k < 4; k++) {
+            const float wl = bf(l[t], k), wh = bf(h[t], k);
+#pragma unroll
+            for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
+        }
+    }
+#pragma unroll
+    for (int j = 0; j < N; j++) out[j] = T::combine(w, p, dl[j], dh[j], sl[j], sh[j]);
+}
+
+// Lane group s of a warp: acc[r] += its part of row row0 + r over blocks i = i0, i0 + di, ... < nb. Rows beyond nrows
+// read the last row, so that all loads are unconditional. XS: x is staged in shared memory (padded, see xpad).
+constexpr int XSB = QK + 16;  // floats per staged super-block: +4 per 64 so that the 8 lanes of a group read distinct banks
+static __device__ __forceinline__ int xpad(int k) { return k + 4*(k >> 6); }
+
+template <typename T, int R, bool XS>
+static __device__ __forceinline__ void rows_dot(const uint8_t * __restrict__ W, const float * __restrict__ x, int64_t row_stride,
+                                                int row0, int nrows, int i0, int di, int nb, int p, float * acc) {
+    int lo, hi; T::xoff(p, lo, hi);
+    const uint8_t * wr[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+        acc[r] = 0.f;
+        wr[r] = W + (int64_t) min(row0 + r, nrows - 1)*row_stride + (int64_t) i0*T::bytes;
+    }
+    for (int i = i0; i < nb; i += di) {
+        typename T::raw w[R];
+#pragma unroll
+        for (int r = 0; r < R; r++) { w[r] = T::load(wr[r], p); wr[r] += di*T::bytes; }
+        float xl[16], xh[16];
+#pragma unroll
+        for (int t = 0; t < 4; t++) {
+            float4 a, b;
+            if (XS) {
+                a = ((const float4 *) &x[i*XSB + xpad(lo)])[t];
+                b = ((const float4 *) &x[i*XSB + xpad(hi)])[t];
+            } else {
+                a = __ldg((const float4 *) (x + (int64_t) i*QK + lo) + t);
+                b = __ldg((const float4 *) (x + (int64_t) i*QK + hi) + t);
+            }
+            xl[4*t] = a.x; xl[4*t+1] = a.y; xl[4*t+2] = a.z; xl[4*t+3] = a.w;
+            xh[4*t] = b.x; xh[4*t+1] = b.y; xh[4*t+2] = b.z; xh[4*t+3] = b.w;
+        }
+        float sl = 0.f, sh = 0.f;
+#pragma unroll
+        for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
+#pragma unroll
+        for (int r = 0; r < R; r++) acc[r] += dot<T>(w[r], p, xl, xh, sl, sh);
+    }
+}
+
+// mv with each 8-lane group on rows of its own (rows row0 + 4r of the warp, r < RG) over all super-blocks, in chunks of 8.
+// With 16-byte aligned rows (nb % 8 == 0) super-block i starts 2*(i % 8) bytes past a 16-byte boundary in every row:
+// a compile-time constant in a loop unrolled by 8, so that Q6_K (210-byte blocks) is read with 16-byte loads only.
+// The activations of a chunk are staged in shared memory, the 4 groups of a warp read the same ones.
+constexpr int G_CHUNK = 8;
+
+template <typename T, int RG>
+static __device__ __forceinline__ void mvg_body(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                int nrows, int nb, int64_t row_stride, float * xs) {
+    const int wrow0 = (blockIdx.x * blockDim.y + threadIdx.y) * 4*RG;
+    const int lane = threadIdx.x, s = lane >> 3, p = lane & 7, tid = threadIdx.y*32 + lane;
+    int lo, hi; T::xoff(p, lo, hi);
+    const uint8_t * wr[RG];
+    float acc[RG];
+#pragma unroll
+    for (int r = 0; r < RG; r++) {
+        acc[r] = 0.f;
+        wr[r] = W + (int64_t) min(wrow0 + s + 4*r, nrows - 1)*row_stride;
+    }
+    for (int i0 = 0; i0 < nb; i0 += G_CHUNK) {  // every warp takes part in the staging, also with rows beyond nrows
+        if (i0 > 0) __syncthreads();
+        for (int k = tid*4; k < G_CHUNK*QK; k += blockDim.x*blockDim.y*4) {
+            *(float4 *) &xs[(k / QK)*XSB + xpad(k % QK)] = __ldg((const float4 *) (x + (int64_t) i0*QK + k));
+        }
+        __syncthreads();
+        if (wrow0 >= nrows) continue;
+        // one super-block of the chunk, ld loads it
+        auto block = [&](int u, auto ld) {
+            typename T::raw w[RG];
+#pragma unroll
+            for (int r = 0; r < RG; r++) w[r] = ld(wr[r] + (i0 + u)*T::bytes);
+            float xl[16], xh[16];
+#pragma unroll
+            for (int t = 0; t < 4; t++) {
+                const float4 a = ((const float4 *) &xs[u*XSB + xpad(lo)])[t];
+                const float4 b = ((const float4 *) &xs[u*XSB + xpad(hi)])[t];
+                xl[4*t] = a.x; xl[4*t+1] = a.y; xl[4*t+2] = a.z; xl[4*t+3] = a.w;
+                xh[4*t] = b.x; xh[4*t+1] = b.y; xh[4*t+2] = b.z; xh[4*t+3] = b.w;
+            }
+            float sl = 0.f, sh = 0.f;
+#pragma unroll
+            for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
+#pragma unroll
+            for (int r = 0; r < RG; r++) acc[r] += dot<T>(w[r], p, xl, xh, sl, sh);
+        };
+        if constexpr (T::bytes % 16 != 0) {
+            static_for<0, G_CHUNK>([&](auto u) {
+                constexpr int U = decltype(u)::value;
+                block(U, [&](const uint8_t * b) { return T::template load_m<2*U>(b, p); });
+            });
+        } else {
+#pragma unroll 2
+            for (int u = 0; u < G_CHUNK; u++) {
+                block(u, [&](const uint8_t * b) { return T::load(b, p); });
+            }
+        }
+    }
+    if (wrow0 >= nrows) return;
+#pragma unroll
+    for (int r = 0; r < RG; r++) {
+        float a = acc[r];
+#pragma unroll
+        for (int o = 4; o > 0; o >>= 1) a += __shfl_xor_sync(0xffffffff, a, o);
+        if (p == 0 && wrow0 + s + 4*r < nrows) y[wrow0 + s + 4*r] = a;
+    }
+}
+
+template <typename T, int RG, int MINB>
+static __global__ void __launch_bounds__(256, MINB) mvg(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                       int nrows, int nb, int64_t row_stride) {
+    __shared__ __align__(16) float xs[G_CHUNK*XSB];
+    mvg_body<T, RG>(W, x, y, nrows, nb, row_stride, xs);
+}
+
+// mvg for MUL_MAT_ID with one token, as mv_ids: blockIdx.y is the expert slot c, the weights are those of expert ids[c]
+template <typename T, int RG, int MINB>
+static __global__ void __launch_bounds__(256, MINB) mvg_ids(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                           const int32_t * __restrict__ ids, int nrows, int nb, int64_t row_stride,
+                                                           int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride) {
+    __shared__ __align__(16) float xs[G_CHUNK*XSB];
+    const int c = blockIdx.y;
+    const int id = ids[c];
+    y += (int64_t) c*y_stride;
+    if (id < 0) {
+        // a negative id skips the expert, its rows of the result are zero
+        const int rows_per_block = blockDim.y*4*RG;
+        for (int k = threadIdx.y*32 + threadIdx.x; k < rows_per_block; k += blockDim.x*blockDim.y) {
+            const int row = blockIdx.x*rows_per_block + k;
+            if (row < nrows) y[row] = 0.f;
+        }
+        return;
+    }
+    mvg_body<T, RG>(W + (int64_t) id*expert_stride, x + (int64_t) (c % nx)*x_stride, y, nrows, nb, row_stride, xs);
+}
 
 // y[row] = sum_k W[row][k] x[k]; W rows are nb super-blocks, row stride in bytes
 template <typename T, int R>
@@ -199,30 +346,8 @@ static __global__ void __launch_bounds__(128) mv(const uint8_t * __restrict__ W,
     const int row0 = (blockIdx.x * blockDim.y + threadIdx.y) * R;
     if (row0 >= nrows) return;
     const int lane = threadIdx.x, s = lane >> 3, p = lane & 7;
-    int lo, hi; T::xoff(p, lo, hi);
     float acc[R];
-#pragma unroll
-    for (int r = 0; r < R; r++) acc[r] = 0.f;
-    for (int i = s; i < nb; i += 4) {
-        float xl[16], xh[16];
-        const float4 * pl = (const float4 *) (x + (int64_t) i*QK + lo);
-        const float4 * ph = (const float4 *) (x + (int64_t) i*QK + hi);
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-            const float4 a = __ldg(pl + t), b = __ldg(ph + t);
-            xl[4*t] = a.x; xl[4*t+1] = a.y; xl[4*t+2] = a.z; xl[4*t+3] = a.w;
-            xh[4*t] = b.x; xh[4*t+1] = b.y; xh[4*t+2] = b.z; xh[4*t+3] = b.w;
-        }
-        float sl = 0.f, sh = 0.f;
-#pragma unroll
-        for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
-#pragma unroll
-        for (int r = 0; r < R; r++) {
-            if (row0 + r < nrows) {
-                acc[r] += T::dot(W + (int64_t) (row0 + r)*row_stride + (int64_t) i*T::bytes, p, xl, xh, sl, sh);
-            }
-        }
-    }
+    rows_dot<T, R, false>(W, x, row_stride, row0, nrows, s, 4, nb, p, acc);
 #pragma unroll
     for (int r = 0; r < R; r++) {
         float a = acc[r];
@@ -231,14 +356,6 @@ static __global__ void __launch_bounds__(128) mv(const uint8_t * __restrict__ W,
         if (lane == 0 && row0 + r < nrows) y[row0 + r] = a;
     }
 }
-
-// Y[j][row] = sum_k W[row][k] X[j][k] for N vectors (X: N rows of stride x_stride floats, Y: stride y_stride).
-// Per vector, every lane performs exactly the operations of mv() in the same order, so each column is bit-identical
-// to a single-vector product: a batch of N tokens gets the logits of N single-token steps (exact verification of
-// draft tokens). The weights are decoded once for the N vectors; the activations of the N vectors are staged in shared
-// memory (chunks of 4 super-blocks, the 4 lane groups of a warp) instead of registers, which would hold N x 32 of them.
-constexpr int XSB = QK + 16;  // floats per staged super-block: +4 per 64 so that the 8 lanes of a group read distinct banks
-static __device__ __forceinline__ int xpad(int k) { return k + 4*(k >> 6); }
 
 // mv with the activation vector, which every row reads, staged once per block in shared memory: the lanes of mv read
 // their 32 activations of a super-block scattered over ~16 cache lines per warp instruction, which costs ~1 ms of the
@@ -254,30 +371,8 @@ static __global__ void __launch_bounds__(256) mv_xs(const uint8_t * __restrict__
     const int row0 = (blockIdx.x * blockDim.y + threadIdx.y) * R;
     if (row0 >= nrows) return;
     const int lane = threadIdx.x, s = lane >> 3, p = lane & 7;
-    int lo, hi; T::xoff(p, lo, hi);
     float acc[R];
-#pragma unroll
-    for (int r = 0; r < R; r++) acc[r] = 0.f;
-    for (int i = s; i < nb; i += 4) {
-        float xl[16], xh[16];
-        const float4 * pl = (const float4 *) &xs[i*XSB + xpad(lo)];
-        const float4 * ph = (const float4 *) &xs[i*XSB + xpad(hi)];
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-            const float4 a = pl[t], b = ph[t];
-            xl[4*t] = a.x; xl[4*t+1] = a.y; xl[4*t+2] = a.z; xl[4*t+3] = a.w;
-            xh[4*t] = b.x; xh[4*t+1] = b.y; xh[4*t+2] = b.z; xh[4*t+3] = b.w;
-        }
-        float sl = 0.f, sh = 0.f;
-#pragma unroll
-        for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
-#pragma unroll
-        for (int r = 0; r < R; r++) {
-            if (row0 + r < nrows) {
-                acc[r] += T::dot(W + (int64_t) (row0 + r)*row_stride + (int64_t) i*T::bytes, p, xl, xh, sl, sh);
-            }
-        }
-    }
+    rows_dot<T, R, true>(W, xs, row_stride, row0, nrows, s, 4, nb, p, acc);
 #pragma unroll
     for (int r = 0; r < R; r++) {
         float a = acc[r];
@@ -315,30 +410,8 @@ static __global__ void __launch_bounds__(256) mv_ids(const uint8_t * __restrict_
     __syncthreads();
     const int lane = threadIdx.x, s = lane >> 3, p = lane & 7;
     const int row0 = ((blockIdx.x * blockDim.y + threadIdx.y) * (4/GS) + s / GS) * R;
-    int lo, hi; T::xoff(p, lo, hi);
     float acc[R];
-#pragma unroll
-    for (int r = 0; r < R; r++) acc[r] = 0.f;
-    for (int i = s % GS; i < nb; i += GS) {
-        float xl[16], xh[16];
-        const float4 * pl = (const float4 *) &xs[i*XSB + xpad(lo)];
-        const float4 * ph = (const float4 *) &xs[i*XSB + xpad(hi)];
-#pragma unroll
-        for (int t = 0; t < 4; t++) {
-            const float4 a = pl[t], b = ph[t];
-            xl[4*t] = a.x; xl[4*t+1] = a.y; xl[4*t+2] = a.z; xl[4*t+3] = a.w;
-            xh[4*t] = b.x; xh[4*t+1] = b.y; xh[4*t+2] = b.z; xh[4*t+3] = b.w;
-        }
-        float sl = 0.f, sh = 0.f;
-#pragma unroll
-        for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
-#pragma unroll
-        for (int r = 0; r < R; r++) {
-            if (row0 + r < nrows) {
-                acc[r] += T::dot(W + (int64_t) (row0 + r)*row_stride + (int64_t) i*T::bytes, p, xl, xh, sl, sh);
-            }
-        }
-    }
+    rows_dot<T, R, true>(W, xs, row_stride, row0, nrows, s % GS, GS, nb, p, acc);
 #pragma unroll
     for (int r = 0; r < R; r++) {
         float a = acc[r];
@@ -348,6 +421,11 @@ static __global__ void __launch_bounds__(256) mv_ids(const uint8_t * __restrict_
     }
 }
 
+// Y[j][row] = sum_k W[row][k] X[j][k] for N vectors (X: N rows of stride x_stride floats, Y: stride y_stride).
+// Per vector, every lane performs exactly the operations of mv() in the same order, so each column is bit-identical
+// to a single-vector product: a batch of N tokens gets the logits of N single-token steps (exact verification of
+// draft tokens). The weights are decoded once for the N vectors; the activations of the N vectors are staged in shared
+// memory (chunks of 4 super-blocks, the 4 lane groups of a warp) instead of registers, which would hold N x 32 of them.
 template <int N> struct xs_access {
     const float * b; int lo, hi;  // b: super-block of this lane group in the chunk of vector 0
     __device__ __forceinline__ float l(int j, int i) const { return b[j*4*XSB + xpad(lo + (i & ~3)) + (i & 3)]; }
@@ -390,7 +468,7 @@ static __global__ void __launch_bounds__(32*WP) mvn(const uint8_t * __restrict__
         for (int r = 0; r < R; r++) {
             if (row0 + r < nrows) {
                 float d[N];
-                T::template dotn<N>(W + (int64_t) (row0 + r)*row_stride + (int64_t) i*T::bytes, p, xa, sl, sh, d);
+                dotn<T, N>(T::load(W + (int64_t) (row0 + r)*row_stride + (int64_t) i*T::bytes, p), p, xa, sl, sh, d);
 #pragma unroll
                 for (int j = 0; j < N; j++) acc[r][j] += d[j];
             }
@@ -415,11 +493,28 @@ constexpr int ROWS_PER_WARP = 4, WARPS_PER_BLOCK = 2;
 constexpr int XS_ROWS_PER_WARP = 4, XS_WARPS_PER_BLOCK = 8;
 constexpr size_t XS_MAX_BYTES = 48*1024;  // shared memory of a block without opt-in
 
+// mvg: rows per group and warps per block measured on M10 at m = 256..4096, k = 2048 and 14336; the register cap
+// (min. blocks per SM) helps Q4_K / Q5_K, not Q6_K
+constexpr int G_RG = 2, G_WARPS = 4;
+
+static inline bool mvg_ok(int nb, const void * W, int64_t row_stride) {
+    return nb % G_CHUNK == 0 && (uintptr_t) W % 16 == 0 && row_stride % 16 == 0;
+}
+
 // type_id: 0 = Q4_K, 1 = Q5_K, 2 = Q6_K. ncols must be a multiple of 256, x 16-byte aligned.
 static inline void launch(int type_id, const void * W, const float * x, float * y, int nrows, int ncols,
                           int64_t row_stride, cudaStream_t stream) {
     const int nb = ncols / QK;
     const uint8_t * w = (const uint8_t *) W;
+    if (mvg_ok(nb, W, row_stride)) {
+        const dim3 block(32, G_WARPS), grid((nrows + G_WARPS*4*G_RG - 1) / (G_WARPS*4*G_RG));
+        switch (type_id) {
+            case 0: mvg<q4_K, G_RG, 3><<<grid, block, 0, stream>>>(w, x, y, nrows, nb, row_stride); break;
+            case 1: mvg<q5_K, G_RG, 3><<<grid, block, 0, stream>>>(w, x, y, nrows, nb, row_stride); break;
+            case 2: mvg<q6_K, G_RG, 1><<<grid, block, 0, stream>>>(w, x, y, nrows, nb, row_stride); break;
+        }
+        return;
+    }
     const size_t xs_bytes = (size_t) nb*XSB*sizeof(float);
     if (xs_bytes <= XS_MAX_BYTES) {
         const dim3 block(32, XS_WARPS_PER_BLOCK), grid((nrows + XS_WARPS_PER_BLOCK*XS_ROWS_PER_WARP - 1) / (XS_WARPS_PER_BLOCK*XS_ROWS_PER_WARP));
@@ -439,7 +534,8 @@ static inline void launch(int type_id, const void * W, const float * x, float * 
 }
 
 // MUL_MAT_ID with one token: for expert slot c in [0, nchannels) y_c = W[ids[c]] x_(c % nx).
-// Same requirements as launch(); x_stride, y_stride in floats, expert_stride in bytes.
+// Same requirements as launch(); x_stride, y_stride in floats, expert_stride in bytes. Returns false if not supported:
+// Q6_K only with mvg, mv_ids is slower than MMVQ for it.
 template <int GS>
 static inline void launch_ids_impl(int type_id, const uint8_t * w, const float * x, float * y, const int32_t * ids, int nrows, int nb,
                                    int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
@@ -458,10 +554,19 @@ static inline bool launch_ids(int type_id, const void * W, const float * x, floa
                               int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
                               cudaStream_t stream) {
     const int nb = ncols / QK;
-    if ((size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
+    const uint8_t * w = (const uint8_t *) W;
+    if (mvg_ok(nb, W, row_stride) && expert_stride % 16 == 0) {
+        const dim3 block(32, G_WARPS), grid((nrows + G_WARPS*4*G_RG - 1) / (G_WARPS*4*G_RG), nchannels);
+        switch (type_id) {
+            case 0: mvg_ids<q4_K, G_RG, 3><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride); break;
+            case 1: mvg_ids<q5_K, G_RG, 3><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride); break;
+            case 2: mvg_ids<q6_K, G_RG, 1><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride); break;
+        }
+        return true;
+    }
+    if (type_id == 2 || (size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
         return false;
     }
-    const uint8_t * w = (const uint8_t *) W;
     if (nb >= 4) {
         launch_ids_impl<4>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, stream);
     } else if (nb >= 2) {
