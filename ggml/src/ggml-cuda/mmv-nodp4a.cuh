@@ -27,6 +27,12 @@ static __device__ __forceinline__ uint4 load16_unaligned(const uint8_t * p) {
                       __funnelshift_r(w2, w3, sh), __funnelshift_r(w3, w4, sh));
 }
 
+// 0.5 + b/256 for byte k of v (each byte < 128): the byte goes to the top mantissa bits, which is cheaper than an
+// int-to-float conversion (quarter rate on Maxwell). A dot product of such weights is 0.5*sum(x) + sum(b*x)/256.
+static __device__ __forceinline__ float bf(uint32_t v, int k) {
+    return __uint_as_float(__byte_perm(v, 0x3F000000u, 0x7054 | (k << 8)));
+}
+
 // Q4_K / Q5_K scales and mins of sub-blocks 2c and 2c+1 from the three 32-bit words of scales[12]
 static __device__ __forceinline__ void k4_scales(int c, uint32_t u0, uint32_t u1, uint32_t u2,
                                                  float & sc1, float & sc2, float & m1, float & m2) {
@@ -52,15 +58,16 @@ struct q4_K {
         float dl = 0.f, dh = 0.f;
 #pragma unroll
         for (int t = 0; t < 4; t++) {
+            const uint32_t l = qw[t] & 0x0F0F0F0Fu, h = (qw[t] >> 4) & 0x0F0F0F0Fu;
 #pragma unroll
             for (int k = 0; k < 4; k++) {
-                dl += (float) ((qw[t] >> (8*k))     & 0xF) * xl[4*t + k];
-                dh += (float) ((qw[t] >> (8*k + 4)) & 0xF) * xh[4*t + k];
+                dl += bf(l, k) * xl[4*t + k];
+                dh += bf(h, k) * xh[4*t + k];
             }
         }
         float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
         const float2 dm = __half22float2(*(const __half2 *) &hd.x);
-        return dm.x*(sc1*dl + sc2*dh) - dm.y*(m1*sl + m2*sh);
+        return 256.f*dm.x*(sc1*(dl - 0.5f*sl) + sc2*(dh - 0.5f*sh)) - dm.y*(m1*sl + m2*sh);
     }
     // the same per vector for N vectors: the weights are decoded once
     template <int N, typename XA>
@@ -74,10 +81,10 @@ struct q4_K {
         for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
 #pragma unroll
         for (int t = 0; t < 4; t++) {
+            const uint32_t l = qw[t] & 0x0F0F0F0Fu, h = (qw[t] >> 4) & 0x0F0F0F0Fu;
 #pragma unroll
             for (int k = 0; k < 4; k++) {
-                const float wl = (float) ((qw[t] >> (8*k))     & 0xF);
-                const float wh = (float) ((qw[t] >> (8*k + 4)) & 0xF);
+                const float wl = bf(l, k), wh = bf(h, k);
 #pragma unroll
                 for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
             }
@@ -85,7 +92,7 @@ struct q4_K {
         float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
         const float2 dm = __half22float2(*(const __half2 *) &hd.x);
 #pragma unroll
-        for (int j = 0; j < N; j++) out[j] = dm.x*(sc1*dl[j] + sc2*dh[j]) - dm.y*(m1*sl[j] + m2*sh[j]);
+        for (int j = 0; j < N; j++) out[j] = 256.f*dm.x*(sc1*(dl[j] - 0.5f*sl[j]) + sc2*(dh[j] - 0.5f*sh[j])) - dm.y*(m1*sl[j] + m2*sh[j]);
     }
 };
 
@@ -101,16 +108,17 @@ struct q5_K {
         float dl = 0.f, dh = 0.f;
 #pragma unroll
         for (int t = 0; t < 4; t++) {
-            const uint32_t hl = hw[t] >> (2*c), hh = hw[t] >> (2*c + 1);  // bit 2c / 2c+1 of each qh byte
+            const uint32_t g = hw[t] >> (2*c);  // bit 0 / 1 of each byte: bit 2c / 2c+1 of each qh byte
+            const uint32_t l = (qw[t] & 0x0F0F0F0Fu) | ((g << 4) & 0x10101010u), h = ((qw[t] >> 4) & 0x0F0F0F0Fu) | ((g << 3) & 0x10101010u);
 #pragma unroll
             for (int k = 0; k < 4; k++) {
-                dl += (float) (((qw[t] >> (8*k))     & 0xF) | (((hl >> (8*k)) & 1) << 4)) * xl[4*t + k];
-                dh += (float) (((qw[t] >> (8*k + 4)) & 0xF) | (((hh >> (8*k)) & 1) << 4)) * xh[4*t + k];
+                dl += bf(l, k) * xl[4*t + k];
+                dh += bf(h, k) * xh[4*t + k];
             }
         }
         float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
         const float2 dm = __half22float2(*(const __half2 *) &hd.x);
-        return dm.x*(sc1*dl + sc2*dh) - dm.y*(m1*sl + m2*sh);
+        return 256.f*dm.x*(sc1*(dl - 0.5f*sl) + sc2*(dh - 0.5f*sh)) - dm.y*(m1*sl + m2*sh);
     }
     template <int N, typename XA>
     static __device__ __forceinline__ void dotn(const uint8_t * blk, int p, const XA & x, const float * sl, const float * sh, float * out) {
@@ -124,11 +132,11 @@ struct q5_K {
         for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
 #pragma unroll
         for (int t = 0; t < 4; t++) {
-            const uint32_t hl = hw[t] >> (2*c), hh = hw[t] >> (2*c + 1);
+            const uint32_t g = hw[t] >> (2*c);
+            const uint32_t l = (qw[t] & 0x0F0F0F0Fu) | ((g << 4) & 0x10101010u), h = ((qw[t] >> 4) & 0x0F0F0F0Fu) | ((g << 3) & 0x10101010u);
 #pragma unroll
             for (int k = 0; k < 4; k++) {
-                const float wl = (float) (((qw[t] >> (8*k))     & 0xF) | (((hl >> (8*k)) & 1) << 4));
-                const float wh = (float) (((qw[t] >> (8*k + 4)) & 0xF) | (((hh >> (8*k)) & 1) << 4));
+                const float wl = bf(l, k), wh = bf(h, k);
 #pragma unroll
                 for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
             }
@@ -136,7 +144,7 @@ struct q5_K {
         float sc1, sc2, m1, m2; k4_scales(c, hd.y, hd.z, hd.w, sc1, sc2, m1, m2);
         const float2 dm = __half22float2(*(const __half2 *) &hd.x);
 #pragma unroll
-        for (int j = 0; j < N; j++) out[j] = dm.x*(sc1*dl[j] + sc2*dh[j]) - dm.y*(m1*sl[j] + m2*sh[j]);
+        for (int j = 0; j < N; j++) out[j] = 256.f*dm.x*(sc1*(dl[j] - 0.5f*sl[j]) + sc2*(dh[j] - 0.5f*sh[j])) - dm.y*(m1*sl[j] + m2*sh[j]);
     }
 };
 
@@ -149,20 +157,22 @@ struct q6_K {
         const uint4 ql = load16_unaligned(blk + 64*n + 16*q);
         const uint4 qh = load16_unaligned(blk + 128 + 32*n + 16*odd);
         const uint32_t lw[4] = {ql.x, ql.y, ql.z, ql.w}, hw[4] = {qh.x, qh.y, qh.z, qh.w};
-        const int shl = 2*upper, shh = 4 + 2*upper;  // qh bit pairs: (0,4) for ql[l], (2,6) for ql[l+32]
+        // qh bit pairs: (0,4) for ql[l], (2,6) for ql[l+32]; moved to bits 4,5 of each byte
+        const int shl = 4 - 2*upper, shh = 2*upper;
         float dl = 0.f, dh = 0.f;
 #pragma unroll
         for (int t = 0; t < 4; t++) {
+            const uint32_t l = (lw[t] & 0x0F0F0F0Fu) | ((hw[t] << shl) & 0x30303030u), h = ((lw[t] >> 4) & 0x0F0F0F0Fu) | ((hw[t] >> shh) & 0x30303030u);
 #pragma unroll
             for (int k = 0; k < 4; k++) {
-                dl += (float) (((lw[t] >> (8*k))     & 0xF) | (((hw[t] >> (8*k + shl)) & 3) << 4)) * xl[4*t + k];
-                dh += (float) (((lw[t] >> (8*k + 4)) & 0xF) | (((hw[t] >> (8*k + shh)) & 3) << 4)) * xh[4*t + k];
+                dl += bf(l, k) * xl[4*t + k];
+                dh += bf(h, k) * xh[4*t + k];
             }
         }
         const int8_t * sc = (const int8_t *) (blk + 192 + 8*n);
         const float d = __half2float(__ushort_as_half(__ldg((const unsigned short *) (blk + 208))));
         const float s1 = (float) __ldg(sc + odd + 2*upper), s2 = (float) __ldg(sc + odd + 2*upper + 4);
-        return d*(s1*(dl - 32.f*sl) + s2*(dh - 32.f*sh));
+        return 256.f*d*(s1*(dl - 0.625f*sl) + s2*(dh - 0.625f*sh));
     }
     template <int N, typename XA>
     static __device__ __forceinline__ void dotn(const uint8_t * blk, int p, const XA & x, const float * sl, const float * sh, float * out) {
@@ -170,16 +180,16 @@ struct q6_K {
         const uint4 ql = load16_unaligned(blk + 64*n + 16*q);
         const uint4 qh = load16_unaligned(blk + 128 + 32*n + 16*odd);
         const uint32_t lw[4] = {ql.x, ql.y, ql.z, ql.w}, hw[4] = {qh.x, qh.y, qh.z, qh.w};
-        const int shl = 2*upper, shh = 4 + 2*upper;
+        const int shl = 4 - 2*upper, shh = 2*upper;
         float dl[N], dh[N];
 #pragma unroll
         for (int j = 0; j < N; j++) { dl[j] = 0.f; dh[j] = 0.f; }
 #pragma unroll
         for (int t = 0; t < 4; t++) {
+            const uint32_t l = (lw[t] & 0x0F0F0F0Fu) | ((hw[t] << shl) & 0x30303030u), h = ((lw[t] >> 4) & 0x0F0F0F0Fu) | ((hw[t] >> shh) & 0x30303030u);
 #pragma unroll
             for (int k = 0; k < 4; k++) {
-                const float wl = (float) (((lw[t] >> (8*k))     & 0xF) | (((hw[t] >> (8*k + shl)) & 3) << 4));
-                const float wh = (float) (((lw[t] >> (8*k + 4)) & 0xF) | (((hw[t] >> (8*k + shh)) & 3) << 4));
+                const float wl = bf(l, k), wh = bf(h, k);
 #pragma unroll
                 for (int j = 0; j < N; j++) { dl[j] += wl * x.l(j, 4*t + k); dh[j] += wh * x.h(j, 4*t + k); }
             }
@@ -188,7 +198,7 @@ struct q6_K {
         const float d = __half2float(__ushort_as_half(__ldg((const unsigned short *) (blk + 208))));
         const float s1 = (float) __ldg(sc + odd + 2*upper), s2 = (float) __ldg(sc + odd + 2*upper + 4);
 #pragma unroll
-        for (int j = 0; j < N; j++) out[j] = d*(s1*(dl[j] - 32.f*sl[j]) + s2*(dh[j] - 32.f*sh[j]));
+        for (int j = 0; j < N; j++) out[j] = 256.f*d*(s1*(dl[j] - 0.625f*sl[j]) + s2*(dh[j] - 0.625f*sh[j]));
     }
 };
 
