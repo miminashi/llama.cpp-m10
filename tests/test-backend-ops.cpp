@@ -14728,6 +14728,20 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_mul_mat(type_a,    GGML_TYPE_F32, 16,  8, 16*256, { 1,  1}, {1, 1}));
     }
 
+    // single-column k-quant mat-vec with k a multiple of 2048 (16-byte aligned rows), few and many rows, and experts
+    for (ggml_type type_a : { GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K }) {
+        for (int64_t m : { 33, 2051 }) {
+            for (int64_t k : { 2048, 6144 }) {
+                test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32, m, 1, k, { 1, 1 }, { 1, 1 }));
+            }
+        }
+        for (int64_t m : { 33, 256 }) {
+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, m, 1, 2048));
+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, true, m, 1, 2048));
+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, m, 1, 2048, 0, false, true));
+        }
+    }
+
     // Multi-column MMVQ coverage for the Q4_K and IQ4 weight-reuse paths and a Q5_K control.
     for (ggml_type type_a : { GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_IQ4_NL, GGML_TYPE_IQ4_XS }) {
         for (int n = 1; n <= 8; ++n) {
