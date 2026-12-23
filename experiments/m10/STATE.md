@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-21 ユーザ指示で中断、t120h-m10 電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止。再起動で CPU governor は powersave に戻る (39 で差なし)。電源は 2 系統 (800 W x 2))
+- status: running (2026-12-23 再開。GPU 8-11 は GPU 9 障害で使用禁止。再起動で CPU governor は powersave に戻る (39 で差なし)。電源は 2 系統 (800 W x 2))
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 次にやること: 再開したら ~/v2/kld.sh を再実行 (base.kld と kld_v1.log は済み、v2 から。wdp.sh も起動)。KLD で v2/v2i/v2ir を測り、続けて 55 の Q5_K (v3)/Q6_K/混在版の tg と KLD を取って採用案を決め、MTP 版 (35B-A3B-MTP-v2i.gguf は作成済み、r 版が良ければ作り直し) で 47 の K=2 を測る。その後 52 (優先度低)、最終 A/B、レポート
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
