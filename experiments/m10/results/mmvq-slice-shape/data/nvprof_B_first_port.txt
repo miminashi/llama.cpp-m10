@@ -1,0 +1,51 @@
+==2257890== NVPROF is profiling process 2257890, command: /home/llm/llama.cpp-m10-mss/build-nccl/bin/llama-bench -m /home/llm/models/bench/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf -sm tensor -fa 1 -ngl 99 -p 0 -n 32 -r 1
+==2257890== Profiling application: /home/llm/llama.cpp-m10-mss/build-nccl/bin/llama-bench -m /home/llm/models/bench/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf -sm tensor -fa 1 -ngl 99 -p 0 -n 32 -r 1
+==2257890== Profiling result:
+            Type  Time(%)      Time     Calls       Avg       Min       Max  Name
+ GPU activities:   36.57%  5.09069s     10256  496.36us     223ns  15.433ms  [CUDA memcpy HtoD]
+                   25.79%  3.59006s     21120  169.98us  36.127us  2.5757ms  ggml_cuda_ar_flat_kernel(float*, float*, int*, int*, int*, int, int, int, int, bool)
+                   16.11%  2.24311s     57420  39.064us  17.919us  120.19us  void mmv_nodp4a::mvq8<int=2, int=4>(unsigned char const *, float const *, float*, int, int, long)
+                    3.85%  536.38ms     36960  14.512us  3.3920us  41.693us  void mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float>(float const *, float const *, int const *, ggml_cuda_mm_fusion_args_device, float*, int, uint3, int, int, int, uint3, int, int, int, uint3, int, int, int, int)
+                    2.81%  391.63ms      9504  41.206us  17.791us  127.80us  void mmv_nodp4a::mv_ids<mmv_nodp4a::q5_K, int=4, int=2, bool=0>(unsigned char const *, float const *, float*, int const *, int, int, long, long, int, long, long, mmv_nodp4a::tok_strides)
+                    2.80%  389.85ms       924  421.92us  152.89us  1.1399ms  void mmv_nodp4a::mvq8s<int=32, int=8, int=4>(unsigned char const *, float const *, float*, int, int, long)
+                    2.76%  384.86ms     20592  18.689us  4.2230us  66.844us  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q4_K, int=2, int=3, bool=0>(unsigned char const *, float const *, float*, int const *, int, int, long, long, int, long, long, mmv_nodp4a::tok_strides)
+                    1.01%  141.23ms      1056  133.74us  91.804us  234.45us  void mul_mat_vec_q<ggml_type=14, int=1, bool=0, bool=1, bool=0>(void const *, void const *, int const *, ggml_cuda_mm_fusion_args_device, float*, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)
+                    0.97%  134.87ms      7920  17.028us  15.232us  20.383us  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>(float const *, float const *, float const *, float const *, float const *, float const *, float*, float*, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, float, long, int, gdn_replay_args)
+                    0.90%  125.70ms     10560  11.903us  10.655us  13.119us  void topk_moe_cuda<int=256, bool=0>(float const *, float*, int*, float*, int, int, float, float, topk_moe_config)
+                    0.73%  101.22ms     21384  4.7330us  3.2960us  7.8080us  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)
+                    0.64%  89.071ms     29040  3.0670us  1.6640us  3.8720us  void unary_gated_op_kernel<__operator_&__(_INTERNAL_e4f225ef_8_unary_cu_eb6d5366::op_silu(float)), float>(float const *, float const *, float*, long, long, long, long)
+                    0.59%  82.396ms     18480  4.4580us  3.3280us  13.023us  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_993c6494_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_
+                    0.54%  75.201ms      8580  8.7640us  5.0560us  9.6000us  void cpy_scalar<__operator_&__(void _INTERNAL_804ff531_6_cpy_cu_bfba63e2::cpy_1_scalar<float, float>(char const *, char*))>(char const , char const *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long)
+                    0.51%  70.352ms     31680  2.2200us  1.5030us  3.8080us  mmid_local_ids_kernel(int const *, int*, int, int, long, long, int, int)
+                    0.42%  57.960ms     10560  5.4880us  3.7760us  6.2080us  moe_weighted_reduction_f32(float const *, float const *, float const *, float*, long, int)
+                    0.38%  52.399ms      7920  6.6150us  5.4390us  7.8400us  void concat_cont<unsigned int, int=0>(unsigned int const *, unsigned int const *, unsigned int*, long, long, long, long, long, long, long, unsigned long, unsigned long, unsigned long)
+                    0.35%  48.334ms     10560  4.5770us  4.2560us  5.2790us  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_993c6494_11_binbcast_cu_6840010b6op_addEffEEfffJPKfS2_EEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_
+                    0.32%  44.747ms     15840  2.8240us  2.0160us  3.8720us  void rms_norm_f32<float, int=32, int=1, bool=1, bool=0, bool=0, bool=1, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)
+                    0.32%  44.205ms     10560  4.1860us  3.6480us  4.7670us  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_993c6494_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_
+                    0.28%  38.448ms     18480  2.0800us  1.3120us  2.6880us  void unary_op_kernel<__operator_&__(_INTERNAL_e4f225ef_8_unary_cu_eb6d5366::op_sigmoid(float)), float>(float const *, float*, int)
+                    0.23%  32.451ms      7920  4.0970us  3.7120us  4.8000us  void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)
+                    0.23%  31.925ms      7920  4.0300us  3.5520us  4.4800us  void ssm_conv_f32<bool=1, unsigned long=128, unsigned long=4>(float const *, float const *, float const *, int, int, int, int, float*, int, int, int, long)
+                    0.21%  28.974ms      7920  3.6580us  3.1030us  4.6080us  void unary_gated_op_kernel<__operator_&__(_INTERNAL_e4f225ef_8_unary_cu_eb6d5366::op_softplus(float)), float>(float const *, float const *, float*, long, long, long, long)
+                    0.16%  21.621ms      1488  14.530us  2.5280us  36.029us  void k_get_rows_float<float, float>(float const *, int const *, float*, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)
+                    0.13%  17.954ms       660  27.203us  22.143us  29.310us  void flash_attn_tile<int=256, int=256, int=1, int=8, bool=0, bool=0, ggml_type=1, ggml_type, bool=0, bool=0>(float2 const *, char const *, char const *, __half const *, float const *, int const *, int const *, float*, float2*, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, long, long, fattn_bias_indexed)
+                    0.08%  11.172ms       528  21.158us  4.2240us  60.348us  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q5_K, int=2, int=3, bool=0>(unsigned char const *, float const *, float*, int const *, int, int, long, long, int, long, long, mmv_nodp4a::tok_strides)
+                    0.07%  9.6654ms       264  36.611us  19.295us  77.884us  [CUDA memcpy DtoH]
+                    0.04%  5.6197ms       660  8.5140us  7.6800us  9.3750us  void rms_norm_mul_rope_f32<int=256, bool=0, float, bool=1>(float const *, float*, int, int, int, long, long, long, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, int, int const *, float, float, float, rope_corr_dims, float, float const *, mrope_sections, long const *, int, bool, bool, bool)
+                    0.04%  5.5473ms       660  8.4040us  5.6630us  9.3760us  void rms_norm_mul_rope_f32<int=256, bool=0, __half, bool=1>(float const *, __half*, int, int, int, long, long, long, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, int, int const *, float, float, float, rope_corr_dims, float, float const *, mrope_sections, long const *, int, bool, bool, bool)
+                    0.04%  5.5343ms       960  5.7640us  1.6950us  10.144us  [CUDA memcpy DtoD]
+                    0.04%  5.3364ms       960  5.5580us  1.5040us  9.8560us  void fill_kernel<float>(float*, long, float)
+                    0.03%  3.9833ms      1056  3.7720us  3.1040us  4.1280us  void quantize_q8_1<float>(float const *, void*, long, long, long, long, long, unsigned int, uint3)
+                    0.03%  3.7284ms       660  5.6490us  3.7750us  6.1440us  void flash_attn_combine_results<int=256>(float const *, float2 const *, float*, int)
+                    0.02%  2.5684ms       660  3.8910us  2.5280us  4.7030us  void k_set_rows<float, long, __half>(float const *, long const *, __half*, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)
+                    0.01%  1.9959ms       660  3.0240us  2.8790us  3.5520us  void unary_gated_op_kernel<__operator_&__(_INTERNAL_e4f225ef_8_unary_cu_eb6d5366::op_sigmoid(float)), float>(float const *, float const *, float*, long, long, long, long)
+                    0.01%  1.1997ms        88  13.633us  1.7590us  120.79us  [CUDA memset]
+
+==2257890== NVTX result:
+==2257890== Warning: Found 1 invalid range marker(s)
+==2257890==   Thread "<unnamed>" (id = 1216159744)
+==2257890==     Domain "NCCL"
+==2257890==       Range "ncclCommDestroy"
+            Type  Time(%)      Time     Calls       Avg       Min       Max  Name
+          Range:  100.00%  317.34ms         8  39.668ms  6.5420us  317.26ms  ncclCommDestroy
+No kernels were profiled in this range.
+

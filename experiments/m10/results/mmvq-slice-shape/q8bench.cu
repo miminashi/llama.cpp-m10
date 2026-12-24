@@ -121,6 +121,9 @@ int main(int argc, char ** argv) {
         for (auto & v : hx) v = (rand() / (float) RAND_MAX - 0.5f);
         cudaMalloc(&g_x, kmax*sizeof(float));
         cudaMemcpy(g_x, hx.data(), kmax*sizeof(float), cudaMemcpyHostToDevice);
+        cudaMalloc(&g_x0, kmax*sizeof(float));
+        cudaMemcpy(g_x0, hx.data(), kmax*sizeof(float), cudaMemcpyHostToDevice);
+        g_fresh = getenv("Q8B_FRESH") != nullptr;
         cudaMalloc(&g_y2, kmax/32*sizeof(block_q8_1));
     }
     float * D;  cudaMalloc(&D,  70000*sizeof(float));
@@ -143,7 +146,7 @@ int main(int argc, char ** argv) {
         launch_naive(W, Y, D0, s.m, s.k, 0);
         cudaMemcpy(h0f.data(), D0, s.m*sizeof(float), cudaMemcpyDeviceToHost);
         auto report = [&](const char * name, double us) {
-            const std::vector<float> & h0 = std::string(name).rfind("q8f", 0) == 0 || std::string(name).rfind("q8x", 0) == 0 ? h0f : h0r;
+            const std::vector<float> & h0 = std::string(name).rfind("q8f", 0) == 0 || std::string(name).rfind("q8x", 0) == 0 || std::string(name) == "port" ? h0f : h0r;
             cudaMemset(D, 0, s.m*sizeof(float));
             cudaDeviceSynchronize();
             run_variant_check(name, W, Y, D, s.m, s.k);

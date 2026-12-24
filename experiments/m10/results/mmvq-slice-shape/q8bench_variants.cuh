@@ -1,5 +1,6 @@
 // variants for q8bench.cu
 #include <string>
+#include "mmv-nodp4a.cuh"
 
 template <int NW, int RPB>
 static void launch_ref(const void * w, const void * y, float * d, int m, int k, cudaStream_t st = 0) {
@@ -44,6 +45,10 @@ static __global__ void quant_k(const float * __restrict__ x, block_q8_1 * __rest
     y[i0/QK8_1].ds = make_half2(d, sum);
 }
 static float * g_x = nullptr;
+static float * g_x0 = nullptr;
+static bool g_fresh = false;
+// producer of x before each product (as rms_norm in a model): x is rewritten, so it is not in L1 when read
+static __global__ void copy_k(const float * a, float * b, int n) { const int i = blockIdx.x*blockDim.x + threadIdx.x; if (i < n) b[i] = a[i]; }
 static block_q8_1 * g_y2 = nullptr;
 static void launch_quant_ref(const void * w, const void * y, float * d, int m, int k, cudaStream_t st) {
     quant_k<<<(k + 255)/256, 256, 0, st>>>(g_x, g_y2, k);
@@ -364,13 +369,17 @@ static void launch_q8x(const void * w, const void * y, float * d, int m, int k, 
     q8x<NW, RPB, VDR, W32><<<(m + RPB - 1)/RPB, dim3(32, NW), 0, st>>>((const uint8_t *) w, g_x, d, k/32, (int64_t) k/32*34, m);
 }
 
+static void launch_port(const void * w, const void * y, float * d, int m, int k, cudaStream_t st) {
+    mmv_nodp4a::launch_q8_0(w, g_x, d, m, k, (int64_t) k/32*34, st);
+}
+
 typedef void (*launch_t)(const void *, const void *, float *, int, int, cudaStream_t);
 struct variant { const char * name; launch_t f; };
 
 static std::vector<variant> & variants() {
     static std::vector<variant> v = {
         {"ref_2x4", launch_ref<2, 4>},
-        {"empty", launch_empty}, {"quant+ref_2x4", launch_quant_ref}, {"read_160blk", launch_read}, {"read_full", launch_read2},
+        {"empty", launch_empty}, {"port", launch_port}, {"quant+ref_2x4", launch_quant_ref}, {"read_160blk", launch_read}, {"read_full", launch_read2},
         {"q8x_2x4_v2", launch_q8x<2, 4, 2, false>}, {"q8x_2x4_v2_w32", launch_q8x<2, 4, 2, true>}, {"q8x_1x4_v2", launch_q8x<1, 4, 2, false>},
         {"q8x_4x4_v2", launch_q8x<4, 4, 2, false>}, {"q8x_2x8_v2", launch_q8x<2, 8, 2, false>}, {"q8x_2x2_v2", launch_q8x<2, 2, 2, false>},
         {"q8x_2x4_v4", launch_q8x<2, 4, 4, false>}, {"q8x_4x4_v4", launch_q8x<4, 4, 4, false>}, {"q8x_4x4_v4_w32", launch_q8x<4, 4, 4, true>},
@@ -394,14 +403,17 @@ static void run_variants(int mode, const uint8_t * W, const void * Y, float * D,
     (void) mode;
     for (auto & v : variants()) {
         if (mode == 1 && std::string(v.name).rfind("ref_", 0) == 0 && std::string(v.name) != "ref_2x4") continue;
-        if (std::string(v.name).rfind("read_160", 0) == 0 || std::string(v.name) == "empty") continue;
+        if (std::string(v.name).rfind("read_160", 0) == 0) continue;
         if (mode == 2) {
-            static const char * keep[] = {"ref_2x4", "quant+ref_2x4", "read_full", "q8x_2x4_v2", "q8x_2x8_v2", "q8f_32_8_4", "q8xp_2x4_p2", "q8xp_2x4_p4", "q8xp_1x4_p2", "q8xp_2x2_p2", "q8xp_4x4_p2", "q8xp_2x8_p2"};
+            static const char * keep[] = {"ref_2x4", "quant+ref_2x4", "read_full", "empty", "port", "q8x_2x4_v2", "q8x_2x8_v2", "q8f_32_8_4", "q8xp_2x4_p2", "q8xp_2x4_p4", "q8xp_1x4_p2", "q8xp_2x2_p2", "q8xp_4x4_p2", "q8xp_2x8_p2"};
             bool ok = false;
             for (const char * n : keep) ok |= std::string(v.name) == n;
             if (!ok) continue;
         }
-        const double us = time_us([&](int i, cudaStream_t st) { v.f(W + (i % nrot)*sz, Y, D, m, k, st); }, iters);
+        const double us = time_us([&](int i, cudaStream_t st) {
+            if (g_fresh) copy_k<<<(k + 255)/256, 256, 0, st>>>(g_x0, g_x, k);
+            v.f(W + (i % nrot)*sz, Y, D, m, k, st);
+        }, iters);
         report(v.name, us);
     }
 }

@@ -1,0 +1,5 @@
+08:53:39 A
+  exit 0 Final estimate: PPL = 7.0740 +/- 0.35082
+08:54:12 B
+  exit 0 Final estimate: PPL = 7.0740 +/- 0.35082
+PPL_DONE
