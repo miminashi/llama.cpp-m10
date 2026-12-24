@@ -65,7 +65,7 @@
 | 53 | expert-replica | expert を 2-3 重に複製し、選ばれた expert を保持 GPU のうち最も負荷の低いものに決定的に割り当てる | tg N=8 +5-8% | skip | 2026-12-21 50 で計算時間は GPU 間で差がなく、expert の偏りは小さい (mv_ids 3.2-4.1 ms)。効果は最大でも約 1 ms |
 | 54 | router-f16 | v2i に加えて F32 の ffn_gate_inp (router、全 GPU に mirror) を F16 にする。50 で mirror の mmvf が 2.1 ms/token | tg N=8 +2-4% | skip | v2ir: KLD 0.0265 vs v2i 0.0267、tg t4 35.8 vs v2 35.8、t8 38.3 vs 38.0。差なし (results/dense-type-curve) |
 | 55 | dense-type-curve | dense (今 Q8_0 の 251 個) の型を Q4_K / Q5_K / Q6_K / 混在 (attn_v、ssm_out、ffn_down_shexp など敏感なものだけ Q6_K か Q8_0) で作り、N=8 tg と KLD (base.kld に対して) の曲線を取って採用を決める (外部の助言、2026-12-22) | tg と品質の trade-off | done | KLD/tg 曲線 (results/dense-type-curve)。Q5_K は base 並みの速さ、Q6_K は base より 14% 遅い。速度案は v2o (密層 Q4_K + output Q8_0 + imatrix: tg t4 +11% t8 +9%、KLD 0.021、top1 93.9%)。本番に使うかはユーザ判断 |
-| 56 | sustained | N=8 で 10-15 分連続生成し、GPU 別の温度と clock を記録。定常 t/s を burst 値と並べる (Fable 5 回目) | 報告値の妥当性 | todo | 最優先 (推奨の前提) |
+| 56 | sustained | N=8 で 10-15 分連続生成し、GPU 別の温度と clock を記録。定常 t/s を burst 値と並べる (Fable 5 回目) | 報告値の妥当性 | blocked | 2026-12-24: N=8 は 3.5 分、N=4 (2,3,6,7) は 2.5 分の連続生成で 90 °C に達し watchdog 停止。それまで t/s と clock は一定。iLO は OptimalCooling でファン 56%。冷却設定の変更はユーザ判断待ち (results/sustained) |
 | 57 | soak | 最終 GPU 組・最終 commit で pp/tg/MTP を数時間、失敗 0 を確認。flat の spin 上限を意図的に発火させてエラー経路を確認 | 安定性 | todo | 最優先 |
 | 58 | ladder | 同一 commit・同一 GPU で layer N=4 -> tensor NCCL N=4 -> +flat -> +split -> N=8 -> +v2 -> +MTP を交互 3 回以上 | 寄与の切り分け | todo | 最終 A/B を兼ねる |
 | 59 | kld-domain | KLD (平均、99%、top-1) を code / tool call / chat の文章でも取る。全版で同じ chunk | 品質 | done | code/ja/docs で v2o/v5o/v6o。順位は wikitext と同じ、docs が最悪 (v2o 0.042)。tool call / chat は未計測 (results/dense-type-curve) |
