@@ -14746,8 +14746,8 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     }
 
     // Q8_0 mat-vec: few rows, many rows (staged path), k with an odd number of blocks and k not a multiple of 256
-    for (int64_t m : { 33, 4099 }) {
-        for (int64_t k : { 96, 512, 2048, 4128 }) {
+    for (int64_t m : { 33, 8195 }) {
+        for (int64_t k : { 96, 512, 2048, 4128, 8192 }) {
             test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q8_0, GGML_TYPE_F32, m, 1, k, { 1, 1 }, { 1, 1 }));
         }
     }

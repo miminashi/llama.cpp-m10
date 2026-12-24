@@ -682,28 +682,30 @@ static __device__ __forceinline__ float q8_dot4(uint32_t q, const float * x, flo
 
 // mvq8: a block of NW warps does R rows, 4 lanes per Q8_0 block (8 weights each), as MMVQ does for Q8_0
 template <int NW, int R>
-static __global__ void __launch_bounds__(NW*32) mvq8(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
-                                                     int nrows, int nb, int64_t row_stride) {
+static __global__ void __launch_bounds__(NW*32, 1) mvq8(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                        int nrows, int nb, int64_t row_stride) {
     const int tid = 32*threadIdx.y + threadIdx.x;
     const int row0 = R*blockIdx.x;
     const int p = tid % 4;
-    float acc[R] = {0.f};
-    const uint8_t * w[R];
+    // rows beyond nrows read row 0 of the block
+    int64_t roff[R];
 #pragma unroll
     for (int r = 0; r < R; r++) {
-        w[r] = W + (int64_t) min(row0 + r, nrows - 1)*row_stride;
+        roff[r] = row0 + r < nrows ? r*row_stride : 0;
     }
+    const uint8_t * w0 = W + row0*row_stride + 2 + 8*p;
+    float acc[R] = {0.f};
     for (int i = tid / 4; i < nb; i += NW*8) {
         const float4 * xp = (const float4 *) (x + Q8_QK*i + 8*p);
         const float4 x0 = __ldg(xp), x1 = __ldg(xp + 1);
         const float xv[8] = {x0.x, x0.y, x0.z, x0.w, x1.x, x1.y, x1.z, x1.w};
 #pragma unroll
         for (int r = 0; r < R; r++) {
-            const uint16_t * b = (const uint16_t *) (w[r] + (int64_t) i*Q8_BYTES);
-            const uint32_t q0 = __ldg(b + 1 + 4*p) | ((uint32_t) __ldg(b + 2 + 4*p) << 16);
-            const uint32_t q1 = __ldg(b + 3 + 4*p) | ((uint32_t) __ldg(b + 4 + 4*p) << 16);
+            const uint16_t * q = (const uint16_t *) (w0 + roff[r] + Q8_BYTES*i);
+            const uint32_t q0 = q[0] | ((uint32_t) q[1] << 16);
+            const uint32_t q1 = q[2] | ((uint32_t) q[3] << 16);
             const float s = q8_dot4(q1, xv + 4, q8_dot4(q0, xv, 0.f));
-            acc[r] = fmaf(__half2float(__ushort_as_half(__ldg(b))), s, acc[r]);
+            acc[r] = fmaf(__half2float(__ushort_as_half(*(const uint16_t *) (w0 + roff[r] + Q8_BYTES*i - 2 - 8*p))), s, acc[r]);
         }
     }
     __shared__ float red[NW > 1 ? NW - 1 : 1][R][32];
@@ -749,7 +751,7 @@ static __global__ void __launch_bounds__(C*RT/R) mvq8s(const uint8_t * __restric
             const int idx = t + NT*j;
             if (NV % NT == 0 || idx < NV) {
                 const int row = min(row0 + idx / (ROWB/16), nrows - 1);
-                pre[j] = __ldg((const uint4 *) (W + row*row_stride + (int64_t) i0*Q8_BYTES) + idx % (ROWB/16));
+                pre[j] = __ldg((const uint4 *) (W + row*row_stride + i0*Q8_BYTES) + idx % (ROWB/16));
             }
         }
     };
@@ -774,14 +776,18 @@ static __global__ void __launch_bounds__(C*RT/R) mvq8s(const uint8_t * __restric
         for (int r = 0; r < R; r++) {
             const int a = (g*R + r)*ROWB + c*Q8_BYTES;  // even: the quants start 2 or 0 bytes past a 4-byte boundary
             const uint32_t d = ((const uint32_t *) tile)[a/4];
+            const float dv = __half2float(__ushort_as_half((unsigned short) __byte_perm(d, 0, (a & 2) ? 0x4432 : 0x4410)));
             const uint32_t * q = (const uint32_t *) (tile + ((a + 2) & ~3));
             const uint32_t sel = (a & 2) ? 0x3210 : 0x5432;
             float s = 0.f;
 #pragma unroll
             for (int k = 0; k < Q8_QK/4; k++) {
-                s = q8_dot4(__byte_perm(q[k], q[k + 1], sel), xv + 4*k, s);
+                const uint32_t u = __byte_perm(q[k], q[k + 1], sel) ^ 0x80808080u;
+#pragma unroll
+                for (int j = 0; j < 4; j++) {
+                    s = fmaf(__uint_as_float(__byte_perm(u, 0x4B000000u, 0x7650 | j)) - 8388736.0f, xv[4*k + j], s);
+                }
             }
-            const float dv = __half2float(__ushort_as_half((unsigned short) __byte_perm(d, 0, (a & 2) ? 0x4432 : 0x4410)));
             acc[r] = fmaf(dv, s, acc[r]);
         }
         __syncthreads();
@@ -798,15 +804,15 @@ static __global__ void __launch_bounds__(C*RT/R) mvq8s(const uint8_t * __restric
     }
 }
 
-// mvq8 / mvq8s shapes measured on M10 at m = 64..62080, k = 512..14336; mvq8s is faster from about 4096 rows
+// mvq8 / mvq8s shapes measured on M10 at m = 64..62080, k = 512..14336; mvq8s is faster from about 8192 rows or 8192 columns
 constexpr int Q8_NW = 2, Q8_R = 4;
-constexpr int Q8S_RT = 32, Q8S_C = 8, Q8S_R = 4, Q8S_MIN_ROWS = 4096;
+constexpr int Q8S_RT = 32, Q8S_C = 8, Q8S_R = 4, Q8S_MIN_ROWS = 8192, Q8S_MIN_NB = 256;
 
 // Q8_0 x fp32: ncols a multiple of 32, x 16-byte aligned, rows 2-byte aligned
 static inline void launch_q8_0(const void * W, const float * x, float * y, int nrows, int ncols, int64_t row_stride, cudaStream_t stream) {
     const int nb = ncols / Q8_QK;
     const uint8_t * w = (const uint8_t *) W;
-    if (nrows >= Q8S_MIN_ROWS && nb % Q8S_C == 0 && (uintptr_t) W % 16 == 0 && row_stride % 16 == 0) {
+    if ((nrows >= Q8S_MIN_ROWS || nb >= Q8S_MIN_NB) && nb % Q8S_C == 0 && (uintptr_t) W % 16 == 0 && row_stride % 16 == 0) {
         mvq8s<Q8S_RT, Q8S_C, Q8S_R><<<(nrows + Q8S_RT - 1) / Q8S_RT, Q8S_C*Q8S_RT/Q8S_R, 0, stream>>>(w, x, y, nrows, nb, row_stride);
         return;
     }
