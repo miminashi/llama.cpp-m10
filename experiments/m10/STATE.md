@@ -70,7 +70,7 @@
 | 57 | soak | 最終 GPU 組・最終 commit で pp/tg/MTP を数時間、失敗 0 を確認。flat の spin 上限を意図的に発火させてエラー経路を確認 | 安定性 | todo | 最優先 |
 | 58 | ladder | 同一 commit・同一 GPU で layer N=4 -> tensor NCCL N=4 -> +flat -> +split -> N=8 -> +v2 -> +MTP を交互 3 回以上 | 寄与の切り分け | todo | 最終 A/B を兼ねる |
 | 59 | kld-domain | KLD (平均、99%、top-1) を code / tool call / chat の文章でも取る。全版で同じ chunk | 品質 | done | code/ja/docs で v2o/v5o/v6o。順位は wikitext と同じ、docs が最悪 (v2o 0.042)。tool call / chat は未計測 (results/dense-type-curve) |
-| 60 | split-numerics | base で layer と tensor N=8 の KLD。PPL のずれ (6.6371 vs 6.6354) の大きさを数値化 | 品質 | running | GPU 0-7、~/sn/kld60.sh (layer N=8 を基準に tensor 最終/基準ビルド、layer 基準ビルド) |
+| 60 | split-numerics | base で layer と tensor N=8 の KLD。PPL のずれ (6.6371 vs 6.6354) の大きさを数値化 | 品質 | done | layer N=8 (最終) 基準の mean KLD: 基準ビルド layer 0.0015 (下限)、基準 tensor 0.0015、最終 tensor 0.0026 (top1 98.2%、PPL 比 1.0005)。量子化 v1 の 0.006 より小さく問題なし。results/split-numerics/ |
 | 61 | prod-shape | depth 4k/16k/32k の tg と GPU 別メモリ、llama-server の TTFT・prompt cache・checkpoint、-np 2/4 (MTP 有無)、MTP を 3 組以上の prompt と temp>0、test-backend-ops 全体、電力 (t/s/W) | 運用 | done | 済: depth、KV q8_0、n=1 A/B、llama-server (TTFT 1.2k/8k/30k = 4/25/150 s、キャッシュ再利用 <1 s、メモリ 4.9 GB/GPU @131k、np4 合計 77 t/s、MTP は np>=2 で逆効果、0.13-0.24 t/s/W)。test-backend-ops 全 op: 基準 16654 OK/1 FAIL、最終 16880 OK/1 FAIL (同じ SIGMOID_BACK、MUL_MAT の assert も共通) |
 | 62 | mmvq-slice-shape | N=8 の slice 形状 (約 256x2048) で MMVQ のパラメータ sweep。dense Q8_0 が約 36 GB/s しか出ていない | tg +5% 推定 | running | subagent、GPU 14 (e2e は 60 の後に 0-7) |
 | 63 | two-n4 | 8 GPU を N=4 x 2 インスタンスにした場合の合計 t/s (約 63 推定) と N=8 (35) を用途別に比較 | 運用の推奨 | todo | |
