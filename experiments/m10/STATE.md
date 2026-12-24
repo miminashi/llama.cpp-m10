@@ -2,6 +2,7 @@
 
 - status: running (2026-12-24 11:05 再開。GPU 8-11 は GPU 9 障害で使用禁止。電源は 2 系統 (800 W x 2))
 - current_base: mmv-nodp4a-ids (m10-opt)
+- 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること: B は ~/llama.cpp-m10-lcd/build-nccl (m10-opt 00300fbdc 相当、66 込み)。iLO は MaximumCooling (12-24 ユーザ許可、戻すかはユーザ判断)。61 prod-shape (バースト計測、各計測は 65 °C 以下から)、57 soak は連続では 90 °C を超えるので間欠負荷で行う、62/63/60/49、58 ladder、最終 A/B、レポート。監視は ~/v2/wdpid.sh <PID> [GPU]。日次レポートは作業日の 22 時ころ
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 2026-12-23 KLD (wikitext、40 chunks): v2 mean 0.0430、99% 0.360、max 8.10、top1 一致 90.5%、PPL 比 1.0081 (v1 の 7 倍、品質低下は明確。output.weight の Q8_0->Q4_K が主因と見て v2o で切り分ける)
@@ -69,7 +70,7 @@
 | 57 | soak | 最終 GPU 組・最終 commit で pp/tg/MTP を数時間、失敗 0 を確認。flat の spin 上限を意図的に発火させてエラー経路を確認 | 安定性 | todo | 最優先 |
 | 58 | ladder | 同一 commit・同一 GPU で layer N=4 -> tensor NCCL N=4 -> +flat -> +split -> N=8 -> +v2 -> +MTP を交互 3 回以上 | 寄与の切り分け | todo | 最終 A/B を兼ねる |
 | 59 | kld-domain | KLD (平均、99%、top-1) を code / tool call / chat の文章でも取る。全版で同じ chunk | 品質 | done | code/ja/docs で v2o/v5o/v6o。順位は wikitext と同じ、docs が最悪 (v2o 0.042)。tool call / chat は未計測 (results/dense-type-curve) |
-| 60 | split-numerics | base で layer と tensor N=8 の KLD。PPL のずれ (6.6371 vs 6.6354) の大きさを数値化 | 品質 | todo | |
+| 60 | split-numerics | base で layer と tensor N=8 の KLD。PPL のずれ (6.6371 vs 6.6354) の大きさを数値化 | 品質 | running | GPU 0-7、~/sn/kld60.sh (layer N=8 を基準に tensor 最終/基準ビルド、layer 基準ビルド) |
 | 61 | prod-shape | depth 4k/16k/32k の tg と GPU 別メモリ、llama-server の TTFT・prompt cache・checkpoint、-np 2/4 (MTP 有無)、MTP を 3 組以上の prompt と temp>0、test-backend-ops 全体、電力 (t/s/W) | 運用 | running | 済: depth、KV q8_0、n=1 A/B、llama-server (TTFT 1.2k/8k/30k = 4/25/150 s、キャッシュ再利用 <1 s、メモリ 4.9 GB/GPU @131k、np4 合計 77 t/s、MTP は np>=2 で逆効果、0.13-0.24 t/s/W)。残: test-backend-ops 全体 |
 | 62 | mmvq-slice-shape | N=8 の slice 形状 (約 256x2048) で MMVQ のパラメータ sweep。dense Q8_0 が約 36 GB/s しか出ていない | tg +5% 推定 | todo | |
 | 63 | two-n4 | 8 GPU を N=4 x 2 インスタンスにした場合の合計 t/s (約 63 推定) と N=8 (35) を用途別に比較 | 運用の推奨 | todo | |
