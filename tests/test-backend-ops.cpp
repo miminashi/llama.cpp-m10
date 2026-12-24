@@ -16759,6 +16759,12 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_mul_mat_same_input(type, {4, 64, 0, 0}, 2, 2048, 1));
     }
     test_cases.emplace_back(new test_mul_mat_same_input(GGML_TYPE_F32, {32, 4, 1, 0}, 3, 2048));
+    // MoE router and shared expert gate (one row)
+    for (ggml_type type : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16}) {
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {256, 1, 0, 0}, 2, 2048, 1));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {1, 255, 0, 0}, 2, 1024, 1));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {128, 64, 3, 0}, 3, 4096));
+    }
 
     // Fused row-pair coverage: minimum rows, an even pair, and an odd tail.
     // TODO: the max_nmse_err() for these cases is not estimated correctly causing sporadic false failures.
@@ -17100,6 +17106,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
     // LoRA at prefill: B is [rank, n_out], so K = rank
     for (int64_t k : {16, 32, 48, 64}) {
         test_cases.emplace_back(new test_mul_mat(GGML_TYPE_F16, GGML_TYPE_F32, 2048, 512, k, {1, 1}, {1, 1}));
+    }
+
+    // single-vector float products: MoE routers (256 x 2048, 128 x 4096), a dense layer and an output layer
+    for (ggml_type type : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16}) {
+        for (auto mk : std::vector<std::pair<int64_t, int64_t>>{{256, 2048}, {128, 4096}, {2048, 2048}, {32000, 2048}}) {
+            test_cases.emplace_back(new test_mul_mat(type, GGML_TYPE_F32, mk.first, 1, mk.second, {1, 1}, {1, 1}));
+        }
     }
 
     // DSV4_HC_PRE: n_tokens 1 is decode, 128 and 512 are prompt batches

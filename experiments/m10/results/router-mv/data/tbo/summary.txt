@@ -1,0 +1,9 @@
+A MUL_MAT exit 134 ok 508 fail 0
+A MUL_MAT_SAME_INPUT exit 0 ok 13 fail 0
+A MUL_MAT_FUSION exit 0 ok 2029 fail 0
+B MUL_MAT exit 134 ok 508 fail 0
+B MUL_MAT_SAME_INPUT exit 0 ok 22 fail 0
+B MUL_MAT_FUSION exit 0 ok 2029 fail 0
+TBO_DONE
+B float exit 0 ok 988 fail 0
+A float exit 0 ok 988 fail 0
