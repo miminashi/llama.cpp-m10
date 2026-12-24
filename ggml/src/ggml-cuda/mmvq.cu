@@ -1650,6 +1650,15 @@ static void mul_mat_vec_q_switch_type(
     }
 }
 
+// GGML_CUDA_NO_MMV_Q8_0=1: single-vector Q8_0 products use MMVQ (q8_1 activations) as before
+static bool mmv_q8_0_disabled() {
+    static const bool disabled = [] {
+        const char * env = getenv("GGML_CUDA_NO_MMV_Q8_0");
+        return env != nullptr && atoi(env) != 0;
+    }();
+    return disabled;
+}
+
 void ggml_cuda_mul_mat_vec_q(
         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
         const ggml_cuda_mm_fusion_args_host * fusion) {
@@ -1684,6 +1693,14 @@ void ggml_cuda_mul_mat_vec_q(
                 ne11 == 1 && ne12 == 1 && ne13 == 1 && ne02 == 1 && ne03 == 1 && ne00 % mmv_nodp4a::QK == 0 &&
                 ((uintptr_t) src1_d % 16) == 0 && ne01 <= INT_MAX) {
             mmv_nodp4a::launch(type_id, src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01, stream);
+            return;
+        }
+        // single-vector Q8_0: fp32 activations, the q8_1 quantization of src1 is skipped
+        if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && src0->type == GGML_TYPE_Q8_0 && !ids && !fusion &&
+                src1->type == GGML_TYPE_F32 && ne11 == 1 && ne12 == 1 && ne13 == 1 && ne02 == 1 && ne03 == 1 &&
+                ne00 % QK8_0 == 0 && ((uintptr_t) src1_d % 16) == 0 && nb01 % 2 == 0 && ne01 <= INT_MAX && ne00 <= INT_MAX &&
+                !mmv_q8_0_disabled()) {
+            mmv_nodp4a::launch_q8_0(src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01, stream);
             return;
         }
         // a few vectors (e.g. a token and its draft tokens): every column bit-identical to the single-vector product
