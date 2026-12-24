@@ -596,24 +596,32 @@ static fattn_vec_case_t ggml_cuda_get_fattn_vec_case(const int64_t head_size, co
     return nullptr;
 }
 
-// GPUs without __dp4a: attention of a few query tokens (one, or a token and its drafts) over a q8_0 K/V cache reads each
-// K/V row once for all heads of a GQA group and dequantizes in registers; every query column gets the result of a
-// single-token step (fattn-dec-nodp4a.cuh). Returns false if the case is not covered.
-template <int D, int G>
+// GPUs without __dp4a: attention of a few query tokens (one, or a token and its drafts) over a q8_0 or f16 K/V cache
+// reads each K/V row once for all heads of a GQA group and converts it in registers; every query column gets the result
+// of a single-token step (fattn-dec-nodp4a.cuh).
+template <int D, int G, fattn_dec_nodp4a::kv_type TKV>
 static void ggml_cuda_flash_attn_ext_dec_nodp4a_case(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     constexpr int NW = 4;
     constexpr int T  = NW*(32/G); // rows per block step
-    fattn_kernel_t kernel = fattn_dec_nodp4a::attend<D, G, NW, fattn_dec_nodp4a::KV_Q8_0, fattn_dec_nodp4a::KV_Q8_0>;
+    fattn_kernel_t kernel = fattn_dec_nodp4a::attend<D, G, NW, TKV, TKV>;
     launch_fattn<D, 1, G, char, char>(ctx, dst, kernel, NW, 0, T, false, false, false, false, WARP_SIZE, false, /*column_invariant =*/ true);
 }
 
-static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+template <int D, fattn_dec_nodp4a::kv_type TKV>
+static void ggml_cuda_flash_attn_ext_dec_nodp4a_switch_g(ggml_backend_cuda_context & ctx, ggml_tensor * dst, const int gqa_ratio) {
+    if (gqa_ratio == 4) {
+        ggml_cuda_flash_attn_ext_dec_nodp4a_case<D, 4, TKV>(ctx, dst);
+    } else {
+        ggml_cuda_flash_attn_ext_dec_nodp4a_case<D, 8, TKV>(ctx, dst);
+    }
+}
+
+static bool ggml_cuda_flash_attn_ext_dec_nodp4a_covered(const int cc, const ggml_tensor * dst) {
     const ggml_tensor * Q    = dst->src[0];
     const ggml_tensor * K    = dst->src[1];
     const ggml_tensor * V    = dst->src[2];
     const ggml_tensor * mask = dst->src[3];
 
-    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
     if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A) {
         return false;
     }
@@ -625,18 +633,33 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx,
     const auto aligned4 = [](const ggml_tensor * t) {
         return (uintptr_t) t->data % 4 == 0 && t->nb[1] % 4 == 0 && t->nb[2] % 4 == 0 && t->nb[3] % 4 == 0;
     };
-    const bool covered = Q->ne[1] <= 4 && K->type == GGML_TYPE_Q8_0 && V->type == GGML_TYPE_Q8_0 &&
+    // f16 K/V: faster than the tile kernel on Maxwell only, and only above about 1.5k K/V rows (the tile kernel has a
+    // lower fixed cost per launch)
+    const bool kv_types = (K->type == GGML_TYPE_Q8_0 && V->type == GGML_TYPE_Q8_0) ||
+        (K->type == GGML_TYPE_F16 && V->type == GGML_TYPE_F16 && cc < GGML_CUDA_CC_PASCAL && K->ne[1] > 1024);
+    return Q->ne[1] <= 4 && kv_types &&
         (D == 128 || D == 256) && K->ne[0] == D && V->ne[0] == D && Q->ne[2] % K->ne[2] == 0 &&
         (gqa_ratio == 4 || gqa_ratio == 8) && max_bias == 0.0f && logit_softcap == 0.0f &&
         dst->src[4] == nullptr && dst->src[5] == nullptr && !ggml_flash_attn_ext_bias_is_indexed(dst) && (!mask || mask->ne[2] == 1) &&
         K->ne[1] % 32 == 0 && aligned4(K) && aligned4(V) && Q->nb[0] == sizeof(float);
-    if (!covered) {
+}
+
+// Returns false if the case is not covered.
+static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    if (!ggml_cuda_flash_attn_ext_dec_nodp4a_covered(cc, dst)) {
         return false;
     }
-    if (D == 256) {
-        gqa_ratio == 4 ? ggml_cuda_flash_attn_ext_dec_nodp4a_case<256, 4>(ctx, dst) : ggml_cuda_flash_attn_ext_dec_nodp4a_case<256, 8>(ctx, dst);
+    const ggml_tensor * Q = dst->src[0];
+    const ggml_tensor * K = dst->src[1];
+    const int  gqa_ratio = Q->ne[2] / K->ne[2];
+    const bool f16       = K->type == GGML_TYPE_F16;
+    if (Q->ne[0] == 256) {
+        f16 ? ggml_cuda_flash_attn_ext_dec_nodp4a_switch_g<256, fattn_dec_nodp4a::KV_F16>(ctx, dst, gqa_ratio) :
+              ggml_cuda_flash_attn_ext_dec_nodp4a_switch_g<256, fattn_dec_nodp4a::KV_Q8_0>(ctx, dst, gqa_ratio);
     } else {
-        gqa_ratio == 4 ? ggml_cuda_flash_attn_ext_dec_nodp4a_case<128, 4>(ctx, dst) : ggml_cuda_flash_attn_ext_dec_nodp4a_case<128, 8>(ctx, dst);
+        f16 ? ggml_cuda_flash_attn_ext_dec_nodp4a_switch_g<128, fattn_dec_nodp4a::KV_F16>(ctx, dst, gqa_ratio) :
+              ggml_cuda_flash_attn_ext_dec_nodp4a_switch_g<128, fattn_dec_nodp4a::KV_Q8_0>(ctx, dst, gqa_ratio);
     }
     return true;
 }
@@ -831,6 +854,11 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
             return BEST_FATTN_KERNEL_VEC;
         }
         return Q->ne[0] != 40 && Q->ne[0] != 72 ? BEST_FATTN_KERNEL_MMA_F16 : BEST_FATTN_KERNEL_NONE;
+    }
+
+    // the vec path runs the no-dp4a decode kernel first
+    if (ggml_cuda_flash_attn_ext_dec_nodp4a_covered(cc, dst)) {
+        return BEST_FATTN_KERNEL_VEC;
     }
 
     // For small batch sizes the vector kernel may be preferable over the kernels optimized for large batch sizes:

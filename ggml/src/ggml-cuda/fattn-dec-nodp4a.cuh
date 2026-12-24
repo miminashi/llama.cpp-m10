@@ -273,22 +273,42 @@ static __global__ void attend(
         }
     }
 
-    // merge the warps of the block
-    __shared__ float sm_acc[NW][G][D];
+    // merge the warps of the block: scale to the block max, then add the warps one after another into one buffer
+    // (one buffer instead of one per warp keeps the shared memory small, so that more blocks fit on an SM)
+    __shared__ float sm_acc[G][D];
     __shared__ float sm_m[NW][G];
     __shared__ float sm_l[NW][G];
-#pragma unroll
-    for (int g = 0; g < G; ++g) {
-#pragma unroll
-        for (int e = 0; e < E; ++e) {
-            sm_acc[warp][g][lane*E + e] = acc[g][e];
-        }
-    }
     if (lane < G) {
         sm_m[warp][lane] = m_own;
         sm_l[warp][lane] = l_own;
     }
     __syncthreads();
+#pragma unroll
+    for (int g = 0; g < G; ++g) {
+        float mb = sm_m[0][g];
+#pragma unroll
+        for (int w2 = 1; w2 < NW; ++w2) {
+            mb = fmaxf(mb, sm_m[w2][g]);
+        }
+        const float f = exp2f(sm_m[warp][g] - mb);
+#pragma unroll
+        for (int e = 0; e < E; ++e) {
+            acc[g][e] *= f;
+        }
+    }
+#pragma unroll
+    for (int w2 = 0; w2 < NW; ++w2) {
+        if (warp == w2) {
+#pragma unroll
+            for (int g = 0; g < G; ++g) {
+#pragma unroll
+                for (int e = 0; e < E; ++e) {
+                    sm_acc[g][lane*E + e] = w2 == 0 ? acc[g][e] : sm_acc[g][lane*E + e] + acc[g][e];
+                }
+            }
+        }
+        __syncthreads();
+    }
 
     const int j_dst0 = (sequence*(int) ne01.z + ic)*ne02 + head0;
     for (int idx = warp*32 + lane; idx < G*D; idx += NW*32) {
@@ -299,12 +319,11 @@ static __global__ void attend(
         for (int w2 = 1; w2 < NW; ++w2) {
             mb = fmaxf(mb, sm_m[w2][g]);
         }
-        float num = 0.0f, den = 0.0f;
+        const float num = sm_acc[g][i];
+        float den = 0.0f;
 #pragma unroll
         for (int w2 = 0; w2 < NW; ++w2) {
-            const float f = exp2f(sm_m[w2][g] - mb);
-            num = fmaf(f, sm_acc[w2][g][i], num);
-            den = fmaf(f, sm_l[w2][g], den);
+            den = fmaf(exp2f(sm_m[w2][g] - mb), sm_l[w2][g], den);
         }
         const int j_dst = j_dst0 + g;
         if (gridDim.y == 1) {
