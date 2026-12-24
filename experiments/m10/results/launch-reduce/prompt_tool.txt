@@ -1,0 +1,2 @@
+You are an agent with these tools: read_file(path), write_file(path, content), run(cmd). Reply only with a JSON array of tool calls.
+Task: the test tests/test_parse.py fails with "KeyError: 'version'" when parsing config/app.yaml. Read the test and the config, fix src/parser.py so that a missing version defaults to "1.0", then run the test suite with pytest -q.

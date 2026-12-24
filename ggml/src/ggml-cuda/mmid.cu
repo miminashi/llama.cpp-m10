@@ -347,8 +347,9 @@ static __global__ void mmid_local_ids_kernel(
     if (i >= ne0*ne1) {
         return;
     }
-    const int32_t id = ids[(i / ne0)*s1 + (i % ne0)*s0] - offset;
-    dst[i] = id >= 0 && id < n_local ? id : -1;
+    const int32_t gid = ids[(i / ne0)*s1 + (i % ne0)*s0];
+    const int32_t id = gid - offset;
+    dst[i] = gid >= 0 && id >= 0 && id < n_local ? id : -1;
 }
 
 const ggml_tensor * ggml_cuda_mmid_local_ids(

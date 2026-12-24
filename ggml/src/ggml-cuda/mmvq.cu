@@ -3,6 +3,7 @@
 #include "unary.cuh"
 #include "vecdotq.cuh"
 #include "mmv-nodp4a.cuh"
+#include "mmq-few.cuh"
 
 #include <cstdint>
 #include <type_traits>
@@ -1659,6 +1660,96 @@ static bool mmv_q8_0_disabled() {
     return disabled;
 }
 
+// GPUs without __dp4a, MUL_MAT_ID with ne2 tokens: src1 has 1 or n_expert_used columns per token, dst has n_expert_used
+// columns per token. Returns false if the shape is not supported.
+static bool mul_mat_vec_ids_nodp4a(const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+        const mmv_nodp4a::id_range & ir, cudaStream_t stream) {
+    GGML_TENSOR_BINARY_OP_LOCALS;
+
+    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    const int type_id = src0->type == GGML_TYPE_Q4_K ? 0 : src0->type == GGML_TYPE_Q5_K ? 1 : src0->type == GGML_TYPE_Q6_K ? 2 : -1;
+    const float * src1_d = (const float *) src1->data;
+    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A || type_id < 0 || src1->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 ||
+            nb00 != ggml_type_size(src0->type) || nb10 != sizeof(float) || nb0 != sizeof(float) || ids->nb[0] != sizeof(int32_t) ||
+            ne2 != ne12 || ne13 != 1 || ne03 != 1 || ne00 % mmv_nodp4a::QK != 0 ||
+            ((uintptr_t) src1_d % 16) != 0 || (nb11 % 16) != 0 || (nb12 % 16) != 0 || ((uintptr_t) src0->data % 16) != 0 ||
+            ne01 > INT_MAX) {
+        return false;
+    }
+    return mmv_nodp4a::launch_ids(type_id, src0->data, src1_d, (float *) dst->data, (const int32_t *) ids->data, (int) ne01, (int) ne00, nb01, nb02, (int) ne1,
+                                  (int) ne11, nb11 / sizeof(float), nb1 / sizeof(float), (int) ne2,
+                                  { (int64_t) (ids->nb[1] / sizeof(int32_t)), (int64_t) (nb12 / sizeof(float)), (int64_t) (nb2 / sizeof(float)) },
+                                  ir, stream);
+}
+
+bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const ggml_tensor * src0 = dst->src[0];
+    const ggml_tensor * src1 = dst->src[1];
+    const ggml_tensor * ids  = dst->src[2];
+    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    if (cc >= GGML_CUDA_CC_DP4A || ids->type != GGML_TYPE_I32 || ggml_get_src_scale(dst, 0) != nullptr || dst->ne[2] > MMVQ_MAX_BATCH_SIZE ||
+            !ggml_is_quantized(src0->type) || dst->ne[2] > get_mmvq_mmid_max_batch(src0->type, cc) ||
+            ggml_cuda_should_use_mmq_few(src0, src1, ids, dst, cc)) {
+        return false;
+    }
+    mmv_nodp4a::id_range ir = { 0, (int) src0->ne[2] };
+    if (ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) != 0) {
+        ir.off = ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET);
+    }
+    return mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, ir, ctx.stream());
+}
+
+bool ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(const ggml_tensor * mm) {
+    const ggml_tensor * src0 = mm->src[0];
+    const ggml_tensor * src1 = mm->src[1];
+    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A || mm->op != GGML_OP_MUL_MAT || src1->type != GGML_TYPE_F32 ||
+            mm->type != GGML_TYPE_F32 || ggml_get_src_scale(mm, 0) || !ggml_is_matrix(src0) || src0->nb[0] != ggml_type_size(src0->type) ||
+            src0->ne[0] > INT_MAX || src1->ne[1] != 1 || src1->ne[2] != 1 || src1->ne[3] != 1 || src1->nb[0] != sizeof(float) ||
+            ((uintptr_t) src1->data % 16) != 0 || mm->nb[0] != sizeof(float)) {
+        return false;
+    }
+    if (src0->type == GGML_TYPE_Q8_0) {
+        return !mmv_q8_0_disabled() && src0->nb[1] % 2 == 0 && src0->ne[0] % QK8_0 == 0 &&
+            mmv_nodp4a::q8_0_small((int) src0->ne[1], (int) src0->ne[0]);
+    }
+    // small fp32 matrices, e.g. per-head gates, only next to others
+    return src0->type == GGML_TYPE_F32 && src0->ne[1] <= 64 && src0->ne[0] % 4 == 0 && src0->nb[1] % 16 == 0 &&
+        ((uintptr_t) src0->data % 16) == 0;
+}
+
+void ggml_cuda_mul_mat_vec_q8_0_nodp4a_multi(ggml_backend_cuda_context & ctx, ggml_tensor * const * mm, int n) {
+    static_assert(GGML_CUDA_Q8_0_MULTI == mmv_nodp4a::Q8_MULTI);
+    GGML_ASSERT(n >= 1 && n <= mmv_nodp4a::Q8_MULTI);
+    const void * W[mmv_nodp4a::Q8_MULTI];
+    bool f32[mmv_nodp4a::Q8_MULTI];
+    float * y[mmv_nodp4a::Q8_MULTI];
+    int nrows[mmv_nodp4a::Q8_MULTI];
+    int64_t row_stride[mmv_nodp4a::Q8_MULTI];
+    for (int j = 0; j < n; j++) {
+        GGML_ASSERT(mm[j]->src[1] == mm[0]->src[1] && mm[j]->src[0]->ne[0] == mm[0]->src[0]->ne[0]);
+        W[j] = mm[j]->src[0]->data;
+        f32[j] = mm[j]->src[0]->type == GGML_TYPE_F32;
+        y[j] = (float *) mm[j]->data;
+        nrows[j] = (int) mm[j]->src[0]->ne[1];
+        row_stride[j] = mm[j]->src[0]->nb[1];
+    }
+    mmv_nodp4a::launch_q8_0_multi(n, W, f32, y, nrows, row_stride, (const float *) mm[0]->src[1]->data, (int) mm[0]->src[0]->ne[0], ctx.stream());
+}
+
+bool ggml_cuda_mul_mat_vec_q8_0_glu_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu) {
+    if (up->src[0]->type != GGML_TYPE_Q8_0 || gate->src[0]->type != GGML_TYPE_Q8_0 || !ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(up) ||
+            !ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(gate) || up->src[1] != gate->src[1] ||
+            !ggml_are_same_shape(up->src[0], gate->src[0]) || up->src[0]->nb[1] != gate->src[0]->nb[1] ||
+            ggml_get_glu_op(glu) != GGML_GLU_OP_SWIGLU || ggml_get_op_params_i32(glu, 1) != 0 || glu->type != GGML_TYPE_F32 ||
+            glu->src[0] != gate || glu->src[1] != up || !ggml_is_contiguous(glu)) {
+        return false;
+    }
+    mmv_nodp4a::launch_q8_0_glu(up->src[0]->data, gate->src[0]->data, (const float *) up->src[1]->data, (float *) glu->data,
+                                (int) up->src[0]->ne[1], (int) up->src[0]->ne[0], up->src[0]->nb[1], ctx.stream());
+    return true;
+}
+
 void ggml_cuda_mul_mat_vec_q(
         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
         const ggml_cuda_mm_fusion_args_host * fusion) {
@@ -1711,15 +1802,7 @@ void ggml_cuda_mul_mat_vec_q(
                                      nb11 / sizeof(float), nb1 / sizeof(float), stream)) {
             return;
         }
-        // MUL_MAT_ID with ne2 tokens: src1 has 1 or n_expert_used columns per token, dst has n_expert_used columns per token
-        if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && type_id >= 0 && ids && !fusion && src1->type == GGML_TYPE_F32 &&
-                ne2 == ne12 && ne13 == 1 && ne03 == 1 && ne00 % mmv_nodp4a::QK == 0 &&
-                ((uintptr_t) src1_d % 16) == 0 && (nb11 % 16) == 0 && (nb12 % 16) == 0 && ((uintptr_t) src0->data % 16) == 0 &&
-                ne01 <= INT_MAX &&
-                mmv_nodp4a::launch_ids(type_id, src0->data, src1_d, dst_d, ids_d, (int) ne01, (int) ne00, nb01, nb02, (int) ne1,
-                                       (int) ne11, nb11 / sizeof(float), nb1 / sizeof(float), (int) ne2,
-                                       { (int64_t) (ids->nb[1] / sizeof(int32_t)), (int64_t) (nb12 / sizeof(float)), (int64_t) (nb2 / sizeof(float)) },
-                                       stream)) {
+        if (ids && !fusion && mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, { 0, (int) ne02 }, stream)) {
             return;
         }
     }

@@ -5,6 +5,7 @@
 #include "fp8.cuh"
 #include "gated_delta_net.cuh"
 #include "inkling2.cuh"
+#include "internal-ops.cuh"
 #include "mmq.cuh"
 #include "mmq-few.cuh"
 #include "mmvf.cuh"
@@ -2651,6 +2652,33 @@ static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, g
     return idxs[3] - i;
 }
 
+// GPUs without __dp4a: single-vector Q8_0 MUL_MATs with the same src1 in one launch. Only views can be between them,
+// and a MUL_MAT that starts a gate/up/GLU pair is left to that fusion.
+static int ggml_cuda_try_fuse_q8_0_multi(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
+    ggml_tensor * mm[GGML_CUDA_Q8_0_MULTI];
+    int n = 0;
+    int last = i;
+    for (int j = i; j < cgraph->n_nodes && n < GGML_CUDA_Q8_0_MULTI; ++j) {
+        ggml_tensor * node = cgraph->nodes[j];
+        if (j > i && ggml_cuda_is_view_or_noop(node)) {
+            continue;
+        }
+        if (node->op != GGML_OP_MUL_MAT || (node->flags & GGML_TENSOR_FLAG_COMPUTE) == 0 ||
+                (n > 0 && (node->src[1] != mm[0]->src[1] || node->src[0]->ne[0] != mm[0]->src[0]->ne[0])) ||
+                (j + 2 < cgraph->n_nodes && cgraph->nodes[j + 1]->op == GGML_OP_MUL_MAT && cgraph->nodes[j + 2]->op == GGML_OP_GLU) ||
+                (j > i && ggml_cuda_internal_async_reads(*cuda_ctx, node)) || !ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(node)) {
+            break;
+        }
+        mm[n++] = node;
+        last = j;
+    }
+    if (n < 2) {
+        return 0;
+    }
+    ggml_cuda_mul_mat_vec_q8_0_nodp4a_multi(*cuda_ctx, mm, n);
+    return last - i;
+}
+
 // try and fuse nodes and return the number of nodes to skip
 int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
     if (int n = ggml_cuda_try_fuse_inkling2(cuda_ctx, cgraph, i)) {
@@ -3020,6 +3048,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
                 continue;
             }
 
+            if (op == GGML_OP_MUL_MAT && ggml_cuda_mul_mat_vec_q8_0_glu_nodp4a(*cuda_ctx, up, gate, glu)) {
+                fused_mul_mat_vec = true;
+                fused_node_count  = 3;
+                break;
+            }
+
             const ggml_tensor * src0 = up->src[0];
             const ggml_tensor * src1 = up->src[1];
             const ggml_tensor * ids  = op == GGML_OP_MUL_MAT_ID ? up->src[2] : nullptr;
@@ -3078,6 +3112,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
 
     if (scaled_mm) {
         return 0;
+    }
+
+    if (node->op == GGML_OP_MUL_MAT && cuda_ctx->stream_context().concurrent_events.empty()) {
+        if (int n = ggml_cuda_try_fuse_q8_0_multi(cuda_ctx, cgraph, i)) {
+            return n;
+        }
     }
 
     // mul_mat + add

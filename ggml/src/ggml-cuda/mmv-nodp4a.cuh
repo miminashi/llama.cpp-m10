@@ -421,19 +421,23 @@ static __global__ void __launch_bounds__(256, MINB) mvgn(const uint8_t * __restr
 // MUL_MAT_ID strides from one token to the next (ids in int32, x and y in floats)
 struct tok_strides { int64_t ids, x, y; };
 
+// the experts of the device are ids off .. off + n - 1, other ids (and negative ones) are skipped
+struct id_range { int off, n; };
+
 // mvg for MUL_MAT_ID, as mv_ids: blockIdx.y is the expert slot c, blockIdx.z the token if MT, the weights are those of expert ids[c]
 template <typename T, int RG, int MINB, bool MT>
 static __global__ void __launch_bounds__(256, MINB) mvg_ids(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
                                                            const int32_t * __restrict__ ids, int nrows, int nb, int64_t row_stride,
-                                                           int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts) {
+                                                           int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts, id_range ir) {
     __shared__ __align__(16) float xs[G_CHUNK*XSB];
     const int c = blockIdx.y;
     const int t = MT ? blockIdx.z : 0;
-    const int id = ids[t*ts.ids + c];
+    const int gid = ids[t*ts.ids + c];
+    const int id = gid - ir.off;
     x += t*ts.x;
     y += t*ts.y + (int64_t) c*y_stride;
-    if (id < 0) {
-        // a negative id skips the expert, its rows of the result are zero
+    if (gid < 0 || id < 0 || id >= ir.n) {
+        // an id outside ir skips the expert, its rows of the result are zero
         const int rows_per_block = blockDim.y*4*RG;
         for (int k = threadIdx.y*32 + threadIdx.x; k < rows_per_block; k += blockDim.x*blockDim.y) {
             const int row = blockIdx.x*rows_per_block + k;
@@ -493,15 +497,16 @@ static __global__ void __launch_bounds__(256) mv_xs(const uint8_t * __restrict__
 template <typename T, int R, int GS, bool MT>
 static __global__ void __launch_bounds__(256) mv_ids(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
                                                     const int32_t * __restrict__ ids, int nrows, int nb, int64_t row_stride,
-                                                    int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts) {
+                                                    int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts, id_range ir) {
     extern __shared__ float xs[];
     const int c = blockIdx.y;
     const int t = MT ? blockIdx.z : 0;
-    const int id = ids[t*ts.ids + c];
+    const int gid = ids[t*ts.ids + c];
+    const int id = gid - ir.off;
     x += t*ts.x;
     y += t*ts.y + (int64_t) c*y_stride;
-    if (id < 0) {
-        // a negative id skips the expert, its rows of the result are zero
+    if (gid < 0 || id < 0 || id >= ir.n) {
+        // an id outside ir skips the expert, its rows of the result are zero
         const int rows_per_block = blockDim.y*(4/GS)*R;
         for (int k = threadIdx.y*32 + threadIdx.x; k < rows_per_block; k += blockDim.x*blockDim.y) {
             const int row = blockIdx.x*rows_per_block + k;
@@ -574,36 +579,36 @@ static inline void launch(int type_id, const void * W, const float * x, float * 
     }
 }
 
-// MUL_MAT_ID: for token t < ntok and expert slot c < nchannels y_tc = W[ids_t[c]] x_t(c % nx), with x_t = x + t*ts.x,
-// y_t = y + t*ts.y, ids_t = ids + t*ts.ids. Same requirements as launch(); x and y strides in floats (x strides multiples
-// of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it,
+// MUL_MAT_ID: for token t < ntok and expert slot c < nchannels y_tc = W[ids_t[c] - ir.off] x_t(c % nx), with x_t = x + t*ts.x,
+// y_t = y + t*ts.y, ids_t = ids + t*ts.ids; y_tc is zero if ids_t[c] < 0 or ids_t[c] - ir.off is not in [0, ir.n). Same requirements as
+// launch(); x and y strides in floats (x strides multiples of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it,
 // and for Q5_K with several tokens.
 constexpr int MAX_TOKENS = 8;
 
 template <int GS, bool MT>
 static inline void launch_ids_impl(int type_id, const uint8_t * w, const float * x, float * y, const int32_t * ids, int nrows, int nb,
                                    int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
-                                   int ntok, const tok_strides & ts, cudaStream_t stream) {
+                                   int ntok, const tok_strides & ts, const id_range & ir, cudaStream_t stream) {
     constexpr int rows_per_block = XS_WARPS_PER_BLOCK*(4/GS)*XS_ROWS_PER_WARP;
     const dim3 block(32, XS_WARPS_PER_BLOCK), grid((nrows + rows_per_block - 1) / rows_per_block, nchannels, ntok);
     const size_t xs_bytes = (size_t) nb*XSB*sizeof(float);
     switch (type_id) {
-        case 0: mv_ids<q4_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-        case 1: mv_ids<q5_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-        case 2: mv_ids<q6_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
+        case 0: mv_ids<q4_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+        case 1: mv_ids<q5_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+        case 2: mv_ids<q6_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
     }
 }
 
 template <bool MT>
 static inline bool launch_ids_mt(int type_id, const uint8_t * w, const float * x, float * y, const int32_t * ids, int nrows, int nb,
                                  int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
-                                 int ntok, const tok_strides & ts, cudaStream_t stream) {
+                                 int ntok, const tok_strides & ts, const id_range & ir, cudaStream_t stream) {
     if (mvg_ok(nb, w, row_stride) && expert_stride % 16 == 0) {
         const dim3 block(32, G_WARPS), grid((nrows + G_WARPS*4*G_RG - 1) / (G_WARPS*4*G_RG), nchannels, ntok);
         switch (type_id) {
-            case 0: mvg_ids<q4_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-            case 1: mvg_ids<q5_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-            case 2: mvg_ids<q6_K, G_RG, 1, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
+            case 0: mvg_ids<q4_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+            case 1: mvg_ids<q5_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+            case 2: mvg_ids<q6_K, G_RG, 1, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
         }
         return true;
     }
@@ -611,25 +616,25 @@ static inline bool launch_ids_mt(int type_id, const uint8_t * w, const float * x
         return false;
     }
     if (nb >= 4) {
-        launch_ids_impl<4, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+        launch_ids_impl<4, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     } else if (nb >= 2) {
-        launch_ids_impl<2, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+        launch_ids_impl<2, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     } else {
-        launch_ids_impl<1, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+        launch_ids_impl<1, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     }
     return true;
 }
 
 static inline bool launch_ids(int type_id, const void * W, const float * x, float * y, const int32_t * ids, int nrows, int ncols,
                               int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
-                              int ntok, const tok_strides & ts, cudaStream_t stream) {
+                              int ntok, const tok_strides & ts, const id_range & ir, cudaStream_t stream) {
     const int nb = ncols / QK;
     const uint8_t * w = (const uint8_t *) W;
     if (ntok > 1) {
         return ntok <= MAX_TOKENS &&
-            launch_ids_mt<true>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+            launch_ids_mt<true>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     }
-    return launch_ids_mt<false>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, 1, ts, stream);
+    return launch_ids_mt<false>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, 1, ts, ir, stream);
 }
 
 // N vectors (2..MAX_N), x_j = x + j*x_stride, y_j = y + j*y_stride (in floats, x_stride a multiple of 4). Same
@@ -680,12 +685,14 @@ static __device__ __forceinline__ float q8_dot4(uint32_t q, const float * x, flo
     return s;
 }
 
-// mvq8: a block of NW warps does R rows, 4 lanes per Q8_0 block (8 weights each), as MMVQ does for Q8_0
-template <int NW, int R>
-static __global__ void __launch_bounds__(NW*32, 1) mvq8(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
-                                                        int nrows, int nb, int64_t row_stride) {
+// mvq8: a block of NW warps does R rows (block index bx), 4 lanes per Q8_0 block (8 weights each), as MMVQ does for Q8_0.
+// With GLU, Wg holds the gate rows and y = silu(Wg x) * (W x).
+template <int NW, int R, bool GLU>
+static __device__ __forceinline__ void mvq8_body(const uint8_t * __restrict__ W, const uint8_t * __restrict__ Wg, const float * __restrict__ x,
+                                                 float * __restrict__ y, int nrows, int nb, int64_t row_stride, int bx) {
+    constexpr int NS = GLU ? 2 : 1;
     const int tid = 32*threadIdx.y + threadIdx.x;
-    const int row0 = R*blockIdx.x;
+    const int row0 = R*bx;
     const int p = tid % 4;
     // rows beyond nrows read row 0 of the block
     int64_t roff[R];
@@ -693,19 +700,93 @@ static __global__ void __launch_bounds__(NW*32, 1) mvq8(const uint8_t * __restri
     for (int r = 0; r < R; r++) {
         roff[r] = row0 + r < nrows ? r*row_stride : 0;
     }
-    const uint8_t * w0 = W + row0*row_stride + 2 + 8*p;
-    float acc[R] = {0.f};
+    const uint8_t * w0[NS] = { W + row0*row_stride + 2 + 8*p };
+    if constexpr (GLU) {
+        w0[1] = Wg + row0*row_stride + 2 + 8*p;
+    }
+    float acc[NS][R] = {{0.f}};
     for (int i = tid / 4; i < nb; i += NW*8) {
         const float4 * xp = (const float4 *) (x + Q8_QK*i + 8*p);
         const float4 x0 = __ldg(xp), x1 = __ldg(xp + 1);
         const float xv[8] = {x0.x, x0.y, x0.z, x0.w, x1.x, x1.y, x1.z, x1.w};
 #pragma unroll
+        for (int m = 0; m < NS; m++) {
+#pragma unroll
+            for (int r = 0; r < R; r++) {
+                const uint16_t * q = (const uint16_t *) (w0[m] + roff[r] + Q8_BYTES*i);
+                const uint32_t q0 = __ldg(q) | ((uint32_t) __ldg(q + 1) << 16);
+                const uint32_t q1 = __ldg(q + 2) | ((uint32_t) __ldg(q + 3) << 16);
+                const float s = q8_dot4(q1, xv + 4, q8_dot4(q0, xv, 0.f));
+                acc[m][r] = fmaf(__half2float(__ushort_as_half(__ldg((const uint16_t *) (w0[m] + roff[r] + Q8_BYTES*i - 2 - 8*p)))), s, acc[m][r]);
+            }
+        }
+    }
+    __shared__ float red[NW > 1 ? NW - 1 : 1][NS][R][32];
+    if (threadIdx.y > 0) {
+#pragma unroll
+        for (int m = 0; m < NS; m++) {
+#pragma unroll
+            for (int r = 0; r < R; r++) {
+                red[threadIdx.y - 1][m][r][threadIdx.x] = acc[m][r];
+            }
+        }
+    }
+    __syncthreads();
+    if (threadIdx.y > 0) return;
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+#pragma unroll
+        for (int m = 0; m < NS; m++) {
+#pragma unroll
+            for (int l = 0; l < NW - 1; l++) {
+                acc[m][r] += red[l][m][r][threadIdx.x];
+            }
+#pragma unroll
+            for (int o = 16; o > 0; o >>= 1) {
+                acc[m][r] += __shfl_xor_sync(0xFFFFFFFFu, acc[m][r], o);
+            }
+        }
+        if (threadIdx.x == 0 && row0 + r < nrows) {
+            if constexpr (GLU) {
+                const float g = acc[1][r];
+                y[row0 + r] = acc[0][r] * (g / (1.0f + expf(-g)));
+            } else {
+                y[row0 + r] = acc[0][r];
+            }
+        }
+    }
+}
+
+template <int NW, int R>
+static __global__ void __launch_bounds__(NW*32, 1) mvq8(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                        int nrows, int nb, int64_t row_stride) {
+    mvq8_body<NW, R, false>(W, nullptr, x, y, nrows, nb, row_stride, blockIdx.x);
+}
+
+template <int NW, int R>
+static __global__ void __launch_bounds__(NW*32, 1) mvq8_glu(const uint8_t * __restrict__ W, const uint8_t * __restrict__ Wg,
+                                                            const float * __restrict__ x, float * __restrict__ y, int nrows, int nb, int64_t row_stride) {
+    mvq8_body<NW, R, true>(W, Wg, x, y, nrows, nb, row_stride, blockIdx.x);
+}
+
+// fp32 rows for mvq8_multi: a block of NW warps does R rows, a lane 4 columns per step (ncols a multiple of 4, 16-byte aligned rows)
+template <int NW, int R>
+static __device__ __forceinline__ void mvf32_body(const float * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                  int nrows, int ncols, int64_t row_stride, int bx) {
+    const int tid = 32*threadIdx.y + threadIdx.x;
+    const int row0 = R*bx;
+    const float4 * wr[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+        wr[r] = (const float4 *) ((const uint8_t *) W + min(row0 + r, nrows - 1)*row_stride);
+    }
+    float acc[R] = {0.f};
+    for (int i = tid; i < ncols/4; i += NW*32) {
+        const float4 xv = __ldg((const float4 *) x + i);
+#pragma unroll
         for (int r = 0; r < R; r++) {
-            const uint16_t * q = (const uint16_t *) (w0 + roff[r] + Q8_BYTES*i);
-            const uint32_t q0 = q[0] | ((uint32_t) q[1] << 16);
-            const uint32_t q1 = q[2] | ((uint32_t) q[3] << 16);
-            const float s = q8_dot4(q1, xv + 4, q8_dot4(q0, xv, 0.f));
-            acc[r] = fmaf(__half2float(__ushort_as_half(*(const uint16_t *) (w0 + roff[r] + Q8_BYTES*i - 2 - 8*p))), s, acc[r]);
+            const float4 w = __ldg(wr[r] + i);
+            acc[r] = fmaf(w.x, xv.x, fmaf(w.y, xv.y, fmaf(w.z, xv.z, fmaf(w.w, xv.w, acc[r]))));
         }
     }
     __shared__ float red[NW > 1 ? NW - 1 : 1][R][32];
@@ -728,6 +809,31 @@ static __global__ void __launch_bounds__(NW*32, 1) mvq8(const uint8_t * __restri
             acc[r] += __shfl_xor_sync(0xFFFFFFFFu, acc[r], o);
         }
         if (threadIdx.x == 0 && row0 + r < nrows) y[row0 + r] = acc[r];
+    }
+}
+
+// up to Q8_MULTI Q8_0 or fp32 matrices with the same x in one launch: blocks blk[j] .. blk[j + 1] - 1 of the grid do matrix j
+constexpr int Q8_MULTI = 4;
+struct q8_multi {
+    const uint8_t * W[Q8_MULTI];
+    float * y[Q8_MULTI];
+    int nrows[Q8_MULTI];
+    int64_t row_stride[Q8_MULTI];
+    bool f32[Q8_MULTI];
+    int blk[Q8_MULTI + 1];
+};
+
+template <int NW, int R>
+static __global__ void __launch_bounds__(NW*32, 1) mvq8_multi(const q8_multi m, const float * __restrict__ x, int ncols) {
+    int j = 0;
+#pragma unroll
+    for (int k = 1; k < Q8_MULTI; k++) {
+        j += blockIdx.x >= m.blk[k];
+    }
+    if (m.f32[j]) {
+        mvf32_body<NW, R>((const float *) m.W[j], x, m.y[j], m.nrows[j], ncols, m.row_stride[j], blockIdx.x - m.blk[j]);
+    } else {
+        mvq8_body<NW, R, false>(m.W[j], nullptr, x, m.y[j], m.nrows[j], ncols / Q8_QK, m.row_stride[j], blockIdx.x - m.blk[j]);
     }
 }
 
@@ -818,6 +924,39 @@ static inline void launch_q8_0(const void * W, const float * x, float * y, int n
     }
     const dim3 block(32, Q8_NW);
     mvq8<Q8_NW, Q8_R><<<(nrows + Q8_R - 1) / Q8_R, block, 0, stream>>>(w, x, y, nrows, nb, row_stride);
+}
+
+// shapes that launch_q8_0 does with mvq8
+static inline bool q8_0_small(int nrows, int ncols) {
+    return nrows < Q8S_MIN_ROWS && ncols / Q8_QK < Q8S_MIN_NB;
+}
+
+// y = silu(Wg x) * (W x), W and Wg of the same shape and row stride. Same requirements as launch_q8_0, only mvq8 shapes.
+static inline void launch_q8_0_glu(const void * W, const void * Wg, const float * x, float * y, int nrows, int ncols, int64_t row_stride,
+                                   cudaStream_t stream) {
+    const dim3 block(32, Q8_NW);
+    mvq8_glu<Q8_NW, Q8_R><<<(nrows + Q8_R - 1) / Q8_R, block, 0, stream>>>((const uint8_t *) W, (const uint8_t *) Wg, x, y, nrows,
+                                                                          ncols / Q8_QK, row_stride);
+}
+
+// y_j = W_j x for n <= Q8_MULTI matrices with ncols columns, Q8_0 or fp32 (f32[j]). The Q8_0 ones are bit-identical to
+// launch_q8_0, only mvq8 shapes.
+static inline void launch_q8_0_multi(int n, const void * const * W, const bool * f32, float * const * y, const int * nrows,
+                                     const int64_t * row_stride, const float * x, int ncols, cudaStream_t stream) {
+    q8_multi m = {};
+    m.blk[0] = 0;
+    for (int j = 0; j < Q8_MULTI; j++) {
+        if (j < n) {
+            m.W[j] = (const uint8_t *) W[j];
+            m.y[j] = y[j];
+            m.nrows[j] = nrows[j];
+            m.row_stride[j] = row_stride[j];
+            m.f32[j] = f32[j];
+        }
+        m.blk[j + 1] = m.blk[j] + (j < n ? (nrows[j] + Q8_R - 1) / Q8_R : 0);
+    }
+    const dim3 block(32, Q8_NW);
+    mvq8_multi<Q8_NW, Q8_R><<<m.blk[n], block, 0, stream>>>(m, x, ncols);
 }
 
 }  // namespace mmv_nodp4a

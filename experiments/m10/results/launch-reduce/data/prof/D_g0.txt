@@ -1,0 +1,40 @@
+marker count 33
+tokens 16 kernels/token 1189.0 busy us/token 30022.03349999998 wall us/token 33652.029374999925
+   80.0   15606.1  195.08  ggml_cuda_ar_flat_kernel <1x256>
+   30.0    1888.3   62.94  mmv_nodp4a::mvq8_multi<int=2, int=4> <386x32>
+   73.0    1707.9   23.40  mmv_nodp4a::mvq8<int=2, int=4> <512x32>
+   40.0    1532.7   38.32  mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float> <256x256>
+   36.0    1404.7   39.02  mmv_nodp4a::mv_ids<mmv_nodp4a::q5_K, int=4, int=2, bool=0> <32x32>
+   78.0    1331.6   17.07  mmv_nodp4a::mvg_ids<mmv_nodp4a::q4_K, int=2, int=3, bool=0> <16x32>
+    1.0    1013.6 1013.59  mmv_nodp4a::mvq8s<int=32, int=8, int=4> <970x64>
+   30.0     505.2   16.84  gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0> <4x32>
+    3.0     492.1  164.03  mmv_nodp4a::mvq8_multi<int=2, int=4> <1152x32>
+    4.0     474.0  118.49  mul_mat_vec_q<ggml_type=14, int=1, bool=0, bool=1, bool=0> <512x32>
+   40.0     465.8   11.65  topk_moe_cuda<int=256, bool=0> <1x32>
+   40.0     463.4   11.58  mmv_nodp4a::mvq8_glu<int=2, int=4> <16x32>
+  120.0     417.8    3.48  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_8245a218_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin <8x128>
+   81.0     379.8    4.69  rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float> <1x512>
+   30.0     259.3    8.64  cpy_scalar<__operator_&__ <48x64>
+   40.0     234.7    5.87  mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float> <1x256>
+   40.0     218.1    5.45  moe_weighted_reduction_f32 <1x256>
+   30.0     192.7    6.42  concat_cont<unsigned int, int=0> <16x256>
+   60.0     168.9    2.81  rms_norm_f32<float, int=32, int=1, bool=1, bool=0, bool=0, bool=1, float> <2x32>
+   40.0     167.4    4.18  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_8245a218_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin <8x128>
+   70.0     148.5    2.12  unary_op_kernel<__operator_&__ <1x256>
+   40.0     124.3    3.11  unary_gated_op_kernel<__operator_&__ <16x256>
+   30.0     121.5    4.05  rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float> <4x32>
+   30.0     118.8    3.96  ssm_conv_f32<bool=1, unsigned long=128, unsigned long=4> <1x128>
+   30.0     118.5    3.95  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_8245a218_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin <1x2>
+   30.0     105.3    3.51  unary_gated_op_kernel<__operator_&__ <1x256>
+   30.0      90.3    3.01  unary_gated_op_kernel<__operator_&__ <2x256>
+    3.0      80.4   26.79  flash_attn_tile<int=256, int=256, int=1, int=8, bool=0, bool=0, ggml_type=1, ggml_type, bool=0, bool=0> <1x32>
+    2.0      41.5   20.75  mmv_nodp4a::mvg_ids<mmv_nodp4a::q5_K, int=2, int=3, bool=0> <16x32>
+    3.0      26.2    8.72  rms_norm_mul_rope_f32<int=256, bool=0, __half, bool=1> <1x256>
+    3.0      25.8    8.60  rms_norm_mul_rope_f32<int=256, bool=0, float, bool=1> <8x256>
+    3.0      25.7    8.57  cpy_scalar<__operator_&__ <32x64>
+    3.0      16.5    5.51  flash_attn_combine_results<int=256> <1x256>
+    4.0      14.6    3.66  quantize_q8_1<float> <2x256>
+    3.0      11.9    3.95  k_set_rows<float, long, __half> <1x256>
+    4.0      10.9    2.72  mmid_local_ids_kernel <1x256>
+    3.0       9.2    3.06  unary_gated_op_kernel<__operator_&__ <8x256>
+    2.0       8.3    4.17  k_get_rows_float<float, float> <1x256>

@@ -2414,6 +2414,11 @@ static bool ggml_cuda_mul_mat_id(ggml_backend_cuda_context & ctx, ggml_tensor * 
     const ggml_tensor * src0 = dst->src[0];
     const ggml_tensor * src1 = dst->src[1];
 
+    // takes the global expert ids, without the remap kernel of ggml_cuda_mmid_local_ids
+    if (ggml_cuda_mul_mat_id_vec_nodp4a(ctx, dst)) {
+        return false;
+    }
+
     ggml_cuda_pool_alloc<int32_t> ids_local_buf;
     ggml_tensor ids_local;
     const ggml_tensor * ids = ggml_cuda_mmid_local_ids(ctx, dst, ids_local_buf, ids_local);

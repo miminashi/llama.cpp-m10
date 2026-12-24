@@ -1,0 +1,49 @@
+11:44:07 r1 A 46C
+  exit 0 max 51C
+11:44:38 r1 B49 51C
+  exit 0 max 54C
+11:45:07 r1 L 54C
+  exit 0 max 57C
+11:45:38 r1 C 57C
+  exit 0 max 59C
+11:46:09 r1 E 59C
+  exit 0 max 61C
+11:46:39 r1 D 61C
+  exit 0 max 63C
+11:47:09 r2 B49 63C
+  exit 0 max 65C
+11:47:39 r2 L 65C
+  exit 0 max 67C
+11:48:31 r2 C 64C
+  exit 0 max 69C
+11:49:27 r2 E 65C
+  exit 0 max 70C
+11:50:23 r2 D 65C
+  exit 0 max 70C
+11:51:19 r2 A 65C
+  exit 0 max 70C
+11:52:16 r3 L 65C
+  exit 0 max 70C
+11:53:13 r3 C 65C
+  exit 0 max 70C
+11:54:09 r3 E 65C
+  exit 0 max 70C
+11:55:00 r3 D 66C
+  exit 0 max 70C
+11:55:56 r3 A 65C
+  exit 0 max 70C
+11:56:47 r3 B49 66C
+  exit 0 max 70C
+11:57:43 r4 C 65C
+  exit 0 max 70C
+11:58:40 r4 E 65C
+  exit 0 max 70C
+11:59:36 r4 D 65C
+  exit 0 max 70C
+12:00:27 r4 A 65C
+  exit 0 max 70C
+12:01:19 r4 B49 65C
+  exit 0 max 70C
+12:02:14 r4 L 65C
+  exit 0 max 70C
+AB_DONE

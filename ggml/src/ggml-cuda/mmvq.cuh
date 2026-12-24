@@ -11,6 +11,17 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc);
 void ggml_cuda_mul_mat_vec_q(ggml_backend_cuda_context & ctx,
     const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst, const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
 
+// MUL_MAT_ID on GPUs without __dp4a with the global expert ids of src[2], also with an expert split. Returns false if
+// the path is not taken.
+bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+
+// GPUs without __dp4a, single-vector Q8_0 MUL_MAT with mvq8 shapes (and small F32 ones): several of them with the same
+// src1 in one launch, or Q8_0 gate and up with SWIGLU (returns false if not supported)
+#define GGML_CUDA_Q8_0_MULTI 4
+bool ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(const ggml_tensor * mm);
+void ggml_cuda_mul_mat_vec_q8_0_nodp4a_multi(ggml_backend_cuda_context & ctx, ggml_tensor * const * mm, int n);
+bool ggml_cuda_mul_mat_vec_q8_0_glu_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu);
+
 void ggml_cuda_op_mul_mat_vec_q(
     ggml_backend_cuda_context & ctx,
     const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst, const char * src0_dd_i, const float * src1_ddf_i,

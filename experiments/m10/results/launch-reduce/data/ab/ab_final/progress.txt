@@ -1,0 +1,37 @@
+12:15:06 r1 A 42C
+  exit 0 max 48C
+12:15:37 r1 B49 48C
+  exit 0 max 51C
+12:16:07 r1 F 51C
+  exit 0 max 54C
+12:16:37 r2 B49 54C
+  exit 0 max 56C
+12:17:07 r2 F 56C
+  exit 0 max 59C
+12:17:37 r2 A 58C
+  exit 0 max 61C
+12:18:07 r3 F 61C
+  exit 0 max 63C
+12:18:38 r3 A 63C
+  exit 0 max 65C
+12:19:09 r3 B49 65C
+  exit 0 max 67C
+12:19:44 r4 A 65C
+  exit 0 max 69C
+12:20:41 r4 B49 65C
+  exit 0 max 70C
+12:21:42 r4 F 65C
+  exit 0 max 70C
+12:22:43 r5 B49 65C
+  exit 0 max 70C
+12:23:44 r5 F 65C
+  exit 0 max 70C
+12:24:35 r5 A 65C
+  exit 0 max 70C
+12:25:27 r6 F 65C
+  exit 0 max 70C
+12:26:17 r6 A 66C
+  exit 0 max 70C
+12:27:13 r6 B49 65C
+  exit 0 max 70C
+AB_DONE

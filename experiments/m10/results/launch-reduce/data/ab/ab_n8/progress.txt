@@ -1,0 +1,25 @@
+11:00:31 r1 A 39C
+  exit 0 max 45C
+11:01:02 r1 B 45C
+  exit 0 max 48C
+11:01:32 r1 C 48C
+  exit 0 max 51C
+11:02:02 r2 C 51C
+  exit 0 max 54C
+11:02:32 r2 A 54C
+  exit 0 max 57C
+11:03:02 r2 B 57C
+  exit 0 max 59C
+11:03:32 r3 B 59C
+  exit 0 max 61C
+11:04:02 r3 C 61C
+  exit 0 max 63C
+11:04:32 r3 A 63C
+  exit 0 max 65C
+11:05:01 r4 A 65C
+  exit 0 max 68C
+11:05:53 r4 B 64C
+  exit 0 max 69C
+11:06:50 r4 C 65C
+  exit 0 max 70C
+AB_DONE

@@ -1,0 +1,5 @@
+ppl_final_ub512_c10 A chunk PPL ln(PPL(Q)/PPL(base)) KL Divergence Δp RMS Same top p Mean PPL(Q) : 7.081490 ± 0.350877 Mean KLD: 0.003080 ± 0.000297 Same top p: 98.078 ± 0.272 % 
+ppl_final_ub512_c10 B chunk PPL ln(PPL(Q)/PPL(base)) KL Divergence Δp RMS Same top p Mean PPL(Q) : 7.081490 ± 0.350877 Mean KLD: 0.003080 ± 0.000297 Same top p: 98.078 ± 0.272 % 
+ppl_final_ub1_c10 A chunk PPL ln(PPL(Q)/PPL(base)) KL Divergence Δp RMS Same top p Mean PPL(Q) : 7.086282 ± 0.351956 Mean KLD: 0.002244 ± 0.000140 Same top p: 98.314 ± 0.255 % 
+ppl_final_ub1_c10 B chunk PPL ln(PPL(Q)/PPL(base)) KL Divergence Δp RMS Same top p Mean PPL(Q) : 7.087999 ± 0.352130 Mean KLD: 0.002257 ± 0.000142 Same top p: 98.275 ± 0.258 % 
+max 70C
