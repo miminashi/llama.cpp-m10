@@ -1,0 +1,67 @@
+==2951742== NVPROF is profiling process 2951742, command: /home/llm/llama.cpp-m10-lr/build-nccl/bin/test-backend-ops -b CUDA0 -o MUL_MAT_FUSION -p type=q8_0,glu_op=2,m=1,n=(64|101),k=2048
+==2951742== Profiling application: /home/llm/llama.cpp-m10-lr/build-nccl/bin/test-backend-ops -b CUDA0 -o MUL_MAT_FUSION -p type=q8_0,glu_op=2,m=1,n=(64|101),k=2048
+==2951742== Profiling result:
+"Start","Duration","Grid X","Grid Y","Grid Z","Block X","Block Y","Block Z","Registers Per Thread","Static SMem","Dynamic SMem","Size","Throughput","SrcMemType","DstMemType","Device","Context","Stream","Name","Correlation_ID"
+us,us,,,,,,,,KB,B,KB,GB/s,,,,,,,
+656833.127000,0.896000,,,,,,,,,,4.000000,4.257475,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",141
+656861.383000,1.344000,,,,,,,,,,8.000000,5.676633,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",144
+656878.023000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",147
+660571.899000,23.200000,,,,,,,,,,136.000000,5.590505,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",150
+660620.059000,0.801000,,,,,,,,,,4.000000,4.762419,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",153
+663638.380000,23.136000,,,,,,,,,,136.000000,5.605969,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",156
+663684.876000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",159
+663695.052000,0.320000,,,,,,,,,,0.250000,0.745058,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",162
+663704.428000,0.288000,,,,,,,,,,0.250000,0.827842,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",165
+663713.868000,0.320000,,,,,,,,,,0.250000,0.745058,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",168
+663723.596000,0.288000,,,,,,,,,,0.250000,0.827842,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",171
+663741.388000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",174
+663751.404000,0.289000,,,,,,,,,,0.250000,0.824978,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",177
+663768.205000,0.831000,,,,,,,,,,4.000000,4.590490,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",180
+664868.722000,2.145000,,,,,,,,,,0.250000,0.111151,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",183
+664889.907000,21.952000,,,,,,,,,,136.000000,5.908332,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",186
+664947.731000,2.208000,,,,,,,,,,8.000000,3.455342,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",189
+664962.643000,1.344000,,,,,,,,,,0.250000,0.177395,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",192
+664974.387000,21.536000,,,,,,,,,,136.000000,6.022460,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",195
+665027.027000,1.344000,,,,,,,,,,0.250000,0.177395,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",198
+665038.740000,1.343000,,,,,,,,,,0.250000,0.177527,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",201
+665050.548000,1.344000,,,,,,,,,,0.250000,0.177395,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",204
+665062.547000,1.633000,,,,,,,,,,4.000000,2.336006,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",207
+665075.572000,1.663000,,,,,,,,,,4.000000,2.293865,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",210
+665088.532000,1.664000,,,,,,,,,,4.000000,2.292486,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",213
+665101.652000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",216
+665114.580000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",219
+665127.220000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",222
+711203.342000,10.816000,32,1,1,32,4,1,56,1.500000,0,,,,,"Tesla M10 (0)","1","14","void mmv_nodp4a::mvq8_glu<int=4, int=2>(unsigned char const *, unsigned char const , float const *, float*, int, int, long)",232
+721621.959000,3.904000,1,1,1,32,1,1,23,0.000000,0,,,,,"Tesla M10 (0)","1","14","_Z11k_bin_bcastIXadL_ZN42_INTERNAL_8245a218_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_",235
+722197.130000,1.728000,,,,,,,,,,0.250000,0.137974,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",240
+723136.559000,0.864000,,,,,,,,,,4.000000,4.415159,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",247
+723162.319000,1.376000,,,,,,,,,,8.000000,5.544618,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",250
+723196.623000,0.800000,,,,,,,,,,4.000000,4.768372,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",253
+727697.032000,35.136000,,,,,,,,,,214.625000,5.825431,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",256
+727756.872000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",259
+731483.581000,35.071000,,,,,,,,,,214.625000,5.836228,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",262
+731542.909000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",265
+731563.389000,0.320000,,,,,,,,,,0.394531,1.175795,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",268
+731573.213000,0.320000,,,,,,,,,,0.394531,1.175795,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",271
+731582.877000,0.320000,,,,,,,,,,0.394531,1.175795,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",274
+731592.445000,0.320000,,,,,,,,,,0.394531,1.175795,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",277
+731609.309000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",280
+731619.997000,0.320000,,,,,,,,,,0.394531,1.175795,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",283
+731637.117000,0.832000,,,,,,,,,,4.000000,4.584973,"Pageable","Device","Tesla M10 (0)","1","13","[CUDA memcpy HtoD]",286
+731685.405000,1.600000,,,,,,,,,,0.394531,0.235159,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",289
+731700.606000,34.144000,,,,,,,,,,214.625000,5.994680,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",292
+731797.886000,1.984000,,,,,,,,,,8.000000,3.845461,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",295
+731813.630000,1.344000,,,,,,,,,,0.394531,0.279951,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",298
+731826.654000,33.792000,,,,,,,,,,214.625000,6.057124,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",301
+731923.551000,1.344000,,,,,,,,,,0.394531,0.279951,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",304
+731936.639000,1.344000,,,,,,,,,,0.394531,0.279951,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",307
+731949.791000,1.344000,,,,,,,,,,0.394531,0.279951,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",310
+731962.879000,1.664000,,,,,,,,,,4.000000,2.292486,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",313
+731977.919000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",316
+731992.383000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",319
+732006.687000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",322
+732021.311000,1.632000,,,,,,,,,,4.000000,2.337437,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",325
+732035.839000,1.664000,,,,,,,,,,4.000000,2.292486,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",328
+732103.360000,10.208000,51,1,1,32,4,1,56,1.500000,0,,,,,"Tesla M10 (0)","1","14","void mmv_nodp4a::mvq8_glu<int=4, int=2>(unsigned char const *, unsigned char const , float const *, float*, int, int, long)",336
+732122.144000,2.208000,1,1,1,50,1,1,23,0.000000,0,,,,,"Tesla M10 (0)","1","14","_Z11k_bin_bcastIXadL_ZN42_INTERNAL_8245a218_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_",338
+732252.353000,1.344000,,,,,,,,,,0.394531,0.279951,"Device","Pageable","Tesla M10 (0)","1","13","[CUDA memcpy DtoH]",343

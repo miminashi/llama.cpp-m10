@@ -1,0 +1,13 @@
+A MUL_MAT_ID exit 0 ok 1674 fail 0
+A MUL_MAT_FUSION exit 0 ok 2027 fail 0
+A MUL_MAT_SAME_INPUT exit 1 ok 0 fail 0
+A MUL_MAT exit 0 ok 154 fail 0
+B MUL_MAT_ID exit 0 ok 1686 fail 0
+B MUL_MAT_FUSION exit 0 ok 2027 fail 0
+B MUL_MAT_SAME_INPUT exit 1 ok 0 fail 0
+B MUL_MAT exit 0 ok 154 fail 0
+C MUL_MAT_ID exit 0 ok 1686 fail 0
+C MUL_MAT_FUSION exit 0 ok 2027 fail 0
+C MUL_MAT_SAME_INPUT exit 1 ok 0 fail 0
+C MUL_MAT exit 0 ok 154 fail 0
+TBO_DONE
