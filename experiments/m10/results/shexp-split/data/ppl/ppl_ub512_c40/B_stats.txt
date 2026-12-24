@@ -1,0 +1,40 @@
+====== Perplexity statistics ======
+Mean PPL(Q)                   :   5.834538 ±   0.138788
+Mean PPL(base)                :   5.831533 ±   0.138536
+Cor(ln(PPL(Q)), ln(PPL(base))):  99.91%
+Mean ln(PPL(Q)/PPL(base))     :   0.000515 ±   0.001008
+Mean PPL(Q)/PPL(base)         :   1.000515 ±   0.001008
+Mean PPL(Q)-PPL(base)         :   0.003005 ±   0.005881
+
+====== KL divergence statistics ======
+Mean    KLD:   0.002907 ±   0.000147
+Maximum KLD:   0.788366
+99.9%   KLD:   0.172181
+99.0%   KLD:   0.032624
+95.0%   KLD:   0.009627
+90.0%   KLD:   0.005629
+Median  KLD:   0.000687
+10.0%   KLD:   0.000015
+ 5.0%   KLD:   0.000004
+ 1.0%   KLD:  -0.000000
+ 0.1%   KLD:  -0.000009
+Minimum KLD:  -0.000022
+
+====== Token probability statistics ======
+Mean    Δp: -0.008 ± 0.016 %
+Maximum Δp: 56.986%
+99.9%   Δp: 12.113%
+99.0%   Δp:  3.933%
+95.0%   Δp:  1.601%
+90.0%   Δp:  0.866%
+75.0%   Δp:  0.196%
+Median  Δp:  0.000%
+25.0%   Δp: -0.182%
+10.0%   Δp: -0.890%
+ 5.0%   Δp: -1.662%
+ 1.0%   Δp: -4.285%
+ 0.1%   Δp: -14.218%
+Minimum Δp: -33.079%
+RMS Δp    :  1.628 ± 0.122 %
+Same top p: 98.118 ± 0.135 %
+
