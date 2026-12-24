@@ -15,7 +15,10 @@ void ggml_cuda_mul_mat_vec_q(ggml_backend_cuda_context & ctx,
 // the path is not taken.
 bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 
-// GPUs without __dp4a, single-vector Q8_0 MUL_MAT with mvq8 shapes (and small F32 ones): several of them with the same
+// GPUs without __dp4a, single-vector F32/F16/BF16 MUL_MAT with 16-byte loads (returns false if not supported)
+bool ggml_cuda_mul_mat_vec_f_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst);
+
+// GPUs without __dp4a, single-vector Q8_0 MUL_MAT with mvq8 shapes (and float ones): several of them with the same
 // src1 in one launch, or Q8_0 gate and up with SWIGLU (returns false if not supported)
 #define GGML_CUDA_Q8_0_MULTI 4
 bool ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(const ggml_tensor * mm);

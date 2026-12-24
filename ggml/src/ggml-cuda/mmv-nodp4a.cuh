@@ -769,24 +769,46 @@ static __global__ void __launch_bounds__(NW*32, 1) mvq8_glu(const uint8_t * __re
     mvq8_body<NW, R, true>(W, Wg, x, y, nrows, nb, row_stride, blockIdx.x);
 }
 
-// fp32 rows for mvq8_multi: a block of NW warps does R rows, a lane 4 columns per step (ncols a multiple of 4, 16-byte aligned rows)
-template <int NW, int R>
-static __device__ __forceinline__ void mvf32_body(const float * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
-                                                  int nrows, int ncols, int64_t row_stride, int bx) {
+// float weights: WT 0 = F32 (4 per 16 bytes), 1 = F16, 2 = BF16 (8 per 16 bytes), converted to fp32 in registers
+template <int WT> struct wf {
+    static constexpr int E = WT == 0 ? 4 : 8;
+    static __device__ __forceinline__ float h(uint32_t u, int k) {
+        const uint32_t v = k ? u >> 16 : u & 0xFFFFu;
+        return WT == 1 ? __half2float(__ushort_as_half((unsigned short) v)) : __uint_as_float(v << 16);
+    }
+    static __device__ __forceinline__ float dot(const uint4 w, const float * __restrict__ x, int i, float acc) {
+        const float4 x0 = __ldg((const float4 *) x + (E/4)*i);
+        if constexpr (WT == 0) {
+            return fmaf(__uint_as_float(w.x), x0.x, fmaf(__uint_as_float(w.y), x0.y, fmaf(__uint_as_float(w.z), x0.z,
+                        fmaf(__uint_as_float(w.w), x0.w, acc))));
+        } else {
+            const float4 x1 = __ldg((const float4 *) x + (E/4)*i + 1);
+            acc = fmaf(h(w.x, 0), x0.x, acc); acc = fmaf(h(w.x, 1), x0.y, acc);
+            acc = fmaf(h(w.y, 0), x0.z, acc); acc = fmaf(h(w.y, 1), x0.w, acc);
+            acc = fmaf(h(w.z, 0), x1.x, acc); acc = fmaf(h(w.z, 1), x1.y, acc);
+            acc = fmaf(h(w.w, 0), x1.z, acc); acc = fmaf(h(w.w, 1), x1.w, acc);
+            return acc;
+        }
+    }
+};
+
+// float rows: a block of NW warps does R rows, a lane reads 16 bytes of a row per step (ncols a multiple of wf<WT>::E,
+// 16-byte aligned rows)
+template <int WT, int NW, int R>
+static __device__ __forceinline__ void mvf_body(const void * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                int nrows, int ncols, int64_t row_stride, int bx) {
     const int tid = 32*threadIdx.y + threadIdx.x;
     const int row0 = R*bx;
-    const float4 * wr[R];
+    const uint4 * wr[R];
 #pragma unroll
     for (int r = 0; r < R; r++) {
-        wr[r] = (const float4 *) ((const uint8_t *) W + min(row0 + r, nrows - 1)*row_stride);
+        wr[r] = (const uint4 *) ((const uint8_t *) W + min(row0 + r, nrows - 1)*row_stride);
     }
     float acc[R] = {0.f};
-    for (int i = tid; i < ncols/4; i += NW*32) {
-        const float4 xv = __ldg((const float4 *) x + i);
+    for (int i = tid; i < ncols/wf<WT>::E; i += NW*32) {
 #pragma unroll
         for (int r = 0; r < R; r++) {
-            const float4 w = __ldg(wr[r] + i);
-            acc[r] = fmaf(w.x, xv.x, fmaf(w.y, xv.y, fmaf(w.z, xv.z, fmaf(w.w, xv.w, acc[r]))));
+            acc[r] = wf<WT>::dot(__ldg(wr[r] + i), x, i, acc[r]);
         }
     }
     __shared__ float red[NW > 1 ? NW - 1 : 1][R][32];
@@ -812,14 +834,21 @@ static __device__ __forceinline__ void mvf32_body(const float * __restrict__ W, 
     }
 }
 
-// up to Q8_MULTI Q8_0 or fp32 matrices with the same x in one launch: blocks blk[j] .. blk[j + 1] - 1 of the grid do matrix j
+template <int WT, int NW, int R>
+static __global__ void __launch_bounds__(NW*32, 1) mvf(const void * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                       int nrows, int ncols, int64_t row_stride) {
+    mvf_body<WT, NW, R>(W, x, y, nrows, ncols, row_stride, blockIdx.x);
+}
+
+// up to Q8_MULTI Q8_0 or float matrices with the same x in one launch: blocks blk[j] .. blk[j + 1] - 1 of the grid do matrix j.
+// wt[j]: -1 = Q8_0, else the float type of mvf_body
 constexpr int Q8_MULTI = 4;
 struct q8_multi {
     const uint8_t * W[Q8_MULTI];
     float * y[Q8_MULTI];
     int nrows[Q8_MULTI];
     int64_t row_stride[Q8_MULTI];
-    bool f32[Q8_MULTI];
+    int wt[Q8_MULTI];
     int blk[Q8_MULTI + 1];
 };
 
@@ -830,8 +859,12 @@ static __global__ void __launch_bounds__(NW*32, 1) mvq8_multi(const q8_multi m, 
     for (int k = 1; k < Q8_MULTI; k++) {
         j += blockIdx.x >= m.blk[k];
     }
-    if (m.f32[j]) {
-        mvf32_body<NW, R>((const float *) m.W[j], x, m.y[j], m.nrows[j], ncols, m.row_stride[j], blockIdx.x - m.blk[j]);
+    if (m.wt[j] == 0) {
+        mvf_body<0, NW, R>(m.W[j], x, m.y[j], m.nrows[j], ncols, m.row_stride[j], blockIdx.x - m.blk[j]);
+    } else if (m.wt[j] == 1) {
+        mvf_body<1, NW, R>(m.W[j], x, m.y[j], m.nrows[j], ncols, m.row_stride[j], blockIdx.x - m.blk[j]);
+    } else if (m.wt[j] == 2) {
+        mvf_body<2, NW, R>(m.W[j], x, m.y[j], m.nrows[j], ncols, m.row_stride[j], blockIdx.x - m.blk[j]);
     } else {
         mvq8_body<NW, R, false>(m.W[j], nullptr, x, m.y[j], m.nrows[j], ncols / Q8_QK, m.row_stride[j], blockIdx.x - m.blk[j]);
     }
@@ -939,9 +972,9 @@ static inline void launch_q8_0_glu(const void * W, const void * Wg, const float 
                                                                           ncols / Q8_QK, row_stride);
 }
 
-// y_j = W_j x for n <= Q8_MULTI matrices with ncols columns, Q8_0 or fp32 (f32[j]). The Q8_0 ones are bit-identical to
+// y_j = W_j x for n <= Q8_MULTI matrices with ncols columns, Q8_0 or float (wt[j] as in q8_multi). The Q8_0 ones are bit-identical to
 // launch_q8_0, only mvq8 shapes.
-static inline void launch_q8_0_multi(int n, const void * const * W, const bool * f32, float * const * y, const int * nrows,
+static inline void launch_q8_0_multi(int n, const void * const * W, const int * wt, float * const * y, const int * nrows,
                                      const int64_t * row_stride, const float * x, int ncols, cudaStream_t stream) {
     q8_multi m = {};
     m.blk[0] = 0;
@@ -951,12 +984,22 @@ static inline void launch_q8_0_multi(int n, const void * const * W, const bool *
             m.y[j] = y[j];
             m.nrows[j] = nrows[j];
             m.row_stride[j] = row_stride[j];
-            m.f32[j] = f32[j];
+            m.wt[j] = wt[j];
         }
         m.blk[j + 1] = m.blk[j] + (j < n ? (nrows[j] + Q8_R - 1) / Q8_R : 0);
     }
     const dim3 block(32, Q8_NW);
     mvq8_multi<Q8_NW, Q8_R><<<m.blk[n], block, 0, stream>>>(m, x, ncols);
+}
+
+// y = W x for float weights (wt: 0 = F32, 1 = F16, 2 = BF16): ncols a multiple of 8, W rows and x 16-byte aligned
+static inline void launch_f(int wt, const void * W, const float * x, float * y, int nrows, int ncols, int64_t row_stride, cudaStream_t stream) {
+    const dim3 grid((nrows + Q8_R - 1) / Q8_R), block(32, Q8_NW);
+    switch (wt) {
+        case 0: mvf<0, Q8_NW, Q8_R><<<grid, block, 0, stream>>>(W, x, y, nrows, ncols, row_stride); break;
+        case 1: mvf<1, Q8_NW, Q8_R><<<grid, block, 0, stream>>>(W, x, y, nrows, ncols, row_stride); break;
+        default: mvf<2, Q8_NW, Q8_R><<<grid, block, 0, stream>>>(W, x, y, nrows, ncols, row_stride); break;
+    }
 }
 
 }  // namespace mmv_nodp4a
