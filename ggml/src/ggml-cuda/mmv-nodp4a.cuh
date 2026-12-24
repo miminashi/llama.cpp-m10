@@ -714,10 +714,10 @@ static __device__ __forceinline__ void mvq8_body(const uint8_t * __restrict__ W,
 #pragma unroll
             for (int r = 0; r < R; r++) {
                 const uint16_t * q = (const uint16_t *) (w0[m] + roff[r] + Q8_BYTES*i);
-                const uint32_t q0 = q[0] | ((uint32_t) q[1] << 16);
-                const uint32_t q1 = q[2] | ((uint32_t) q[3] << 16);
+                const uint32_t q0 = __ldg(q) | ((uint32_t) __ldg(q + 1) << 16);
+                const uint32_t q1 = __ldg(q + 2) | ((uint32_t) __ldg(q + 3) << 16);
                 const float s = q8_dot4(q1, xv + 4, q8_dot4(q0, xv, 0.f));
-                acc[m][r] = fmaf(__half2float(__ushort_as_half(*(const uint16_t *) (w0[m] + roff[r] + Q8_BYTES*i - 2 - 8*p))), s, acc[m][r]);
+                acc[m][r] = fmaf(__half2float(__ushort_as_half(__ldg((const uint16_t *) (w0[m] + roff[r] + Q8_BYTES*i - 2 - 8*p)))), s, acc[m][r]);
             }
         }
     }
@@ -769,24 +769,72 @@ static __global__ void __launch_bounds__(NW*32, 1) mvq8_glu(const uint8_t * __re
     mvq8_body<NW, R, true>(W, Wg, x, y, nrows, nb, row_stride, blockIdx.x);
 }
 
-// up to Q8_MULTI matrices with the same x in one launch: blocks blk[j] .. blk[j + 1] - 1 of the grid do matrix j
+// fp32 rows for mvq8_multi: a block of NW warps does R rows, a lane 4 columns per step (ncols a multiple of 4, 16-byte aligned rows)
+template <int NW, int R>
+static __device__ __forceinline__ void mvf32_body(const float * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                  int nrows, int ncols, int64_t row_stride, int bx) {
+    const int tid = 32*threadIdx.y + threadIdx.x;
+    const int row0 = R*bx;
+    const float4 * wr[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+        wr[r] = (const float4 *) ((const uint8_t *) W + min(row0 + r, nrows - 1)*row_stride);
+    }
+    float acc[R] = {0.f};
+    for (int i = tid; i < ncols/4; i += NW*32) {
+        const float4 xv = __ldg((const float4 *) x + i);
+#pragma unroll
+        for (int r = 0; r < R; r++) {
+            const float4 w = __ldg(wr[r] + i);
+            acc[r] = fmaf(w.x, xv.x, fmaf(w.y, xv.y, fmaf(w.z, xv.z, fmaf(w.w, xv.w, acc[r]))));
+        }
+    }
+    __shared__ float red[NW > 1 ? NW - 1 : 1][R][32];
+    if (threadIdx.y > 0) {
+#pragma unroll
+        for (int r = 0; r < R; r++) {
+            red[threadIdx.y - 1][r][threadIdx.x] = acc[r];
+        }
+    }
+    __syncthreads();
+    if (threadIdx.y > 0) return;
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+#pragma unroll
+        for (int l = 0; l < NW - 1; l++) {
+            acc[r] += red[l][r][threadIdx.x];
+        }
+#pragma unroll
+        for (int o = 16; o > 0; o >>= 1) {
+            acc[r] += __shfl_xor_sync(0xFFFFFFFFu, acc[r], o);
+        }
+        if (threadIdx.x == 0 && row0 + r < nrows) y[row0 + r] = acc[r];
+    }
+}
+
+// up to Q8_MULTI Q8_0 or fp32 matrices with the same x in one launch: blocks blk[j] .. blk[j + 1] - 1 of the grid do matrix j
 constexpr int Q8_MULTI = 4;
 struct q8_multi {
     const uint8_t * W[Q8_MULTI];
     float * y[Q8_MULTI];
     int nrows[Q8_MULTI];
     int64_t row_stride[Q8_MULTI];
+    bool f32[Q8_MULTI];
     int blk[Q8_MULTI + 1];
 };
 
 template <int NW, int R>
-static __global__ void __launch_bounds__(NW*32, 1) mvq8_multi(const q8_multi m, const float * __restrict__ x, int nb) {
+static __global__ void __launch_bounds__(NW*32, 1) mvq8_multi(const q8_multi m, const float * __restrict__ x, int ncols) {
     int j = 0;
 #pragma unroll
     for (int k = 1; k < Q8_MULTI; k++) {
         j += blockIdx.x >= m.blk[k];
     }
-    mvq8_body<NW, R, false>(m.W[j], nullptr, x, m.y[j], m.nrows[j], nb, m.row_stride[j], blockIdx.x - m.blk[j]);
+    if (m.f32[j]) {
+        mvf32_body<NW, R>((const float *) m.W[j], x, m.y[j], m.nrows[j], ncols, m.row_stride[j], blockIdx.x - m.blk[j]);
+    } else {
+        mvq8_body<NW, R, false>(m.W[j], nullptr, x, m.y[j], m.nrows[j], ncols / Q8_QK, m.row_stride[j], blockIdx.x - m.blk[j]);
+    }
 }
 
 // mvq8s: a block stages RT rows x C Q8_0 blocks in shared memory with 16-byte loads (the next tile is loaded while the
@@ -891,9 +939,10 @@ static inline void launch_q8_0_glu(const void * W, const void * Wg, const float 
                                                                           ncols / Q8_QK, row_stride);
 }
 
-// y_j = W_j x for n <= Q8_MULTI matrices with ncols columns, bit-identical to n launch_q8_0 calls. Only mvq8 shapes.
-static inline void launch_q8_0_multi(int n, const void * const * W, float * const * y, const int * nrows, const int64_t * row_stride,
-                                     const float * x, int ncols, cudaStream_t stream) {
+// y_j = W_j x for n <= Q8_MULTI matrices with ncols columns, Q8_0 or fp32 (f32[j]). The Q8_0 ones are bit-identical to
+// launch_q8_0, only mvq8 shapes.
+static inline void launch_q8_0_multi(int n, const void * const * W, const bool * f32, float * const * y, const int * nrows,
+                                     const int64_t * row_stride, const float * x, int ncols, cudaStream_t stream) {
     q8_multi m = {};
     m.blk[0] = 0;
     for (int j = 0; j < Q8_MULTI; j++) {
@@ -902,11 +951,12 @@ static inline void launch_q8_0_multi(int n, const void * const * W, float * cons
             m.y[j] = y[j];
             m.nrows[j] = nrows[j];
             m.row_stride[j] = row_stride[j];
+            m.f32[j] = f32[j];
         }
         m.blk[j + 1] = m.blk[j] + (j < n ? (nrows[j] + Q8_R - 1) / Q8_R : 0);
     }
     const dim3 block(32, Q8_NW);
-    mvq8_multi<Q8_NW, Q8_R><<<m.blk[n], block, 0, stream>>>(m, x, ncols / Q8_QK);
+    mvq8_multi<Q8_NW, Q8_R><<<m.blk[n], block, 0, stream>>>(m, x, ncols);
 }
 
 }  // namespace mmv_nodp4a

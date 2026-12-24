@@ -10246,12 +10246,14 @@ struct test_mul_mat_fusion : public test_case {
     }
 };
 
-// MUL_MATs of one vector with n_mats matrices of m[j] rows, nodes next to each other as in a QKV projection
+// MUL_MATs of one vector with n_mats matrices of m[j] rows, nodes next to each other as in a QKV projection.
+// The last n_f32 matrices are F32.
 struct test_mul_mat_same_input : public test_case {
     const ggml_type type;
     const std::array<int64_t, 4> m;
     const int n_mats;
     const int64_t k;
+    const int n_f32;
 
     std::string op_desc(ggml_tensor * t) override {
         GGML_UNUSED(t);
@@ -10265,18 +10267,18 @@ struct test_mul_mat_same_input : public test_case {
     }
 
     std::string vars() override {
-        return VARS_TO_STR4(type, m, n_mats, k);
+        return VARS_TO_STR5(type, m, n_mats, k, n_f32);
     }
 
-    test_mul_mat_same_input(ggml_type type, std::array<int64_t, 4> m, int n_mats, int64_t k)
-        : type(type), m(m), n_mats(n_mats), k(k) {}
+    test_mul_mat_same_input(ggml_type type, std::array<int64_t, 4> m, int n_mats, int64_t k, int n_f32 = 0)
+        : type(type), m(m), n_mats(n_mats), k(k), n_f32(n_f32) {}
 
     ggml_tensor * build_graph(ggml_context * ctx) override {
         ggml_tensor * b = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, k, 1);
         ggml_set_name(b, "b");
         ggml_tensor * mm[4];
         for (int j = 0; j < n_mats; j++) {
-            ggml_tensor * a = ggml_new_tensor_2d(ctx, type, k, m[j]);
+            ggml_tensor * a = ggml_new_tensor_2d(ctx, j >= n_mats - n_f32 ? GGML_TYPE_F32 : type, k, m[j]);
             mm[j] = ggml_mul_mat(ctx, a, b);
         }
         // concat(mm0, concat(mm1, ...)): the MUL_MAT nodes come first and in order
@@ -16753,7 +16755,10 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 512, 0, 0}, 2, 2048));
         test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 128, 128, 0}, 3, 2048));
         test_cases.emplace_back(new test_mul_mat_same_input(type, {37, 64, 3, 250}, 4, 512));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 512, 4, 4}, 4, 2048, 2));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {4, 64, 0, 0}, 2, 2048, 1));
     }
+    test_cases.emplace_back(new test_mul_mat_same_input(GGML_TYPE_F32, {32, 4, 1, 0}, 3, 2048));
 
     // Fused row-pair coverage: minimum rows, an even pair, and an odd tail.
     // TODO: the max_nmse_err() for these cases is not estimated correctly causing sporadic false failures.
