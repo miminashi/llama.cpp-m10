@@ -1,0 +1,4 @@
+/home/llm/shx/mem_mss.log:0.02.941.035 I load_tensors:   CPU_Mapped model buffer size =   515.31 MiB
+/home/llm/shx/mem_mss.log:0.02.941.036 I load_tensors:       Meta() model buffer size =  2789.18 MiB
+/home/llm/shx/mem_shx.log:0.02.859.993 I load_tensors:   CPU_Mapped model buffer size =   515.31 MiB
+/home/llm/shx/mem_shx.log:0.02.859.994 I load_tensors:       Meta() model buffer size =  2677.64 MiB
