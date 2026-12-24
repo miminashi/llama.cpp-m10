@@ -1,0 +1,11 @@
+r0_slot0 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 13034.3, "prompt_per_token_ms": 11.08, "prompt_per_second": 90.22, "predicted_n": 256, "predicted_ms": 13330.62, "predicted_per_token_ms": 52.28, "predicted_per_second": 19.13, "wall": 26.39}
+r0_slot1 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 13031.78, "prompt_per_token_ms": 11.08, "prompt_per_second": 90.24, "predicted_n": 256, "predicted_ms": 13331.9, "predicted_per_token_ms": 52.28, "predicted_per_second": 19.13, "wall": 26.39}
+r0_slot2 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 13398.91, "prompt_per_token_ms": 11.39, "prompt_per_second": 87.77, "predicted_n": 256, "predicted_ms": 13096.04, "predicted_per_token_ms": 51.36, "predicted_per_second": 19.47, "wall": 26.52}
+r0_slot3 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 13036.85, "prompt_per_token_ms": 11.09, "prompt_per_second": 90.21, "predicted_n": 256, "predicted_ms": 13328.99, "predicted_per_token_ms": 52.27, "predicted_per_second": 19.13, "wall": 26.38}
+r0_aggregate tokens=1024 wall=26.52 agg_tps=38.61
+r1_slot0 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 12958.58, "prompt_per_token_ms": 11.02, "prompt_per_second": 90.75, "predicted_n": 251, "predicted_ms": 12627.18, "predicted_per_token_ms": 50.51, "predicted_per_second": 19.8, "wall": 26.09}
+r1_slot1 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 12613.43, "prompt_per_token_ms": 10.73, "prompt_per_second": 93.23, "predicted_n": 256, "predicted_ms": 13260.2, "predicted_per_token_ms": 52.0, "predicted_per_second": 19.23, "wall": 26.38}
+r1_slot2 {"cache_n": 0, "prompt_n": 1175, "prompt_ms": 12616.91, "prompt_per_token_ms": 10.74, "prompt_per_second": 93.13, "predicted_n": 256, "predicted_ms": 13258.23, "predicted_per_token_ms": 51.99, "predicted_per_second": 19.23, "wall": 26.38}
+r1_slot3 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 12615.14, "prompt_per_token_ms": 10.73, "prompt_per_second": 93.22, "predicted_n": 256, "predicted_ms": 13259.24, "predicted_per_token_ms": 52.0, "predicted_per_second": 19.23, "wall": 26.38}
+r1_aggregate tokens=1019 wall=26.38 agg_tps=38.62
+max_temp 75

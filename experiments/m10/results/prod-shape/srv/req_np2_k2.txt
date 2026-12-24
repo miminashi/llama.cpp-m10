@@ -1,0 +1,7 @@
+r0_slot0 {"cache_n": 0, "prompt_n": 1175, "prompt_ms": 8767.88, "prompt_per_token_ms": 7.46, "prompt_per_second": 134.01, "predicted_n": 256, "predicted_ms": 9692.64, "predicted_per_token_ms": 38.01, "predicted_per_second": 26.31, "draft_n": 214, "draft_n_accepted": 147, "wall": 18.49}
+r0_slot1 {"cache_n": 0, "prompt_n": 1176, "prompt_ms": 8770.44, "prompt_per_token_ms": 7.46, "prompt_per_second": 134.09, "predicted_n": 256, "predicted_ms": 9691.17, "predicted_per_token_ms": 38.0, "predicted_per_second": 26.31, "draft_n": 214, "draft_n_accepted": 147, "wall": 18.48}
+r0_aggregate tokens=512 wall=18.49 agg_tps=27.69
+r1_slot0 {"cache_n": 0, "prompt_n": 1175, "prompt_ms": 6921.94, "prompt_per_token_ms": 5.89, "prompt_per_second": 169.75, "predicted_n": 256, "predicted_ms": 9973.9, "predicted_per_token_ms": 39.11, "predicted_per_second": 25.57, "draft_n": 224, "draft_n_accepted": 142, "wall": 17.34}
+r1_slot1 {"cache_n": 0, "prompt_n": 1175, "prompt_ms": 6922.48, "prompt_per_token_ms": 5.89, "prompt_per_second": 169.74, "predicted_n": 256, "predicted_ms": 10177.76, "predicted_per_token_ms": 39.91, "predicted_per_second": 25.05, "draft_n": 232, "draft_n_accepted": 139, "wall": 17.55}
+r1_aggregate tokens=512 wall=17.55 agg_tps=29.18
+max_temp 72
