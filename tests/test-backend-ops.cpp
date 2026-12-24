@@ -14728,17 +14728,20 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_mul_mat(type_a,    GGML_TYPE_F32, 16,  8, 16*256, { 1,  1}, {1, 1}));
     }
 
-    // single-column k-quant mat-vec with k a multiple of 2048 (16-byte aligned rows), few and many rows, and experts
+    // k-quant mat-vec with 1-4 columns / tokens and k a multiple of 2048 (16-byte aligned rows), few and many rows, and experts
     for (ggml_type type_a : { GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K }) {
-        for (int64_t m : { 33, 2051 }) {
-            for (int64_t k : { 2048, 6144 }) {
-                test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32, m, 1, k, { 1, 1 }, { 1, 1 }));
+        for (int n = 1; n <= 4; ++n) {
+            for (int64_t m : { 33, 2051 }) {
+                for (int64_t k : { 2048, 6144 }) {
+                    test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32, m, n, k, { 1, 1 }, { 1, 1 }));
+                }
             }
-        }
-        for (int64_t m : { 33, 256 }) {
-            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, m, 1, 2048));
-            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, true, m, 1, 2048));
-            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, m, 1, 2048, 0, false, true));
+            for (int64_t m : { 33, 256 }) {
+                test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, m, n, 2048));
+                test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, true, m, n, 2048));
+                test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, m, n, 2048, 0, false, true));
+            }
+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, false, 33, n, 2048, 0, true));
         }
     }
 
@@ -17358,13 +17361,15 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
         test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q4_K, GGML_TYPE_F32, 14336, n, 4096, {1, 1}, {1, 1}));
     }
 
-    // single-column k-quant mat-vec at row-slice shapes of a 2048-wide model
+    // k-quant mat-vec with 1-4 columns / tokens at row-slice shapes of a 2048-wide model
     for (ggml_type type_a : {GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0}) {
-        for (int64_t m : {256, 512, 1024, 2048, 4096}) {
-            test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32, m, 1, 2048, {1, 1}, {1, 1}));
+        for (int n : {1, 2, 3, 4}) {
+            for (int64_t m : {256, 512, 1024, 2048, 4096}) {
+                test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32, m, n, 2048, {1, 1}, {1, 1}));
+            }
+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 256, 8, false, 512, n, 2048));
+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 256, 8, false, 2048, n, 512));
         }
-        test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 256, 8, false, 512, 1, 2048));
-        test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 256, 8, false, 2048, 1, 512));
     }
 
     // Q4_K multi-column mat-vec
