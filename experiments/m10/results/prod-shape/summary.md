@@ -77,3 +77,16 @@ kq 36.69 / 35.75 / 35.85 (平均 36.09)、mvgn 36.65 / 35.82 / 35.74 (平均 36.
 | np4 K0 | 322 | 389 | 0.24 |
 
 負荷中平均はアイドルの 1.5 倍を超えた時刻の平均 (プロンプト処理と生成を含む)。最大はプロンプト処理中。最高温度は 72〜84 °C (np1 K2 の 30k 初回で 84 °C)。
+
+## test-backend-ops 全 op (eval、op ごとに別プロセス、`~/tbo/run.sh`、12-24)
+
+基準ビルド (483dccd92、`~/llama.cpp-m10-base0/build-nccl`、GPU 13) と最終ビルド (00300fbdc、`~/llama.cpp-m10-lcd/build-nccl`、GPU 12) を同じ手順で回した。
+
+| | OK | FAIL | 途中 abort する op |
+|---|---|---|---|
+| 基準 | 16654 | 1 (SIGMOID_BACK) | MUL_MAT |
+| 最終 | 16880 | 1 (SIGMOID_BACK) | MUL_MAT |
+
+- 差は FLASH_ATTN_EXT +24 (施策 66 の追加ケース)、MUL_MAT_ID +154 と MUL_MAT +48 (追加ケース)。新たな FAIL はない
+- SIGMOID_BACK の FAIL と MUL_MAT の `GGML_ASSERT(convert_func != nullptr)` (nvfp4 などの型で起きる) は両ビルド共通。nvfp4 を除いても q6_K 以降の別の型で同じ assert が出る (基準 1237 OK、最終 1289 OK まで進んだところで停止)
+- ほかの 19 op は「no test case matches」(テストケースがない op) で、両ビルド共通
