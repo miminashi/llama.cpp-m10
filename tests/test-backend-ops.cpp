@@ -7645,8 +7645,8 @@ struct test_mul_mat_id_expert_split : public test_mul_mat_id {
         return test_mul_mat_id::vars() + "," + VAR_TO_STR(offset);
     }
 
-    test_mul_mat_id_expert_split(ggml_type type_a, int n_mats, int n_used, int64_t n, int32_t offset)
-        : test_mul_mat_id(type_a, GGML_TYPE_F32, n_mats, n_used, false, 96, n, 256, 0, false, true), offset(offset) {}
+    test_mul_mat_id_expert_split(ggml_type type_a, int n_mats, int n_used, int64_t n, int32_t offset, int64_t k = 256)
+        : test_mul_mat_id(type_a, GGML_TYPE_F32, n_mats, n_used, false, 96, n, k, 0, false, true), offset(offset) {}
 
     ggml_tensor * build_graph(ggml_context * ctx) override {
         ggml_tensor * out = test_mul_mat_id::build_graph(ctx);
@@ -15434,6 +15434,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         }
         test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 8, 4, 0));
         test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 2, 4, 8));
+    }
+    // rows of 2048, also for the 16-byte load kernels without dp4a
+    for (ggml_type type_a : {GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K}) {
+        for (int n : {1, 4}) {
+            test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, 3, 2048));
+            test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, -2, 2048));
+        }
     }
 
     for (int bs : {1, 4, 512}) {

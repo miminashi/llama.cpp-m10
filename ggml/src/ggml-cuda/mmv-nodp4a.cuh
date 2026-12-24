@@ -421,19 +421,23 @@ static __global__ void __launch_bounds__(256, MINB) mvgn(const uint8_t * __restr
 // MUL_MAT_ID strides from one token to the next (ids in int32, x and y in floats)
 struct tok_strides { int64_t ids, x, y; };
 
+// the experts of the device are ids off .. off + n - 1, other ids (and negative ones) are skipped
+struct id_range { int off, n; };
+
 // mvg for MUL_MAT_ID, as mv_ids: blockIdx.y is the expert slot c, blockIdx.z the token if MT, the weights are those of expert ids[c]
 template <typename T, int RG, int MINB, bool MT>
 static __global__ void __launch_bounds__(256, MINB) mvg_ids(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
                                                            const int32_t * __restrict__ ids, int nrows, int nb, int64_t row_stride,
-                                                           int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts) {
+                                                           int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts, id_range ir) {
     __shared__ __align__(16) float xs[G_CHUNK*XSB];
     const int c = blockIdx.y;
     const int t = MT ? blockIdx.z : 0;
-    const int id = ids[t*ts.ids + c];
+    const int gid = ids[t*ts.ids + c];
+    const int id = gid - ir.off;
     x += t*ts.x;
     y += t*ts.y + (int64_t) c*y_stride;
-    if (id < 0) {
-        // a negative id skips the expert, its rows of the result are zero
+    if (gid < 0 || id < 0 || id >= ir.n) {
+        // an id outside ir skips the expert, its rows of the result are zero
         const int rows_per_block = blockDim.y*4*RG;
         for (int k = threadIdx.y*32 + threadIdx.x; k < rows_per_block; k += blockDim.x*blockDim.y) {
             const int row = blockIdx.x*rows_per_block + k;
@@ -493,15 +497,16 @@ static __global__ void __launch_bounds__(256) mv_xs(const uint8_t * __restrict__
 template <typename T, int R, int GS, bool MT>
 static __global__ void __launch_bounds__(256) mv_ids(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
                                                     const int32_t * __restrict__ ids, int nrows, int nb, int64_t row_stride,
-                                                    int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts) {
+                                                    int64_t expert_stride, int nx, int64_t x_stride, int64_t y_stride, tok_strides ts, id_range ir) {
     extern __shared__ float xs[];
     const int c = blockIdx.y;
     const int t = MT ? blockIdx.z : 0;
-    const int id = ids[t*ts.ids + c];
+    const int gid = ids[t*ts.ids + c];
+    const int id = gid - ir.off;
     x += t*ts.x;
     y += t*ts.y + (int64_t) c*y_stride;
-    if (id < 0) {
-        // a negative id skips the expert, its rows of the result are zero
+    if (gid < 0 || id < 0 || id >= ir.n) {
+        // an id outside ir skips the expert, its rows of the result are zero
         const int rows_per_block = blockDim.y*(4/GS)*R;
         for (int k = threadIdx.y*32 + threadIdx.x; k < rows_per_block; k += blockDim.x*blockDim.y) {
             const int row = blockIdx.x*rows_per_block + k;
@@ -574,36 +579,36 @@ static inline void launch(int type_id, const void * W, const float * x, float * 
     }
 }
 
-// MUL_MAT_ID: for token t < ntok and expert slot c < nchannels y_tc = W[ids_t[c]] x_t(c % nx), with x_t = x + t*ts.x,
-// y_t = y + t*ts.y, ids_t = ids + t*ts.ids. Same requirements as launch(); x and y strides in floats (x strides multiples
-// of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it,
+// MUL_MAT_ID: for token t < ntok and expert slot c < nchannels y_tc = W[ids_t[c] - ir.off] x_t(c % nx), with x_t = x + t*ts.x,
+// y_t = y + t*ts.y, ids_t = ids + t*ts.ids; y_tc is zero if ids_t[c] < 0 or ids_t[c] - ir.off is not in [0, ir.n). Same requirements as
+// launch(); x and y strides in floats (x strides multiples of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it,
 // and for Q5_K with several tokens.
 constexpr int MAX_TOKENS = 8;
 
 template <int GS, bool MT>
 static inline void launch_ids_impl(int type_id, const uint8_t * w, const float * x, float * y, const int32_t * ids, int nrows, int nb,
                                    int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
-                                   int ntok, const tok_strides & ts, cudaStream_t stream) {
+                                   int ntok, const tok_strides & ts, const id_range & ir, cudaStream_t stream) {
     constexpr int rows_per_block = XS_WARPS_PER_BLOCK*(4/GS)*XS_ROWS_PER_WARP;
     const dim3 block(32, XS_WARPS_PER_BLOCK), grid((nrows + rows_per_block - 1) / rows_per_block, nchannels, ntok);
     const size_t xs_bytes = (size_t) nb*XSB*sizeof(float);
     switch (type_id) {
-        case 0: mv_ids<q4_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-        case 1: mv_ids<q5_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-        case 2: mv_ids<q6_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
+        case 0: mv_ids<q4_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+        case 1: mv_ids<q5_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+        case 2: mv_ids<q6_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
     }
 }
 
 template <bool MT>
 static inline bool launch_ids_mt(int type_id, const uint8_t * w, const float * x, float * y, const int32_t * ids, int nrows, int nb,
                                  int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
-                                 int ntok, const tok_strides & ts, cudaStream_t stream) {
+                                 int ntok, const tok_strides & ts, const id_range & ir, cudaStream_t stream) {
     if (mvg_ok(nb, w, row_stride) && expert_stride % 16 == 0) {
         const dim3 block(32, G_WARPS), grid((nrows + G_WARPS*4*G_RG - 1) / (G_WARPS*4*G_RG), nchannels, ntok);
         switch (type_id) {
-            case 0: mvg_ids<q4_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-            case 1: mvg_ids<q5_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
-            case 2: mvg_ids<q6_K, G_RG, 1, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts); break;
+            case 0: mvg_ids<q4_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+            case 1: mvg_ids<q5_K, G_RG, 3, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+            case 2: mvg_ids<q6_K, G_RG, 1, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
         }
         return true;
     }
@@ -611,25 +616,25 @@ static inline bool launch_ids_mt(int type_id, const uint8_t * w, const float * x
         return false;
     }
     if (nb >= 4) {
-        launch_ids_impl<4, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+        launch_ids_impl<4, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     } else if (nb >= 2) {
-        launch_ids_impl<2, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+        launch_ids_impl<2, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     } else {
-        launch_ids_impl<1, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+        launch_ids_impl<1, MT>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     }
     return true;
 }
 
 static inline bool launch_ids(int type_id, const void * W, const float * x, float * y, const int32_t * ids, int nrows, int ncols,
                               int64_t row_stride, int64_t expert_stride, int nchannels, int nx, int64_t x_stride, int64_t y_stride,
-                              int ntok, const tok_strides & ts, cudaStream_t stream) {
+                              int ntok, const tok_strides & ts, const id_range & ir, cudaStream_t stream) {
     const int nb = ncols / QK;
     const uint8_t * w = (const uint8_t *) W;
     if (ntok > 1) {
         return ntok <= MAX_TOKENS &&
-            launch_ids_mt<true>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, stream);
+            launch_ids_mt<true>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, ntok, ts, ir, stream);
     }
-    return launch_ids_mt<false>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, 1, ts, stream);
+    return launch_ids_mt<false>(type_id, w, x, y, ids, nrows, nb, row_stride, expert_stride, nchannels, nx, x_stride, y_stride, 1, ts, ir, stream);
 }
 
 // N vectors (2..MAX_N), x_j = x + j*x_stride, y_j = y + j*y_stride (in floats, x_stride a multiple of 4). Same
