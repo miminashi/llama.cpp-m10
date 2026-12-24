@@ -1,0 +1,7 @@
+<|im_start|>user
+Write a Python module that implements a thread-safe LRU cache class with get, put, and delete methods, a configurable capacity, and optional time-to-live for each entry. Include type hints and docstrings.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
