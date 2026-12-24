@@ -1,8 +1,8 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-23 23:45 ユーザ指示で中断、t120h-m10 電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止。電源は 2 系統 (800 W x 2))
+- status: running (2026-12-24 11:05 再開。GPU 8-11 は GPU 9 障害で使用禁止。電源は 2 系統 (800 W x 2))
 - current_base: mmv-nodp4a-ids (m10-opt)
-- 次にやること: 再開したら ~/mtpq/all.sh を v5o (2 巡目から、n8_v5o は 1 巡目まで済み) と v2o で続ける (all.sh の for v を "v5o v2o" にし、run.sh は既存の json をスキップしないので v5o は取り直しでよい)。B は ~/llama.cpp-m10-kq/build-nccl (新カーネル)。監視は ~/v2/wdpid.sh <PID>。その後: Q5_K の n=2-4 の積を op perf で見る (v5o + MTP K=2 が base より遅い原因)、56/57 (sustained/soak)、61-63、58 ladder、最終 A/B、レポート。日次レポートは作業した日の 22 時ころ
+- 次にやること: ~/mtpq/all.sh (v5o 取り直し + v2o、12-24 11:07 開始、all.sh PID 2351、wdpid 2675、旧 v5o は n8_v5o_partial) の完了を待つ (all.sh の for v を "v5o v2o" にし、run.sh は既存の json をスキップしないので v5o は取り直しでよい)。B は ~/llama.cpp-m10-kq/build-nccl (新カーネル)。監視は ~/v2/wdpid.sh <PID>。その後: Q5_K の n=2-4 の積を op perf で見る (v5o + MTP K=2 が base より遅い原因)、56/57 (sustained/soak)、61-63、58 ladder、最終 A/B、レポート。日次レポートは作業した日の 22 時ころ
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 2026-12-23 KLD (wikitext、40 chunks): v2 mean 0.0430、99% 0.360、max 8.10、top1 一致 90.5%、PPL 比 1.0081 (v1 の 7 倍、品質低下は明確。output.weight の Q8_0->Q4_K が主因と見て v2o で切り分ける)
 - 2026-12-23 KLD 曲線 (wikitext 40 chunks、base 比。mean KLD / 99% / top1 / PPL 比): v1 0.0061/0.028/95.3%/1.0056、v2 0.0430/0.360/90.5%/1.0081、v2i (imatrix) 0.0267/0.192/92.0%/1.0114、v2ir 0.0265/0.199/92.4%/1.0111、v2o (v2i+output Q8_0) 0.0206/0.181/93.9%/1.0064、vmo 0.0150/0.151/94.8%/1.0067、v5o (密層 Q5_K) 0.0092/0.088/95.8%/1.0033、v6o (密層 Q6_K) 0.0067/0.062/96.8%/1.0010。imatrix と output Q8_0 がそれぞれ効く。router F16 は差なし。tg A/B (~/v2/run2.sh、ab2/) を先に回し、59 (kld3.sh) は後 (採用判断には tg が先に要るため順番を変えた)
