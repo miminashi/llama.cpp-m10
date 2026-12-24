@@ -10246,6 +10246,49 @@ struct test_mul_mat_fusion : public test_case {
     }
 };
 
+// MUL_MATs of one vector with n_mats matrices of m[j] rows, nodes next to each other as in a QKV projection
+struct test_mul_mat_same_input : public test_case {
+    const ggml_type type;
+    const std::array<int64_t, 4> m;
+    const int n_mats;
+    const int64_t k;
+
+    std::string op_desc(ggml_tensor * t) override {
+        GGML_UNUSED(t);
+        return "MUL_MAT_SAME_INPUT";
+    }
+
+    bool run_whole_graph() override { return true; }
+
+    double max_nmse_err() override {
+        return 5e-4;
+    }
+
+    std::string vars() override {
+        return VARS_TO_STR4(type, m, n_mats, k);
+    }
+
+    test_mul_mat_same_input(ggml_type type, std::array<int64_t, 4> m, int n_mats, int64_t k)
+        : type(type), m(m), n_mats(n_mats), k(k) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * b = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, k, 1);
+        ggml_set_name(b, "b");
+        ggml_tensor * mm[4];
+        for (int j = 0; j < n_mats; j++) {
+            ggml_tensor * a = ggml_new_tensor_2d(ctx, type, k, m[j]);
+            mm[j] = ggml_mul_mat(ctx, a, b);
+        }
+        // concat(mm0, concat(mm1, ...)): the MUL_MAT nodes come first and in order
+        ggml_tensor * out = mm[n_mats - 1];
+        for (int j = n_mats - 2; j >= 0; j--) {
+            out = ggml_concat(ctx, mm[j], out, 0);
+        }
+        ggml_set_name(out, "out");
+        return out;
+    }
+};
+
 struct test_mul_mat_fusion_expert_split : public test_mul_mat_fusion {
     const int32_t offset;
 
@@ -16701,6 +16744,15 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
             test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_Q8_0, glu_op, 1, 32, k,
                 false, 16, 8, false, false, true, false, {1, 1}));
         }
+    }
+    for (int64_t n : {64, 101}) {
+        test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_Q8_0, GGML_GLU_OP_SWIGLU, 1, n, 2048,
+            false, 16, 8, false, false, true, false, {1, 1}));
+    }
+    for (ggml_type type : {GGML_TYPE_Q8_0, GGML_TYPE_Q4_K}) {
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 512, 0, 0}, 2, 2048));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 128, 128, 0}, 3, 2048));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {37, 64, 3, 250}, 4, 512));
     }
 
     // Fused row-pair coverage: minimum rows, an even pair, and an odd tail.

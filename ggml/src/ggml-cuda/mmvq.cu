@@ -1699,6 +1699,47 @@ bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tenso
     return mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, ir, ctx.stream());
 }
 
+bool ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(const ggml_tensor * mm) {
+    const ggml_tensor * src0 = mm->src[0];
+    const ggml_tensor * src1 = mm->src[1];
+    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    return GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && !mmv_q8_0_disabled() && mm->op == GGML_OP_MUL_MAT &&
+        src0->type == GGML_TYPE_Q8_0 && src1->type == GGML_TYPE_F32 && mm->type == GGML_TYPE_F32 && !ggml_get_src_scale(mm, 0) &&
+        ggml_is_matrix(src0) && src0->nb[0] == ggml_type_size(src0->type) && src0->nb[1] % 2 == 0 && src0->ne[0] % QK8_0 == 0 &&
+        src0->ne[0] <= INT_MAX && mmv_nodp4a::q8_0_small((int) src0->ne[1], (int) src0->ne[0]) &&
+        src1->ne[1] == 1 && src1->ne[2] == 1 && src1->ne[3] == 1 && src1->nb[0] == sizeof(float) && ((uintptr_t) src1->data % 16) == 0 &&
+        mm->nb[0] == sizeof(float);
+}
+
+void ggml_cuda_mul_mat_vec_q8_0_nodp4a_multi(ggml_backend_cuda_context & ctx, ggml_tensor * const * mm, int n) {
+    static_assert(GGML_CUDA_Q8_0_MULTI == mmv_nodp4a::Q8_MULTI);
+    GGML_ASSERT(n >= 1 && n <= mmv_nodp4a::Q8_MULTI);
+    const void * W[mmv_nodp4a::Q8_MULTI];
+    float * y[mmv_nodp4a::Q8_MULTI];
+    int nrows[mmv_nodp4a::Q8_MULTI];
+    int64_t row_stride[mmv_nodp4a::Q8_MULTI];
+    for (int j = 0; j < n; j++) {
+        GGML_ASSERT(mm[j]->src[1] == mm[0]->src[1] && mm[j]->src[0]->ne[0] == mm[0]->src[0]->ne[0]);
+        W[j] = mm[j]->src[0]->data;
+        y[j] = (float *) mm[j]->data;
+        nrows[j] = (int) mm[j]->src[0]->ne[1];
+        row_stride[j] = mm[j]->src[0]->nb[1];
+    }
+    mmv_nodp4a::launch_q8_0_multi(n, W, y, nrows, row_stride, (const float *) mm[0]->src[1]->data, (int) mm[0]->src[0]->ne[0], ctx.stream());
+}
+
+bool ggml_cuda_mul_mat_vec_q8_0_glu_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu) {
+    if (!ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(up) || !ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(gate) || up->src[1] != gate->src[1] ||
+            !ggml_are_same_shape(up->src[0], gate->src[0]) || up->src[0]->nb[1] != gate->src[0]->nb[1] ||
+            ggml_get_glu_op(glu) != GGML_GLU_OP_SWIGLU || ggml_get_op_params_i32(glu, 1) != 0 || glu->type != GGML_TYPE_F32 ||
+            glu->src[0] != gate || glu->src[1] != up || !ggml_is_contiguous(glu)) {
+        return false;
+    }
+    mmv_nodp4a::launch_q8_0_glu(up->src[0]->data, gate->src[0]->data, (const float *) up->src[1]->data, (float *) glu->data,
+                                (int) up->src[0]->ne[1], (int) up->src[0]->ne[0], up->src[0]->nb[1], ctx.stream());
+    return true;
+}
+
 void ggml_cuda_mul_mat_vec_q(
         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
         const ggml_cuda_mm_fusion_args_host * fusion) {
