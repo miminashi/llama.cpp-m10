@@ -1,5 +1,6 @@
 #pragma once
 
+#include "allreduce.cuh"
 #include "common.cuh"
 #include "convert.cuh"
 #include "cp-async.cuh"
@@ -1335,6 +1336,9 @@ void launch_fattn(
     const int64_t n_kv_cols = kv_rows ? kv_rows->ne[0] : K->ne[1];
     GGML_ASSERT(!kv_rows || !use_sparse);
 
+    const int n_kv_parts = ggml_get_op_params_i32(dst, GGML_FLASH_ATTN_EXT_PARAM_N_KV_PARTS);
+    GGML_ASSERT(n_kv_parts <= 1 || !stream_k);
+
     ggml_tensor * KQV = dst;
 
     GGML_ASSERT(Q->type == GGML_TYPE_F32);
@@ -1687,6 +1691,10 @@ void launch_fattn(
                  Q->ne[1], Q->ne[2], gqa_ratio, total_work,
                  fd_k_j_z_ne12, fd_k_j_z, fd_k_j, fd_k);
         }
+    } else if (n_kv_parts > 1) {
+        GGML_ASSERT(parallel_blocks > 1);
+        ggml_cuda_ar_flat_fattn_combine(ctx.ar_flat, ctx.ar_rank, n_kv_parts, dst_tmp.ptr, dst_tmp_meta.ptr, (float *) KQV->data,
+            parallel_blocks, DV, ggml_nrows(KQV), main_stream);
     } else if (parallel_blocks > 1) {
         const dim3 block_dim_combine(DV, 1, 1);
         const dim3 blocks_num_combine(Q->ne[1], Q->ne[2], Q->ne[3]);

@@ -1114,6 +1114,37 @@ struct ggml_backend_meta_split_state llama_meta_device_get_split_state(const str
         return {1};
     };
 
+    // LLAMA_SPLIT_ATTN_REPLICAS=1: if there are fewer K/V heads than devices, no device stays idle in the attention:
+    // each K/V head and its Q heads are on several devices, which share the work of the flash attention
+    auto use_attn_replicas = [&](uint32_t il, const std::vector<std::pair<int64_t, uint32_t>> & segments, const std::vector<int64_t> & granularity) -> bool {
+        static const bool enabled = [] {
+            const char * env = getenv("LLAMA_SPLIT_ATTN_REPLICAS");
+            return env != nullptr && atoi(env) != 0;
+        }();
+        if (!enabled || (ud->model->arch != LLM_ARCH_QWEN35MOE && ud->model->arch != LLM_ARCH_QWEN35) || hparams.is_recr(il)) {
+            return false;
+        }
+        if (!std::regex_match(tensor_name, pattern_q_weight)   && !std::regex_match(tensor_name, pattern_q_bias)   &&
+            !std::regex_match(tensor_name, pattern_kv_weight)  && !std::regex_match(tensor_name, pattern_kv_bias)  &&
+            !std::regex_match(tensor_name, pattern_qkv_weight) && !std::regex_match(tensor_name, pattern_qkv_bias) &&
+            !std::regex_match(tensor_name, pattern_kv_cache)   && !std::regex_match(tensor_name, pattern_attn_out_weight)) {
+            return false;
+        }
+        const float * tensor_split = ud->model->tensor_split();
+        for (size_t j = 1; tensor_split != nullptr && j < ud->n_devices; j++) {
+            if (tensor_split[j] != tensor_split[0]) {
+                return false;
+            }
+        }
+        const int64_t n_slices = hparams.n_head_kv(il);
+        for (size_t is = 0; is < segments.size(); is++) {
+            if (segments[is].first != n_slices*granularity[is]) {
+                return false;
+            }
+        }
+        return n_slices < int64_t(ud->n_devices) && ud->n_devices % n_slices == 0;
+    };
+
     ggml_backend_meta_split_state split_state;
     memset(&split_state, 0, sizeof(split_state));
     tensor_config tc = get_tensor_config();
@@ -1131,6 +1162,17 @@ struct ggml_backend_meta_split_state llama_meta_device_get_split_state(const str
         }
         const std::vector<std::pair<int64_t, uint32_t>> segments = get_split_segments(split_state.axis, tc.il);
         const std::vector<int64_t> granularity = get_split_granularity(blck_size, tc.il, segments);
+        if (use_attn_replicas(tc.il, segments, granularity)) {
+            // slice i goes to the devices j with j % n_slices == i
+            for (size_t is = 0; is < segments.size(); is++) {
+                for (size_t j = 0; j < ud->n_devices; j++) {
+                    split_state.ne[is*ud->n_devices + j] = granularity[is];
+                }
+                split_state.nr[is] = segments[is].second;
+            }
+            split_state.n_segments = segments.size();
+            return split_state;
+        }
         for (size_t is = 0; is < segments.size(); is++) {
             const int64_t  ne_s = segments[is].first;
             const uint32_t nr_s = segments[is].second;

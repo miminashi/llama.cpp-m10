@@ -1416,6 +1416,11 @@ struct ggml_backend_cuda_comm_context {
             NCCL_CHECK(ncclCommDestroy(comm));
         }
 #endif // GGML_USE_NCCL
+        for (ggml_backend_t backend : backends) {
+            if (ar_flat) {
+                static_cast<ggml_backend_cuda_context *>(backend->context)->ar_flat = nullptr;
+            }
+        }
         ggml_cuda_ar_flat_free(ar_flat);
         ggml_cuda_ar_pipeline_free(ar_pipeline);
     }
@@ -1689,6 +1694,16 @@ static void * ggml_backend_cuda_comm_init(ggml_backend_t * backends, size_t n_ba
             if (ret->try_allreduce == ggml_backend_cuda_comm_try_allreduce_nccl && n_backends >= min_devices) {
                 ret->ar_flat = ggml_cuda_ar_flat_init(ret->dev_ids.data(), n_backends, max_bytes);
                 if (ret->ar_flat) {
+                    // the attention kernel depends on the compute capability, it must be the same on all GPUs
+                    bool same_cc = true;
+                    for (int id : ret->dev_ids) {
+                        same_cc = same_cc && ggml_cuda_info().devices[id].cc == ggml_cuda_info().devices[ret->dev_ids[0]].cc;
+                    }
+                    for (size_t i = 0; same_cc && i < n_backends; i++) {
+                        auto * cuda_ctx = static_cast<ggml_backend_cuda_context *>(backends[i]->context);
+                        cuda_ctx->ar_flat = ret->ar_flat;
+                        cuda_ctx->ar_rank = int(i);
+                    }
                     ret->try_allreduce = ggml_backend_cuda_comm_try_allreduce_flat;
                 }
             }

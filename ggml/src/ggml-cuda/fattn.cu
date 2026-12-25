@@ -999,8 +999,116 @@ size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * d
     return f16_extra.end - (uintptr_t) dst->data;
 }
 
+// dst: heads [head0, head0 + n_head_src) from src, 0 for the others
+static __global__ void flash_attn_scatter_heads(
+        const float * __restrict__ src, float * __restrict__ dst, const int D, const int n_head, const int n_head_src, const int head0, const int n_rows) {
+    // a row is one head of one query
+    for (int row = blockIdx.x; row < n_rows; row += gridDim.x) {
+        const int query = row / n_head;
+        const int head  = row % n_head - head0;
+        const bool own  = head >= 0 && head < n_head_src;
+        const float * s = src + (int64_t(query)*n_head_src + head)*D;
+        float       * d = dst + int64_t(row)*D;
+        for (int i = threadIdx.x; i < D; i += blockDim.x) {
+            d[i] = own ? s[i] : 0.0f;
+        }
+    }
+}
+
+// A few queries are bound by reading K/V, which the Q heads share: each replica reads a part of the K/V rows.
+// Returns false if the case is not covered.
+static bool ggml_cuda_flash_attn_ext_kv_part(ggml_backend_cuda_context & ctx, ggml_tensor * dst, const int replica, const int n_replicas) {
+    const ggml_tensor * K    = dst->src[1];
+    const ggml_tensor * V    = dst->src[2];
+    const ggml_tensor * mask = dst->src[3];
+    if (ctx.ar_flat == nullptr || mask == nullptr || K->ne[3] != 1 || K->ne[1] % (32*n_replicas) != 0 || K->ne[1] < 64*n_replicas ||
+            ggml_nrows(dst) > GGML_CUDA_AR_FATTN_MAX_ROWS) {
+        return false;
+    }
+    const int64_t n_kv = K->ne[1] / n_replicas;
+    const int64_t kv0  = n_kv * replica;
+
+    ggml_tensor K_part = *K;
+    K_part.ne[1] = n_kv;
+    K_part.data  = (char *) K->data + kv0*K->nb[1];
+
+    ggml_tensor V_part = *V;
+    V_part.ne[1] = n_kv;
+    V_part.data  = (char *) V->data + kv0*V->nb[1];
+
+    ggml_tensor mask_part = *mask;
+    mask_part.ne[0] = n_kv;
+    mask_part.data  = (char *) mask->data + kv0*mask->nb[0];
+
+    ggml_tensor dst_part = *dst;
+    dst_part.src[1] = &K_part;
+    dst_part.src[2] = &V_part;
+    dst_part.src[3] = &mask_part;
+    ggml_set_op_params_i32(&dst_part, GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS, 1);
+    ggml_set_op_params_i32(&dst_part, GGML_FLASH_ATTN_EXT_PARAM_N_KV_PARTS, n_replicas);
+    return ggml_cuda_flash_attn_ext_dec_nodp4a(ctx, &dst_part);
+}
+
+// Replicas hold the same heads. Few queries: each replica reads a part of K/V, or one replica does all the work for a short K/V.
+// Else each replica computes a part of the Q heads. Returns false if dst has no replicas or if this replica does all the work.
+static bool ggml_cuda_flash_attn_ext_replica(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const int replica    = ggml_get_op_params_i32(dst, GGML_FLASH_ATTN_EXT_PARAM_REPLICA);
+    const int n_replicas = ggml_get_op_params_i32(dst, GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS);
+    if (n_replicas <= 1) {
+        return false;
+    }
+    cudaStream_t stream = ctx.stream();
+    const ggml_tensor * Q = dst->src[0];
+    const ggml_tensor * K = dst->src[1];
+    GGML_ASSERT(ggml_is_contiguous(dst));
+    const bool plain = dst->src[4] == nullptr && dst->src[5] == nullptr && dst->src[6] == nullptr;
+
+    const int64_t n_head = Q->ne[2];
+    const bool split_heads = plain && Q->ne[1] > 4 && K->ne[2] == 1 && n_head % n_replicas == 0;
+    if (!split_heads) {
+        if (plain && ggml_cuda_flash_attn_ext_kv_part(ctx, dst, replica, n_replicas)) {
+            return true;
+        }
+        if (replica == 0) {
+            return false;
+        }
+        CUDA_CHECK(cudaMemsetAsync(dst->data, 0, ggml_nbytes(dst), stream));
+        return true;
+    }
+
+    const int64_t n_head_part = n_head / n_replicas;
+    const int64_t head0       = n_head_part * replica;
+
+    ggml_tensor Q_part = *Q;
+    Q_part.ne[2] = n_head_part;
+    Q_part.data  = (char *) Q->data + head0*Q->nb[2];
+
+    ggml_tensor dst_part = *dst;
+    dst_part.ne[1]  = n_head_part;
+    dst_part.nb[2]  = dst_part.nb[1]*dst_part.ne[1];
+    dst_part.nb[3]  = dst_part.nb[2]*dst_part.ne[2];
+    dst_part.src[0] = &Q_part;
+    ggml_set_op_params_i32(&dst_part, GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS, 1);
+
+    // K/V converted to f16 are put behind the data of dst
+    dst_part.data = nullptr;
+    ggml_cuda_pool_alloc<char> tmp(ctx.pool(), ggml_cuda_flash_attn_ext_get_alloc_size(ctx.device, &dst_part) + 128);
+    dst_part.data = (void *) GGML_PAD((uintptr_t) tmp.get(), 128);
+    ggml_cuda_flash_attn_ext(ctx, &dst_part);
+
+    const int n_rows   = ggml_nrows(dst);
+    const int n_blocks = std::min(n_rows, 1024);
+    flash_attn_scatter_heads<<<n_blocks, 128, 0, stream>>>(
+        (const float *) dst_part.data, (float *) dst->data, dst->ne[0], n_head, n_head_part, head0, n_rows);
+    CUDA_CHECK(cudaGetLastError());
+    return true;
+}
+
 void ggml_cuda_flash_attn_ext(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     ggml_cuda_set_device(ctx.device);
+    if (ggml_cuda_flash_attn_ext_replica(ctx, dst)) {
+        return;
+    }
     switch (ggml_cuda_get_best_fattn_kernel(ggml_cuda_get_device(), dst)) {
         case BEST_FATTN_KERNEL_NONE:
             GGML_ABORT("fatal error");
