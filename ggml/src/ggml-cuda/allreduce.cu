@@ -981,7 +981,108 @@ struct ggml_cuda_ar_flat {
     ggml_cuda_ar_host_mapping flags; // the arrival flags, then the error word (1 + rank of a GPU that gave up)
     size_t err_offset;
     int * counters[GGML_CUDA_MAX_DEVICES]; // device memory: [0] = last token, [1] = finished blocks
+
+    ggml_cuda_ar_host_mapping fattn; // ggml_cuda_ar_fattn_slot[2][GGML_CUDA_AR_FATTN_MAX_ROWS][n_devices]
+    int * fattn_tokens[GGML_CUDA_MAX_DEVICES]; // device memory: last token of each row
 };
+
+struct ggml_cuda_ar_fattn_slot {
+    float max;
+    float den;
+    int   token;
+    int   padding[GGML_CUDA_AR_ARRIVAL_STRIDE/sizeof(int) - 3];
+};
+static_assert(sizeof(ggml_cuda_ar_fattn_slot) == GGML_CUDA_AR_ARRIVAL_STRIDE, "bad slot size");
+
+// One block per row, each row has its own token: the reuse of the slots is safe for the same reason as above.
+static __global__ void ggml_cuda_ar_flat_fattn_combine_kernel(
+        const float * parts, const float2 * meta, float * dst, ggml_cuda_ar_fattn_slot * host_slots, int * host_err, int * tokens,
+        const int n_devices, const int rank, const int n_replicas, const int n_parts) {
+    const int D        = blockDim.x;
+    const int tid      = threadIdx.x;
+    const int row      = blockIdx.x;
+    const int n_slices = n_devices / n_replicas;
+
+    parts += (size_t) row * n_parts * D;
+    meta  += (size_t) row * n_parts;
+
+    extern __shared__ float2 s_meta[]; // n_parts of this GPU, then one per replica
+    __shared__ int s_token;
+    for (int l = tid; l < n_parts; l += D) {
+        s_meta[l] = meta[l];
+    }
+    if (tid == 0) {
+        s_token = *(volatile int *) &tokens[row] + 1;
+    }
+    __syncthreads();
+    const int token = s_token;
+
+    ggml_cuda_ar_fattn_slot * slots = host_slots + ((size_t) (token & 1) * GGML_CUDA_AR_FATTN_MAX_ROWS + row) * n_devices;
+
+    if (tid == 0) {
+        float max_own = s_meta[0].x;
+        for (int l = 1; l < n_parts; ++l) {
+            max_own = fmaxf(max_own, s_meta[l].x);
+        }
+        float den_own = 0.0f;
+        for (int l = 0; l < n_parts; ++l) {
+            den_own += expf(s_meta[l].x - max_own) * s_meta[l].y;
+        }
+        *(volatile float *) &slots[rank].max = max_own;
+        *(volatile float *) &slots[rank].den = den_own;
+        __threadfence_system();
+        ggml_cuda_ar_signal_set(&slots[rank].token, token);
+        __threadfence_system();
+        tokens[row] = token;
+    }
+    if (tid < n_replicas) {
+        ggml_cuda_ar_fattn_slot * peer = slots + rank % n_slices + tid*n_slices;
+        int n_polls = 0;
+        while (ggml_cuda_ar_signal_get(&peer->token) != token) {
+#if !defined(GGML_USE_HIP) && __CUDA_ARCH__ >= GGML_CUDA_CC_VOLTA
+            __nanosleep(100);
+#endif // !defined(GGML_USE_HIP) && __CUDA_ARCH__ >= GGML_CUDA_CC_VOLTA
+            if ((++n_polls & 1023) == 0) {
+                if (*(volatile int *) host_err != 0) {
+                    break;
+                }
+                if (n_polls >= GGML_CUDA_AR_FLAT_MAX_POLLS) {
+                    *(volatile int *) host_err = rank + 1;
+                    __threadfence_system();
+                    break;
+                }
+            }
+        }
+        __threadfence_system();
+        s_meta[n_parts + tid] = make_float2(*(volatile float *) &peer->max, *(volatile float *) &peer->den);
+    }
+    __syncthreads();
+
+    float max_all = s_meta[n_parts].x;
+    for (int k = 1; k < n_replicas; ++k) {
+        max_all = fmaxf(max_all, s_meta[n_parts + k].x);
+    }
+    float den = 0.0f;
+    for (int k = 0; k < n_replicas; ++k) {
+        den += expf(s_meta[n_parts + k].x - max_all) * s_meta[n_parts + k].y;
+    }
+    float num = 0.0f;
+    for (int l = 0; l < n_parts; ++l) {
+        num += expf(s_meta[l].x - max_all) * parts[(size_t) l*D + tid];
+    }
+    dst[(size_t) row*D + tid] = den == 0.0f ? 0.0f : num / den;
+}
+
+void ggml_cuda_ar_flat_fattn_combine(
+        ggml_cuda_ar_flat * f, int rank, int n_replicas, const float * parts, const float2 * meta, float * dst,
+        int n_parts, int D, int n_rows, cudaStream_t stream) {
+    GGML_ASSERT(n_rows <= GGML_CUDA_AR_FATTN_MAX_ROWS && f->n_devices % n_replicas == 0 && n_replicas <= D);
+    const size_t nbytes_shared = (n_parts + n_replicas)*sizeof(float2);
+    ggml_cuda_ar_flat_fattn_combine_kernel<<<n_rows, D, nbytes_shared, stream>>>(
+        parts, meta, dst, reinterpret_cast<ggml_cuda_ar_fattn_slot *>(f->fattn.dev),
+        reinterpret_cast<int *>((char *) f->flags.dev + f->err_offset), f->fattn_tokens[rank], f->n_devices, rank, n_replicas, n_parts);
+    CUDA_CHECK(cudaGetLastError());
+}
 
 static __global__ void ggml_cuda_ar_flat_kernel(
         float * data, float * host_data, int * host_flags, int * host_err, int * counters,
@@ -1071,17 +1172,21 @@ ggml_cuda_ar_flat * ggml_cuda_ar_flat_init(const int * devices, size_t n_devices
     f->err_offset = (size_t) 2 * GGML_CUDA_AR_FLAT_BLOCKS * n_devices * GGML_CUDA_AR_ARRIVAL_STRIDE;
     const size_t flag_bytes = f->err_offset + GGML_CUDA_AR_ARRIVAL_STRIDE;
     ggml_cuda_set_device(f->devices[0]);
-    if (f->data.alloc(data_bytes) != cudaSuccess || f->flags.alloc(flag_bytes) != cudaSuccess) {
+    const size_t fattn_bytes = (size_t) 2 * GGML_CUDA_AR_FATTN_MAX_ROWS * n_devices * sizeof(ggml_cuda_ar_fattn_slot);
+    if (f->data.alloc(data_bytes) != cudaSuccess || f->flags.alloc(flag_bytes) != cudaSuccess || f->fattn.alloc(fattn_bytes) != cudaSuccess) {
         GGML_LOG_ERROR("%s: pinned host alloc failed\n", __func__);
         ggml_cuda_ar_flat_free(f);
         return nullptr;
     }
     memset(f->flags.host, 0, flag_bytes);
+    memset(f->fattn.host, 0, fattn_bytes);
 
     for (size_t i = 0; i < n_devices; ++i) {
         ggml_cuda_set_device(f->devices[i]);
         if (cudaMalloc(reinterpret_cast<void **>(&f->counters[i]), 2 * sizeof(int)) != cudaSuccess ||
-                cudaMemset(f->counters[i], 0, 2 * sizeof(int)) != cudaSuccess) {
+                cudaMemset(f->counters[i], 0, 2 * sizeof(int)) != cudaSuccess ||
+                cudaMalloc(reinterpret_cast<void **>(&f->fattn_tokens[i]), GGML_CUDA_AR_FATTN_MAX_ROWS * sizeof(int)) != cudaSuccess ||
+                cudaMemset(f->fattn_tokens[i], 0, GGML_CUDA_AR_FATTN_MAX_ROWS * sizeof(int)) != cudaSuccess) {
             GGML_LOG_ERROR("%s: counter alloc failed on device %d\n", __func__, f->devices[i]);
             ggml_cuda_ar_flat_free(f);
             return nullptr;
@@ -1102,9 +1207,14 @@ void ggml_cuda_ar_flat_free(ggml_cuda_ar_flat * f) {
             CUDA_CHECK(cudaDeviceSynchronize());
             CUDA_CHECK(cudaFree(f->counters[i]));
         }
+        if (f->fattn_tokens[i]) {
+            ggml_cuda_set_device(f->devices[i]);
+            CUDA_CHECK(cudaFree(f->fattn_tokens[i]));
+        }
     }
     f->data.free();
     f->flags.free();
+    f->fattn.free();
     delete f;
 }
 
@@ -1163,6 +1273,9 @@ ggml_cuda_ar_flat * ggml_cuda_ar_flat_init(const int *, size_t, size_t) {
     return nullptr;
 }
 void ggml_cuda_ar_flat_free(ggml_cuda_ar_flat *) {
+}
+void ggml_cuda_ar_flat_fattn_combine(ggml_cuda_ar_flat *, int, int, const float *, const float2 *, float *, int, int, int, cudaStream_t) {
+    GGML_ABORT("not supported");
 }
 bool ggml_cuda_ar_flat_allreduce(ggml_cuda_ar_flat *, ggml_backend_t *, ggml_tensor **) {
     return false;

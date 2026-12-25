@@ -1015,7 +1015,41 @@ static __global__ void flash_attn_scatter_heads(
     }
 }
 
-// Replicas hold the same heads. A few queries are bound by reading K/V, which is shared by the heads: one replica does the work.
+// A few queries are bound by reading K/V, which the Q heads share: each replica reads a part of the K/V rows.
+// Returns false if the case is not covered.
+static bool ggml_cuda_flash_attn_ext_kv_part(ggml_backend_cuda_context & ctx, ggml_tensor * dst, const int replica, const int n_replicas) {
+    const ggml_tensor * K    = dst->src[1];
+    const ggml_tensor * V    = dst->src[2];
+    const ggml_tensor * mask = dst->src[3];
+    if (ctx.ar_flat == nullptr || mask == nullptr || K->ne[3] != 1 || K->ne[1] % (32*n_replicas) != 0 ||
+            ggml_nrows(dst) > GGML_CUDA_AR_FATTN_MAX_ROWS) {
+        return false;
+    }
+    const int64_t n_kv = K->ne[1] / n_replicas;
+    const int64_t kv0  = n_kv * replica;
+
+    ggml_tensor K_part = *K;
+    K_part.ne[1] = n_kv;
+    K_part.data  = (char *) K->data + kv0*K->nb[1];
+
+    ggml_tensor V_part = *V;
+    V_part.ne[1] = n_kv;
+    V_part.data  = (char *) V->data + kv0*V->nb[1];
+
+    ggml_tensor mask_part = *mask;
+    mask_part.ne[0] = n_kv;
+    mask_part.data  = (char *) mask->data + kv0*mask->nb[0];
+
+    ggml_tensor dst_part = *dst;
+    dst_part.src[1] = &K_part;
+    dst_part.src[2] = &V_part;
+    dst_part.src[3] = &mask_part;
+    ggml_set_op_params_i32(&dst_part, GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS, 1);
+    ggml_set_op_params_i32(&dst_part, GGML_FLASH_ATTN_EXT_PARAM_N_KV_PARTS, n_replicas);
+    return ggml_cuda_flash_attn_ext_dec_nodp4a(ctx, &dst_part);
+}
+
+// Replicas hold the same heads. Few queries: each replica reads a part of K/V, or one replica does all the work for a short K/V.
 // Else each replica computes a part of the Q heads. Returns false if dst has no replicas or if this replica does all the work.
 static bool ggml_cuda_flash_attn_ext_replica(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     const int replica    = ggml_get_op_params_i32(dst, GGML_FLASH_ATTN_EXT_PARAM_REPLICA);
@@ -1031,6 +1065,9 @@ static bool ggml_cuda_flash_attn_ext_replica(ggml_backend_cuda_context & ctx, gg
     const int64_t n_head = Q->ne[2];
     const bool split_heads = Q->ne[1] > 4 && K->ne[2] == 1 && n_head % n_replicas == 0;
     if (!split_heads) {
+        if (ggml_cuda_flash_attn_ext_kv_part(ctx, dst, replica, n_replicas)) {
+            return true;
+        }
         if (replica == 0) {
             return false;
         }

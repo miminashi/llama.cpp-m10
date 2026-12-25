@@ -37,6 +37,16 @@ ggml_cuda_ar_flat * ggml_cuda_ar_flat_init(const int * devices, size_t n_devices
 
 void ggml_cuda_ar_flat_free(ggml_cuda_ar_flat * flat);
 
+// Largest number of rows for ggml_cuda_ar_flat_fattn_combine.
+constexpr int GGML_CUDA_AR_FATTN_MAX_ROWS = 64;
+
+// Attention over K/V parts on several GPUs (replicas: the ranks with the same rank % (n_devices/n_replicas)).
+// parts/meta: n_parts partial results (numerators, (max, denominator)) per row of this GPU, a row is one head of one query.
+// The GPUs exchange (max, denominator), dst gets the share of this GPU: the sum over the replicas is the attention result.
+void ggml_cuda_ar_flat_fattn_combine(
+    ggml_cuda_ar_flat * flat, int rank, int n_replicas, const float * parts, const float2 * meta, float * dst,
+    int n_parts, int D, int n_rows, cudaStream_t stream);
+
 // Returns false without enqueuing anything if the tensors are not supported (caller uses another path).
 bool ggml_cuda_ar_flat_allreduce(
     ggml_cuda_ar_flat     * flat,

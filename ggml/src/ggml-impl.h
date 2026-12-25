@@ -135,6 +135,7 @@ static inline bool ggml_flash_attn_ext_bias_is_indexed(const struct ggml_tensor 
 enum ggml_flash_attn_ext_param {
     GGML_FLASH_ATTN_EXT_PARAM_REPLICA    = 10,
     GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS = 11,
+    GGML_FLASH_ATTN_EXT_PARAM_N_KV_PARTS = 12, // > 1: K/V are the part of this replica, combine the results with the other replicas
 };
 
 static inline float ggml_compute_softplus_f32(float input) {
