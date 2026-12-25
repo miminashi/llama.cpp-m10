@@ -1,0 +1,3 @@
+short rc=0 Mean PPL(Q) : 5.830030 ± 0.138597 Mean PPL(base) : 5.831533 ± 0.138536 Mean PPL(Q)/PPL(base) : 0.999742 ± 0.000945 Mean PPL(Q)-PPL(base) : -0.001503 ± 0.005513 Mean KLD: 0.002817 ± 0.000250 Maximum KLD: 2.339620 
+deep rc=0 Mean PPL(Q) : 4.716825 ± 0.115609 Mean PPL(base) : 4.710306 ± 0.115310 Mean PPL(Q)/PPL(base) : 1.001384 ± 0.000669 Mean PPL(Q)-PPL(base) : 0.006519 ± 0.003162 Mean KLD: 0.001387 ± 0.000051 Maximum KLD: 0.145822 
+KLD_DONE

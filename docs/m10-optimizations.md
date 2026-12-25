@@ -28,6 +28,17 @@ Before              4 GPUs  11.2  ###########
 
 **Quality:** against layer split, the mean KL divergence of the output is 0.0026, the top-1 token matches 98.2% of the time, and the PPL ratio is 1.0005.
 
+### Long context
+
+Speed with 32k tokens already in the context. Both sides use 8 GPUs with tensor split, measured in 3 alternating rounds on 2026-12-25 and 26.
+
+| | Attention not shared | Shared (`LLAMA_SPLIT_ATTN_REPLICAS=1`) | Speedup |
+|---|---:|---:|---:|
+| Generation | 33.8 t/s | **39.8 t/s** | **1.18x** |
+| Prompt processing | 112 t/s | **229 t/s** | **2.04x** |
+
+With an empty context, generation is about the same (41.8 -> 41.7 t/s). These runs use a different set of GPUs, so do not compare them directly with the table above. The K/V copies need more memory: with a 128k context, each GPU uses 4.4 GB instead of 3.4 GB.
+
 ## Why it was slow
 
 | M10 limit | Effect | Remedy |
@@ -71,6 +82,7 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | 42 | Reduce small data (AllReduce) in one step with a kernel that uses host memory | +17% on 4 GPUs (from the chart above) | `allreduce.cu` |
 | 46 | Assign whole MoE experts to GPUs | +8% on 8 GPUs, prompt processing +79% | `llama-model.cpp`, `ggml-backend-meta.cpp` |
 | 67 | Split the shared expert between GPUs too | +5.4%, prompt processing +7.5% | `llama-model.cpp` |
+| LC | Keep copies of the K/V heads on the idle GPUs and share the attention work between all GPUs | +18% with a 32k context, prompt processing +104% | `llama-model.cpp`, `ggml-backend-meta.cpp`, `fattn.cu`, `allreduce.cu` |
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
@@ -96,7 +108,7 @@ cmake -B build -DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCM
 cmake --build build -j 16
 
 # run on 8 GPUs
-export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 NCCL_PROTO=LL
+export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 NCCL_PROTO=LL
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1
 ```
 
@@ -104,6 +116,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 |---|---|---|
 | `GGML_CUDA_ALLREDUCE=flat` | Use the dedicated kernel to reduce small data (3 or more GPUs) | NCCL |
 | `LLAMA_SPLIT_EXPERTS=1` | Assign whole experts to GPUs | Off |
+| `LLAMA_SPLIT_ATTN_REPLICAS=1` | Share the attention work between all GPUs when there are more GPUs than K/V heads (Qwen3.5 / 3.6, even tensor split, CUDA only). Does not work with imatrix | Off |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | Do not use the kernel from 62 (for comparison) | Used |
 | `GGML_CUDA_NO_MMV_F=1` | Do not use the kernel from 69 (for comparison) | Used |
 

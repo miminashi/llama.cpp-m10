@@ -1,0 +1,11 @@
+0.09.605.375 I cmn          init: llama threadpool init, n_threads = 16
+0.09.939.346 I 
+0.09.939.503 I system_info: n_threads = 16 (n_threads_batch = 16) / 32 | CUDA : ARCHS = 500 | USE_GRAPHS = 1 | FA_QUANTS = all | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.09.939.605 I perplexity: saving all logits to /home/llm/lc/layer6144.kld
+0.09.939.612 I perplexity: tokenizing the input ..
+0.10.432.996 I perplexity: tokenization took 493.373 ms
+0.10.433.305 I perplexity: calculating perplexity over 2 chunks, n_ctx=6144, batch_size=2048, n_seq=1
+1.25.187.094 I perplexity: 72.64 seconds per pass - ETA 2.42 minutes
+[1]7.1371,[2]5.3520,
+2.39.353.546 I Final estimate: PPL = 5.3520 +/- 0.15805
+

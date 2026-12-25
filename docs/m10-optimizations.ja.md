@@ -28,6 +28,17 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 
 **品質:** layer 分割を基準にした出力分布のずれ (mean KLD) は 0.0026、最上位 token の一致率は 98.2%、PPL の比は 1.0005 です。
 
+### 長い文脈
+
+文脈に 32k token が入った状態での速度です。どちらも 8 GPU の tensor 分割で、2026-12-25〜26 に交互に 3 巡計測しました。
+
+| | attention の分担なし | 分担あり (`LLAMA_SPLIT_ATTN_REPLICAS=1`) | 倍率 |
+|---|---:|---:|---:|
+| 生成 | 33.8 t/s | **39.8 t/s** | **1.18 倍** |
+| プロンプト処理 | 112 t/s | **229 t/s** | **2.04 倍** |
+
+文脈が空のときの生成は 41.8 -> 41.7 t/s で、ほぼ同じです。使う GPU の組が違うので、上の表の値とは直接比べられません。分担すると K/V の複製のぶんメモリが増え、128k の文脈では GPU あたり 3.4 GB から 4.4 GB になります。
+
 ## なぜ遅かったか
 
 | M10 の制約 | 起きていたこと | 対策 |
@@ -71,6 +82,7 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | 42 | 小さいデータの集計 (AllReduce) を、ホストメモリを使う 1 段のカーネルで行う | 4 GPU で +17% (上の積み上げの値) | `allreduce.cu` |
 | 46 | MoE の expert を、番号ごとに GPU へ割り当てる | 8 GPU で +8%、プロンプト処理 +79% | `llama-model.cpp`、`ggml-backend-meta.cpp` |
 | 67 | shared expert も GPU 間で分割する | +5.4%、プロンプト処理 +7.5% | `llama-model.cpp` |
+| LC | K/V head の複製を空いている GPU にも置き、attention を全 GPU で分担する | 32k の文脈で +18%、プロンプト処理 +104% | `llama-model.cpp`、`ggml-backend-meta.cpp`、`fattn.cu`、`allreduce.cu` |
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
@@ -96,7 +108,7 @@ cmake -B build -DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCM
 cmake --build build -j 16
 
 # 実行 (8 GPU)
-export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 NCCL_PROTO=LL
+export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 NCCL_PROTO=LL
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1
 ```
 
@@ -104,6 +116,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 |---|---|---|
 | `GGML_CUDA_ALLREDUCE=flat` | 小さいデータの集計に専用カーネルを使う (3 GPU 以上) | NCCL |
 | `LLAMA_SPLIT_EXPERTS=1` | expert を番号ごとに GPU へ割り当てる | 無効 |
+| `LLAMA_SPLIT_ATTN_REPLICAS=1` | K/V head より GPU が多いとき、attention を全 GPU で分担する (Qwen3.5 / 3.6、均等な tensor 分割、CUDA だけ)。imatrix の作成には使えない | 無効 |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | 62 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_NO_MMV_F=1` | 69 のカーネルを使わない (比較用) | 使う |
 
