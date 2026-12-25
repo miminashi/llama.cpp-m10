@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 370" width="840" height="370" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>プロンプト処理での Q head の分担</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="370" fill="#ffffff"/><text x="20" y="28" font-size="17" fill="#1d2430" text-anchor="start" font-weight="700">K/V head 0 を持つ 4 GPU の分担 (プロンプト処理)</text>
+<text x="408" y="58" font-size="14" fill="#59626f" text-anchor="middle">計算結果: Q head 0〜7</text>
+<text x="20" y="95" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">GPU 0</text>
+<text x="82" y="95" font-size="13" fill="#59626f" text-anchor="start">head 0, 1</text>
+<rect x="184" y="70" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="209" y="94" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">0</text>
+<rect x="240" y="70" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="265" y="94" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<rect x="296" y="70" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="321" y="94" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="352" y="70" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="377" y="94" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="408" y="70" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="433" y="94" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="464" y="70" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="489" y="94" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="520" y="70" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="545" y="94" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="576" y="70" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="601" y="94" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<line x1="640" y1="88" x2="692" y2="162" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="20" y="143" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">GPU 2</text>
+<text x="82" y="143" font-size="13" fill="#59626f" text-anchor="start">head 2, 3</text>
+<rect x="184" y="118" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="209" y="142" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="240" y="118" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="265" y="142" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="296" y="118" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="321" y="142" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<rect x="352" y="118" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="377" y="142" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<rect x="408" y="118" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="433" y="142" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="464" y="118" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="489" y="142" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="520" y="118" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="545" y="142" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="576" y="118" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="601" y="142" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<line x1="640" y1="136" x2="692" y2="162" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="20" y="191" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">GPU 4</text>
+<text x="82" y="191" font-size="13" fill="#59626f" text-anchor="start">head 4, 5</text>
+<rect x="184" y="166" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="209" y="190" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="240" y="166" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="265" y="190" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="296" y="166" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="321" y="190" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="352" y="166" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="377" y="190" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="408" y="166" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="433" y="190" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">4</text>
+<rect x="464" y="166" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="489" y="190" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+<rect x="520" y="166" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="545" y="190" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="576" y="166" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="601" y="190" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<line x1="640" y1="184" x2="692" y2="162" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="20" y="239" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">GPU 6</text>
+<text x="82" y="239" font-size="13" fill="#59626f" text-anchor="start">head 6, 7</text>
+<rect x="184" y="214" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="209" y="238" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="240" y="214" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="265" y="238" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="296" y="214" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="321" y="238" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="352" y="214" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="377" y="238" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="408" y="214" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="433" y="238" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="464" y="214" width="50" height="36" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="489" y="238" font-size="12" fill="#59626f" text-anchor="middle">0 埋め</text>
+<rect x="520" y="214" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="545" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">6</text>
+<rect x="576" y="214" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="601" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">7</text>
+<line x1="640" y1="232" x2="692" y2="162" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="696" y="116" width="126" height="92" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="759" y="146" font-size="14" fill="#1d2430" text-anchor="middle" font-weight="700">出力の行列積</text>
+<text x="759" y="168" font-size="14" fill="#1d2430" text-anchor="middle">+</text>
+<text x="759" y="192" font-size="13" fill="#1d2430" text-anchor="middle">AllReduce (合計)</text>
+<line x1="759" y1="212" x2="759" y2="290" stroke="#59626f" stroke-width="1.8"/>
+<text x="20" y="322" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">合計</text>
+<rect x="184" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="209" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">0</text>
+<rect x="240" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="265" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<rect x="296" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="321" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<rect x="352" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="377" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<rect x="408" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="433" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">4</text>
+<rect x="464" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="489" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+<rect x="520" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="545" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">6</text>
+<rect x="576" y="298" width="50" height="36" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="601" y="322" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">7</text>
+<line x1="759" y1="316" x2="640" y2="316" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="759" y1="288" x2="759" y2="316" stroke="#59626f" stroke-width="1.8"/>
+<text x="20" y="358" font-size="13" fill="#59626f" text-anchor="start">0 を足しても値は変わらないので、合計すると 8 head 分の結果がそろう。</text></svg>
