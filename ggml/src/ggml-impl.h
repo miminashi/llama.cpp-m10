@@ -130,6 +130,13 @@ static inline bool ggml_flash_attn_ext_bias_is_indexed(const struct ggml_tensor 
     return a->src[7] != NULL;
 }
 
+// set by the meta backend if several devices hold the same Q/K/V heads:
+// each replica computes a part of the attention, the sum of the results over the replicas is the full result
+enum ggml_flash_attn_ext_param {
+    GGML_FLASH_ATTN_EXT_PARAM_REPLICA    = 10,
+    GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS = 11,
+};
+
 static inline float ggml_compute_softplus_f32(float input) {
     return (input > 20.0f) ? input : log1pf(expf(input));
 }
