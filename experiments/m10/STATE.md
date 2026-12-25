@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-25 00:00 ユーザ指示で中断、t120h-m10 は電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止。電源は 2 系統 (800 W x 2))
+- status: running (2026-12-25 再開。GPU 8-11 は GPU 9 障害で使用禁止。電源は 2 系統 (800 W x 2))
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること: B は ~/llama.cpp-m10-rmv/build-nccl (m10-opt 49/62/66/67/68/69 込み)。順番: 57 soak (最初から) -> 58 ladder (~/ladder/ladder.sh、サーバに配置済み、MTP は llama-server で別に測る) -> 最終 A/B -> レポート。iLO は MaximumCooling で固定 (12-24 ユーザ決定)。61 prod-shape (バースト計測、各計測は 65 °C 以下から)、57 soak は連続では 90 °C を超えるので間欠負荷で行う、62/63/60/49、58 ladder、最終 A/B、レポート。監視は ~/v2/wdpid.sh <PID> [GPU]。日次レポートは作業日の 22 時ころ
