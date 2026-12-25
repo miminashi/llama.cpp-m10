@@ -1,0 +1,7 @@
+<|im_start|>user
+Write a short essay about the history of the printing press and how it changed the spread of knowledge in Europe.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+

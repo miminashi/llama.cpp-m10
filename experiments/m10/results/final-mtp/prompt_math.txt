@@ -1,0 +1,1 @@
+A tank holds 1200 liters. Pipe A fills it in 6 hours, pipe B fills it in 4 hours, and a drain empties it in 8 hours. Starting empty with all three open, how long until it is full? Show each step of the calculation, then check the answer.

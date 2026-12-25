@@ -1,0 +1,19 @@
+spin rc=134 after 13 s
+0, 0 MiB, 62
+1, 0 MiB, 49
+2, 0 MiB, 35
+3, 0 MiB, 40
+4, 0 MiB, 45
+5, 0 MiB, 45
+6, 0 MiB, 35
+7, 0 MiB, 40
+8, 0 MiB, 36
+9, 0 MiB, 36
+10, 0 MiB, 30
+11, 0 MiB, 31
+12, 0 MiB, 31
+13, 0 MiB, 32
+14, 0 MiB, 30
+15, 0 MiB, 30
+after rc=0
+SPIN_DONE
