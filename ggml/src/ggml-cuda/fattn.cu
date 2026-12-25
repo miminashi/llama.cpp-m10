@@ -2,6 +2,7 @@
 #include "fattn-common.cuh"
 #include "fattn-dec-nodp4a.cuh"
 #include "fattn-mma-f16.cuh"
+#include "fattn-pp-nodp4a.cuh"
 #include "fattn-tile.cuh"
 #include "fattn-vec.cuh"
 #include "fattn.cuh"
@@ -664,6 +665,60 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx,
     return true;
 }
 
+// Maxwell: attention of many query tokens over an f16 K/V cache with few shared memory loads per FMA (fattn-pp-nodp4a.cuh).
+template <int C, int G, int NW, int NT>
+static void ggml_cuda_flash_attn_ext_pp_nodp4a_case(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    fattn_kernel_t kernel = fattn_pp_nodp4a::attend<C, G, NW, NT>;
+    launch_fattn<fattn_pp_nodp4a::D, NW*C/G, G, char, char>(ctx, dst, kernel, NW, 0, NT, false, false, false, false);
+}
+
+// GGML_CUDA_FA_PP: 0 = use the tile kernel, 1.. = kernel shape
+static int ggml_cuda_flash_attn_ext_pp_nodp4a_shape() {
+    static const int shape = [] {
+        const char * env = getenv("GGML_CUDA_FA_PP");
+        return env ? atoi(env) : 1;
+    }();
+    return shape;
+}
+
+// Returns false if the case is not covered.
+static bool ggml_cuda_flash_attn_ext_pp_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const ggml_tensor * Q    = dst->src[0];
+    const ggml_tensor * K    = dst->src[1];
+    const ggml_tensor * V    = dst->src[2];
+    const ggml_tensor * mask = dst->src[3];
+
+    const int cc    = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    const int shape = ggml_cuda_flash_attn_ext_pp_nodp4a_shape();
+    if (shape <= 0 || !GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_PASCAL) {
+        return false;
+    }
+    float max_bias = 0.0f, logit_softcap = 0.0f;
+    memcpy(&max_bias,      (const float *) dst->op_params + 1, sizeof(float));
+    memcpy(&logit_softcap, (const float *) dst->op_params + 2, sizeof(float));
+    if (max_bias != 0.0f || logit_softcap != 0.0f || dst->src[4] || dst->src[5] || ggml_flash_attn_ext_has_bias(dst)) {
+        return false;
+    }
+    const auto aligned16 = [](const ggml_tensor * t) {
+        return (uintptr_t) t->data % 16 == 0 && t->nb[1] % 16 == 0 && t->nb[2] % 16 == 0 && t->nb[3] % 16 == 0;
+    };
+    // below 64 queries a block has unused columns
+    if (Q->ne[1] < 64 || K->ne[1] % 32 != 0 || K->type != GGML_TYPE_F16 || V->type != GGML_TYPE_F16 ||
+            Q->ne[0] != fattn_pp_nodp4a::D || K->ne[0] != Q->ne[0] || V->ne[0] != Q->ne[0] ||
+            !mask || mask->ne[2] != 1 || !aligned16(Q) || !aligned16(K) || !aligned16(V)) {
+        return false;
+    }
+    switch (shape) {
+        case 2:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1, 16, 16>(ctx, dst); break;
+        case 3:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1,  8,  8>(ctx, dst); break;
+        case 4:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1,  8,  8>(ctx, dst); break;
+        case 5:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1,  8, 16>(ctx, dst); break;
+        case 6:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1,  4,  8>(ctx, dst); break;
+        default: ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1,  8, 16>(ctx, dst); break;
+    }
+    return true;
+}
+
 static void ggml_cuda_flash_attn_ext_vec(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     if (ggml_cuda_flash_attn_ext_dec_nodp4a(ctx, dst)) {
         return;
@@ -1113,7 +1168,9 @@ void ggml_cuda_flash_attn_ext(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         case BEST_FATTN_KERNEL_NONE:
             GGML_ABORT("fatal error");
         case BEST_FATTN_KERNEL_TILE:
-            ggml_cuda_flash_attn_ext_tile(ctx, dst);
+            if (!ggml_cuda_flash_attn_ext_pp_nodp4a(ctx, dst)) {
+                ggml_cuda_flash_attn_ext_tile(ctx, dst);
+            }
             break;
         case BEST_FATTN_KERNEL_VEC:
             ggml_cuda_flash_attn_ext_vec(ctx, dst);
