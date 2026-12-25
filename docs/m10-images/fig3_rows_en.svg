@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 430" width="840" height="430" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Sharing the K/V rows in generation</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="430" fill="#ffffff"/><text x="20" y="28" font-size="17" fill="#1d2430" text-anchor="start" font-weight="700">Generation: the 4 GPUs that hold K/V head 0 (32k context)</text>
+<text x="20" y="60" font-size="14" fill="#59626f" text-anchor="start">K/V rows</text>
+<rect x="110" y="44" width="174" height="26" rx="2" fill="#2f6fb5" stroke="#ffffff" stroke-width="1.5"/>
+<text x="197" y="62" font-size="13" fill="#ffffff" text-anchor="middle">0-8k</text>
+<line x1="194" y1="74" x2="194" y2="96" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="110" y="100" width="168" height="78" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="194" y="122" font-size="15" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 0</text>
+<text x="194" y="145" font-size="13" fill="#1d2430" text-anchor="middle">reads its own rows</text>
+<text x="194" y="167" font-size="12" fill="#59626f" text-anchor="middle">max m0, denom. d0, num. n0</text>
+<line x1="194" y1="182" x2="194" y2="206" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="194" y1="252" x2="194" y2="276" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="110" y="280" width="168" height="56" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="194" y="303" font-size="13" fill="#1d2430" text-anchor="middle">scales its numerator</text>
+<text x="194" y="324" font-size="13" fill="#1d2430" text-anchor="middle">with the global M, D</text>
+<line x1="194" y1="340" x2="194" y2="364" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="290" y="44" width="174" height="26" rx="2" fill="#2f6fb5" stroke="#ffffff" stroke-width="1.5"/>
+<text x="377" y="62" font-size="13" fill="#ffffff" text-anchor="middle">8k-16k</text>
+<line x1="374" y1="74" x2="374" y2="96" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="290" y="100" width="168" height="78" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="374" y="122" font-size="15" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 2</text>
+<text x="374" y="145" font-size="13" fill="#1d2430" text-anchor="middle">reads its own rows</text>
+<text x="374" y="167" font-size="12" fill="#59626f" text-anchor="middle">max m1, denom. d1, num. n1</text>
+<line x1="374" y1="182" x2="374" y2="206" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="374" y1="252" x2="374" y2="276" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="290" y="280" width="168" height="56" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="374" y="303" font-size="13" fill="#1d2430" text-anchor="middle">scales its numerator</text>
+<text x="374" y="324" font-size="13" fill="#1d2430" text-anchor="middle">with the global M, D</text>
+<line x1="374" y1="340" x2="374" y2="364" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="470" y="44" width="174" height="26" rx="2" fill="#2f6fb5" stroke="#ffffff" stroke-width="1.5"/>
+<text x="557" y="62" font-size="13" fill="#ffffff" text-anchor="middle">16k-24k</text>
+<line x1="554" y1="74" x2="554" y2="96" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="470" y="100" width="168" height="78" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="554" y="122" font-size="15" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 4</text>
+<text x="554" y="145" font-size="13" fill="#1d2430" text-anchor="middle">reads its own rows</text>
+<text x="554" y="167" font-size="12" fill="#59626f" text-anchor="middle">max m2, denom. d2, num. n2</text>
+<line x1="554" y1="182" x2="554" y2="206" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="554" y1="252" x2="554" y2="276" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="470" y="280" width="168" height="56" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="554" y="303" font-size="13" fill="#1d2430" text-anchor="middle">scales its numerator</text>
+<text x="554" y="324" font-size="13" fill="#1d2430" text-anchor="middle">with the global M, D</text>
+<line x1="554" y1="340" x2="554" y2="364" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="650" y="44" width="174" height="26" rx="2" fill="#2f6fb5" stroke="#ffffff" stroke-width="1.5"/>
+<text x="737" y="62" font-size="13" fill="#ffffff" text-anchor="middle">24k-32k</text>
+<line x1="734" y1="74" x2="734" y2="96" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="650" y="100" width="168" height="78" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="734" y="122" font-size="15" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 6</text>
+<text x="734" y="145" font-size="13" fill="#1d2430" text-anchor="middle">reads its own rows</text>
+<text x="734" y="167" font-size="12" fill="#59626f" text-anchor="middle">max m3, denom. d3, num. n3</text>
+<line x1="734" y1="182" x2="734" y2="206" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="734" y1="252" x2="734" y2="276" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="650" y="280" width="168" height="56" rx="5" fill="#ffffff" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="734" y="303" font-size="13" fill="#1d2430" text-anchor="middle">scales its numerator</text>
+<text x="734" y="324" font-size="13" fill="#1d2430" text-anchor="middle">with the global M, D</text>
+<line x1="734" y1="340" x2="734" y2="364" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="110" y="210" width="708" height="40" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="464" y="235" font-size="14" fill="#1d2430" text-anchor="middle" font-weight="700">Exchange only m and d through host memory (8 bytes per head per GPU)</text>
+<rect x="110" y="368" width="708" height="40" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="464" y="393" font-size="14" fill="#1d2430" text-anchor="middle" font-weight="700">Output matmul + AllReduce (sum) = same result as reading all rows</text></svg>

@@ -86,6 +86,22 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
+#### How LC works: sharing attention between all GPUs
+
+This model has only 2 K/V heads. Tensor split assigns whole K/V heads to GPUs, so only 2 of the 8 GPUs computed each full-attention layer. Now 4 GPUs hold each K/V head, and every GPU does 1/8 of the work.
+
+![Which GPUs compute attention](m10-images/fig1_placement_en.svg)
+
+In **prompt processing**, most of the time goes to multiplying Q by K, so the GPUs share the Q heads. Each GPU writes zeros for the heads it does not compute. The AllReduce that was already there then sums the parts into the full result.
+
+![Sharing the Q heads in prompt processing](m10-images/fig2_heads_en.svg)
+
+In **generation**, most of the time goes to reading K/V from memory. Splitting the Q heads would not reduce the reads, so the GPUs share the K/V rows. The softmax needs the global maximum and denominator, so the GPUs exchange only these two values. This is used when the context is longer than about 4096 tokens.
+
+![Sharing the K/V rows in generation](m10-images/fig3_rows_en.svg)
+
+The formulas and the time breakdown are in the [long-context report](../report/2026-12-26_003211_m10_long_context.md) (Japanese).
+
 ## Tried but not adopted
 
 | # | Change | Result |
@@ -131,6 +147,7 @@ Most measurements use Qwen3.6-35B-A3B. 46 and 67 only help MoE models. The effec
 ## More details (Japanese)
 
 - [Final report](../report/2026-12-25_173146_m10_final_report.md): comparison with the original code, long run, how to reproduce
+- [Long-context report](../report/2026-12-26_003211_m10_long_context.md): how attention is shared, and measurements
 - [Log of measures](../experiments/m10/STATE.md): results and decisions for about 70 measures
 - [Results of each measure](../experiments/m10/results/)
 - [Measurements and research before the work](../report/2026-12-13_195652_m10_maxwell_baseline.md)

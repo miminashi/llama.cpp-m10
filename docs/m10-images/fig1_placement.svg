@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 370" width="840" height="370" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>attention の GPU への割り当て</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="370" fill="#ffffff"/><text x="20" y="30" font-size="17" fill="#1d2430" text-anchor="start" font-weight="700">変更前</text>
+<text x="90" y="30" font-size="14" fill="#59626f" text-anchor="start">attention 1 層を 2 GPU だけで計算する (担当の GPU は層ごとに変わる)</text>
+<rect x="20" y="46" width="93" height="92" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="66" y="68" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 0</text>
+<text x="66" y="94" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 0</text>
+<text x="66" y="118" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/2</text>
+<rect x="121" y="46" width="93" height="92" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="167" y="68" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 1</text>
+<text x="167" y="94" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 1</text>
+<text x="167" y="118" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/2</text>
+<rect x="222" y="46" width="93" height="92" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="268" y="68" font-size="14" fill="#59626f" text-anchor="middle" font-weight="700">GPU 2</text>
+<text x="268" y="104" font-size="14" fill="#59626f" text-anchor="middle">待ち</text>
+<rect x="323" y="46" width="93" height="92" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="369" y="68" font-size="14" fill="#59626f" text-anchor="middle" font-weight="700">GPU 3</text>
+<text x="369" y="104" font-size="14" fill="#59626f" text-anchor="middle">待ち</text>
+<rect x="424" y="46" width="93" height="92" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="470" y="68" font-size="14" fill="#59626f" text-anchor="middle" font-weight="700">GPU 4</text>
+<text x="470" y="104" font-size="14" fill="#59626f" text-anchor="middle">待ち</text>
+<rect x="525" y="46" width="93" height="92" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="571" y="68" font-size="14" fill="#59626f" text-anchor="middle" font-weight="700">GPU 5</text>
+<text x="571" y="104" font-size="14" fill="#59626f" text-anchor="middle">待ち</text>
+<rect x="626" y="46" width="93" height="92" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="672" y="68" font-size="14" fill="#59626f" text-anchor="middle" font-weight="700">GPU 6</text>
+<text x="672" y="104" font-size="14" fill="#59626f" text-anchor="middle">待ち</text>
+<rect x="727" y="46" width="93" height="92" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="773" y="68" font-size="14" fill="#59626f" text-anchor="middle" font-weight="700">GPU 7</text>
+<text x="773" y="104" font-size="14" fill="#59626f" text-anchor="middle">待ち</text>
+<text x="20" y="200" font-size="17" fill="#1d2430" text-anchor="start" font-weight="700">変更後</text>
+<text x="90" y="200" font-size="14" fill="#59626f" text-anchor="start">同じ K/V を 4 GPU ずつに置き、8 GPU 全部で計算する</text>
+<rect x="20" y="216" width="93" height="92" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="66" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 0</text>
+<text x="66" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 0</text>
+<text x="66" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="121" y="216" width="93" height="92" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="167" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 1</text>
+<text x="167" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 1</text>
+<text x="167" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="222" y="216" width="93" height="92" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="268" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 2</text>
+<text x="268" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 0</text>
+<text x="268" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="323" y="216" width="93" height="92" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="369" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 3</text>
+<text x="369" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 1</text>
+<text x="369" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="424" y="216" width="93" height="92" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="470" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 4</text>
+<text x="470" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 0</text>
+<text x="470" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="525" y="216" width="93" height="92" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="571" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 5</text>
+<text x="571" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 1</text>
+<text x="571" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="626" y="216" width="93" height="92" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="672" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 6</text>
+<text x="672" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 0</text>
+<text x="672" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="727" y="216" width="93" height="92" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="773" y="238" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">GPU 7</text>
+<text x="773" y="264" font-size="13" fill="#ffffff" text-anchor="middle">K/V head 1</text>
+<text x="773" y="288" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">仕事 1/8</text>
+<rect x="20" y="332" width="16" height="16" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="44" y="345" font-size="13" fill="#1d2430" text-anchor="start">K/V head 0 と、それを使う Q head 0〜7</text>
+<rect x="420" y="332" width="16" height="16" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="444" y="345" font-size="13" fill="#1d2430" text-anchor="start">K/V head 1 と、それを使う Q head 8〜15</text></svg>

@@ -86,6 +86,22 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
+#### LC の仕組み: attention を全 GPU で分担する
+
+このモデルは K/V head が 2 個しかありません。tensor 分割は K/V head を単位に割り当てるので、通常の attention の層は 8 GPU のうち 2 GPU だけが計算していました。同じ K/V を 4 GPU ずつに持たせ、仕事を 1/8 ずつに分けます。
+
+![attention の GPU への割り当て](m10-images/fig1_placement.svg)
+
+**プロンプト処理**では、Q と K の掛け算が時間の大半を占めます。そこで Q head を分けます。担当外の head は 0 で埋めるので、もともとある AllReduce の合計だけで結果がそろいます。
+
+![プロンプト処理での Q head の分担](m10-images/fig2_heads.svg)
+
+**生成**では、K/V をメモリから読む時間が大半を占めます。Q head を分けても読む量は減らないので、K/V の行を分けます。softmax には全体の最大値と分母が要るため、その 2 つだけを GPU 間で交換します。文脈が約 4096 token を超えたときに使います。
+
+![生成での K/V の行の分担](m10-images/fig3_rows.svg)
+
+式と、減った時間の内訳は [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md) にあります。
+
 ## 試して採用しなかったもの
 
 | # | 内容 | 結果 |
@@ -131,6 +147,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 ## 詳しい資料
 
 - [最終レポート](../report/2026-12-25_173146_m10_final_report.md): 最適化前との比較、連続運転、再現方法
+- [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md): attention の分担の仕組みと計測結果
 - [施策表](../experiments/m10/STATE.md): 約 70 施策の結果と判断の記録
 - [施策ごとの計測結果](../experiments/m10/results/)
 - [最適化前の計測と調査](../report/2026-12-13_195652_m10_maxwell_baseline.md)
