@@ -543,6 +543,13 @@ static int64_t ggml_backend_meta_n_replicas(const struct ggml_backend_meta_split
     return sum / tensor->ne[ss.axis];
 }
 
+// Each replica holds only its share of an attention result, one copy is not the full data.
+static void ggml_backend_meta_check_readable(const struct ggml_backend_meta_split_state & ss, const struct ggml_tensor * tensor, size_t n_devs) {
+    if (ggml_backend_meta_n_replicas(ss, tensor, n_devs) > 1 && ggml_backend_meta_from_flash_attn(tensor)) {
+        GGML_ABORT("%s: cannot read %s with attention replicas, unset LLAMA_SPLIT_ATTN_REPLICAS", __func__, tensor->name);
+    }
+}
+
 // Extent of segment s in the full tensor.
 static int64_t ggml_backend_meta_segment_ne(const struct ggml_backend_meta_split_state & ss, const struct ggml_tensor * tensor, size_t s, size_t n_devs) {
     int64_t sum = 0;
@@ -1445,6 +1452,12 @@ static enum ggml_status ggml_backend_meta_buffer_init_tensor_impl(ggml_backend_m
             // replicas share the work, the sum of their results over the replicas is the result of the op
             const int64_t n_rep = ggml_backend_meta_n_replicas(split_state, tensor, n_simple_bufs);
             if (n_rep > 1) {
+                // other backends do not read these op params, they would compute the full result on each replica
+                const ggml_backend_dev_t dev = simple_buf ? ggml_backend_buft_get_device(ggml_backend_buffer_get_type(simple_buf)) : nullptr;
+                const std::string reg_name = dev ? ggml_backend_reg_name(ggml_backend_dev_backend_reg(dev)) : "";
+                if (dev && reg_name != "CUDA" && reg_name != "ROCm" && reg_name != "MUSA") {
+                    GGML_ABORT("%s: attention replicas are not supported by backend %s, unset LLAMA_SPLIT_ATTN_REPLICAS", __func__, reg_name.c_str());
+                }
                 ggml_set_op_params_i32(t_ij, GGML_FLASH_ATTN_EXT_PARAM_REPLICA,   int32_t(j / (n_simple_bufs/n_rep)));
                 ggml_set_op_params_i32(t_ij, GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS, int32_t(n_rep));
             }
@@ -1836,6 +1849,7 @@ static void ggml_backend_meta_buffer_set_tensor(ggml_backend_buffer_t buffer, gg
 static void ggml_backend_meta_buffer_get_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset, size_t size) {
     const size_t n_bufs = ggml_backend_meta_buffer_n_bufs(buffer);
     const ggml_backend_meta_split_state split_state = ggml_backend_meta_get_split_state(tensor, /*assume_sync =*/ false);
+    ggml_backend_meta_check_readable(split_state, tensor, n_bufs);
     GGML_ASSERT(ggml_is_contiguous(tensor) || split_state.axis == GGML_BACKEND_SPLIT_AXIS_MIRRORED);
 
     if (split_state.n_segments != 1 || split_state.nr[0] != 1) {
@@ -2242,6 +2256,7 @@ static void ggml_backend_meta_get_tensor_async(ggml_backend_t backend, const ggm
     GGML_ASSERT(ggml_is_contiguous(tensor));
 
     const ggml_backend_meta_split_state split_state = ggml_backend_meta_get_split_state(tensor, /*assume_sync =*/ false);
+    ggml_backend_meta_check_readable(split_state, tensor, n_backends);
     GGML_ASSERT(split_state.n_segments == 1);
     GGML_ASSERT(split_state.nr[0]      == 1);
 

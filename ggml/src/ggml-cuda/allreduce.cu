@@ -994,49 +994,59 @@ struct ggml_cuda_ar_fattn_slot {
 };
 static_assert(sizeof(ggml_cuda_ar_fattn_slot) == GGML_CUDA_AR_ARRIVAL_STRIDE, "bad slot size");
 
-// One block per row, each row has its own token: the reuse of the slots is safe for the same reason as above.
+// Few blocks with several rows each: all blocks of two contexts can wait at the same time on one GPU.
+// Each row has its own token, the reuse of the slots is safe for the same reason as above.
+// The GPUs must get this kernel without a host wait in between.
+static constexpr int GGML_CUDA_AR_FATTN_BLOCKS = 8;
+
 static __global__ void ggml_cuda_ar_flat_fattn_combine_kernel(
         const float * parts, const float2 * meta, float * dst, ggml_cuda_ar_fattn_slot * host_slots, int * host_err, int * tokens,
-        const int n_devices, const int rank, const int n_replicas, const int n_parts) {
+        const int n_devices, const int rank, const int n_replicas, const int n_parts, const int n_rows) {
     const int D        = blockDim.x;
     const int tid      = threadIdx.x;
-    const int row      = blockIdx.x;
     const int n_slices = n_devices / n_replicas;
+    const int n_meta   = n_parts + n_replicas;
 
-    parts += (size_t) row * n_parts * D;
-    meta  += (size_t) row * n_parts;
+    extern __shared__ float2 s_meta[]; // per row: n_parts of this GPU, then one per replica
+    __shared__ int s_tokens[GGML_CUDA_AR_FATTN_MAX_ROWS/GGML_CUDA_AR_FATTN_BLOCKS + 1];
 
-    extern __shared__ float2 s_meta[]; // n_parts of this GPU, then one per replica
-    __shared__ int s_token;
-    for (int l = tid; l < n_parts; l += D) {
-        s_meta[l] = meta[l];
+    const int n_rows_block = (n_rows - blockIdx.x + gridDim.x - 1) / gridDim.x;
+    for (int i = tid; i < n_rows_block*n_parts; i += D) {
+        const int r = i / n_parts;
+        const int l = i % n_parts;
+        s_meta[r*n_meta + l] = meta[(size_t) (blockIdx.x + r*gridDim.x)*n_parts + l];
     }
-    if (tid == 0) {
-        s_token = *(volatile int *) &tokens[row] + 1;
+    if (tid < n_rows_block) {
+        s_tokens[tid] = *(volatile int *) &tokens[blockIdx.x + tid*gridDim.x] + 1;
     }
     __syncthreads();
-    const int token = s_token;
 
-    ggml_cuda_ar_fattn_slot * slots = host_slots + ((size_t) (token & 1) * GGML_CUDA_AR_FATTN_MAX_ROWS + row) * n_devices;
-
-    if (tid == 0) {
-        float max_own = s_meta[0].x;
+    if (tid < n_rows_block) {
+        const int row   = blockIdx.x + tid*gridDim.x;
+        const int token = s_tokens[tid];
+        const float2 * m = s_meta + tid*n_meta;
+        float max_own = m[0].x;
         for (int l = 1; l < n_parts; ++l) {
-            max_own = fmaxf(max_own, s_meta[l].x);
+            max_own = fmaxf(max_own, m[l].x);
         }
         float den_own = 0.0f;
         for (int l = 0; l < n_parts; ++l) {
-            den_own += expf(s_meta[l].x - max_own) * s_meta[l].y;
+            den_own += expf(m[l].x - max_own) * m[l].y;
         }
-        *(volatile float *) &slots[rank].max = max_own;
-        *(volatile float *) &slots[rank].den = den_own;
+        ggml_cuda_ar_fattn_slot * slot = host_slots + ((size_t) (token & 1) * GGML_CUDA_AR_FATTN_MAX_ROWS + row) * n_devices + rank;
+        *(volatile float *) &slot->max = max_own;
+        *(volatile float *) &slot->den = den_own;
         __threadfence_system();
-        ggml_cuda_ar_signal_set(&slots[rank].token, token);
+        ggml_cuda_ar_signal_set(&slot->token, token);
         __threadfence_system();
         tokens[row] = token;
     }
-    if (tid < n_replicas) {
-        ggml_cuda_ar_fattn_slot * peer = slots + rank % n_slices + tid*n_slices;
+    for (int i = tid; i < n_rows_block*n_replicas; i += D) {
+        const int r     = i / n_replicas;
+        const int k     = i % n_replicas;
+        const int row   = blockIdx.x + r*gridDim.x;
+        const int token = s_tokens[r];
+        ggml_cuda_ar_fattn_slot * peer = host_slots + ((size_t) (token & 1) * GGML_CUDA_AR_FATTN_MAX_ROWS + row) * n_devices + rank % n_slices + k*n_slices;
         int n_polls = 0;
         while (ggml_cuda_ar_signal_get(&peer->token) != token) {
 #if !defined(GGML_USE_HIP) && __CUDA_ARCH__ >= GGML_CUDA_CC_VOLTA
@@ -1054,33 +1064,40 @@ static __global__ void ggml_cuda_ar_flat_fattn_combine_kernel(
             }
         }
         __threadfence_system();
-        s_meta[n_parts + tid] = make_float2(*(volatile float *) &peer->max, *(volatile float *) &peer->den);
+        s_meta[r*n_meta + n_parts + k] = make_float2(*(volatile float *) &peer->max, *(volatile float *) &peer->den);
     }
     __syncthreads();
 
-    float max_all = s_meta[n_parts].x;
-    for (int k = 1; k < n_replicas; ++k) {
-        max_all = fmaxf(max_all, s_meta[n_parts + k].x);
+    for (int r = 0; r < n_rows_block; ++r) {
+        const size_t row = blockIdx.x + r*gridDim.x;
+        const float2 * m = s_meta + r*n_meta;
+        const float2 * p = m + n_parts;
+        float max_all = p[0].x;
+        for (int k = 1; k < n_replicas; ++k) {
+            max_all = fmaxf(max_all, p[k].x);
+        }
+        float den = 0.0f;
+        for (int k = 0; k < n_replicas; ++k) {
+            den += expf(p[k].x - max_all) * p[k].y;
+        }
+        float num = 0.0f;
+        for (int l = 0; l < n_parts; ++l) {
+            num += expf(m[l].x - max_all) * parts[(row*n_parts + l)*D + tid];
+        }
+        dst[row*D + tid] = den == 0.0f ? 0.0f : num / den;
     }
-    float den = 0.0f;
-    for (int k = 0; k < n_replicas; ++k) {
-        den += expf(s_meta[n_parts + k].x - max_all) * s_meta[n_parts + k].y;
-    }
-    float num = 0.0f;
-    for (int l = 0; l < n_parts; ++l) {
-        num += expf(s_meta[l].x - max_all) * parts[(size_t) l*D + tid];
-    }
-    dst[(size_t) row*D + tid] = den == 0.0f ? 0.0f : num / den;
 }
 
 void ggml_cuda_ar_flat_fattn_combine(
         ggml_cuda_ar_flat * f, int rank, int n_replicas, const float * parts, const float2 * meta, float * dst,
         int n_parts, int D, int n_rows, cudaStream_t stream) {
-    GGML_ASSERT(n_rows <= GGML_CUDA_AR_FATTN_MAX_ROWS && f->n_devices % n_replicas == 0 && n_replicas <= D);
-    const size_t nbytes_shared = (n_parts + n_replicas)*sizeof(float2);
-    ggml_cuda_ar_flat_fattn_combine_kernel<<<n_rows, D, nbytes_shared, stream>>>(
+    GGML_ASSERT(n_rows <= GGML_CUDA_AR_FATTN_MAX_ROWS && f->n_devices % n_replicas == 0);
+    const int    n_blocks      = std::min(n_rows, GGML_CUDA_AR_FATTN_BLOCKS);
+    const int    n_rows_block  = (n_rows + n_blocks - 1) / n_blocks;
+    const size_t nbytes_shared = n_rows_block * (n_parts + n_replicas) * sizeof(float2);
+    ggml_cuda_ar_flat_fattn_combine_kernel<<<n_blocks, D, nbytes_shared, stream>>>(
         parts, meta, dst, reinterpret_cast<ggml_cuda_ar_fattn_slot *>(f->fattn.dev),
-        reinterpret_cast<int *>((char *) f->flags.dev + f->err_offset), f->fattn_tokens[rank], f->n_devices, rank, n_replicas, n_parts);
+        reinterpret_cast<int *>((char *) f->flags.dev + f->err_offset), f->fattn_tokens[rank], f->n_devices, rank, n_replicas, n_parts, n_rows);
     CUDA_CHECK(cudaGetLastError());
 }
 

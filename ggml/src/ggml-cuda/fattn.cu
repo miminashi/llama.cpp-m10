@@ -1021,7 +1021,7 @@ static bool ggml_cuda_flash_attn_ext_kv_part(ggml_backend_cuda_context & ctx, gg
     const ggml_tensor * K    = dst->src[1];
     const ggml_tensor * V    = dst->src[2];
     const ggml_tensor * mask = dst->src[3];
-    if (ctx.ar_flat == nullptr || mask == nullptr || K->ne[3] != 1 || K->ne[1] % (32*n_replicas) != 0 ||
+    if (ctx.ar_flat == nullptr || mask == nullptr || K->ne[3] != 1 || K->ne[1] % (32*n_replicas) != 0 || K->ne[1] < 64*n_replicas ||
             ggml_nrows(dst) > GGML_CUDA_AR_FATTN_MAX_ROWS) {
         return false;
     }
@@ -1060,12 +1060,13 @@ static bool ggml_cuda_flash_attn_ext_replica(ggml_backend_cuda_context & ctx, gg
     cudaStream_t stream = ctx.stream();
     const ggml_tensor * Q = dst->src[0];
     const ggml_tensor * K = dst->src[1];
-    GGML_ASSERT(ggml_is_contiguous(dst) && dst->src[4] == nullptr && dst->src[5] == nullptr && dst->src[6] == nullptr);
+    GGML_ASSERT(ggml_is_contiguous(dst));
+    const bool plain = dst->src[4] == nullptr && dst->src[5] == nullptr && dst->src[6] == nullptr;
 
     const int64_t n_head = Q->ne[2];
-    const bool split_heads = Q->ne[1] > 4 && K->ne[2] == 1 && n_head % n_replicas == 0;
+    const bool split_heads = plain && Q->ne[1] > 4 && K->ne[2] == 1 && n_head % n_replicas == 0;
     if (!split_heads) {
-        if (ggml_cuda_flash_attn_ext_kv_part(ctx, dst, replica, n_replicas)) {
+        if (plain && ggml_cuda_flash_attn_ext_kv_part(ctx, dst, replica, n_replicas)) {
             return true;
         }
         if (replica == 0) {
