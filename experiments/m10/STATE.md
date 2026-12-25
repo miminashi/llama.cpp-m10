@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: done (2026-12-25 施策表の todo なし。最終 A/B とレポート済み。GPU 8-11 は GPU 9 障害で使用禁止)
+- status: done (2026-12-25 施策表の todo なし。最終 A/B とレポート済み。t120h-m10 は電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること: なし (2026-12-25 最終レポート report/2026-12-25_173146_m10_final_report.md)。残るユーザ判断: 電力上限、本番構成 (N=8 + MTP / N=4 x2)、本番モデル (base / rf16)、GPU 9 点検。候補: qwen3next の shexp 規則、mvf の 2-3 列版、router Q8_0、FA の KV 系列分割
