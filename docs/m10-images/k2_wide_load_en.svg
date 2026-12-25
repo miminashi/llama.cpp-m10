@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 230" width="840" height="230" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Wide loads</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="230" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">a thread reads 4 bytes at a time (4 loads for 16 bytes)</text>
+<rect x="20" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="70" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="120" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="220" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="270" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="320" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="370" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="420" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="470" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="520" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="570" y="40" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="620" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="670" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="720" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<rect x="770" y="40" width="47" height="32" rx="2" fill="#7fa8d6" stroke="none" stroke-width="1.5"/>
+<line x1="22" y1="80" x2="215" y2="80" stroke="#59626f" stroke-width="1.8"/>
+<text x="119" y="98" font-size="13" fill="#59626f" text-anchor="middle">load 1</text>
+<line x1="222" y1="80" x2="415" y2="80" stroke="#59626f" stroke-width="1.8"/>
+<text x="319" y="98" font-size="13" fill="#59626f" text-anchor="middle">load 2</text>
+<line x1="422" y1="80" x2="615" y2="80" stroke="#59626f" stroke-width="1.8"/>
+<text x="519" y="98" font-size="13" fill="#59626f" text-anchor="middle">load 3</text>
+<line x1="622" y1="80" x2="815" y2="80" stroke="#59626f" stroke-width="1.8"/>
+<text x="719" y="98" font-size="13" fill="#59626f" text-anchor="middle">load 4</text>
+<text x="20" y="136" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="136" font-size="13" fill="#59626f" text-anchor="start">a thread reads 16 bytes at a time (1 load for 16 bytes)</text>
+<rect x="20" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="70" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="120" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="220" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="270" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="320" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="370" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="420" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="470" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="520" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="570" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="620" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="670" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="720" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="770" y="150" width="47" height="32" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<line x1="22" y1="190" x2="815" y2="190" stroke="#59626f" stroke-width="1.8"/>
+<text x="419" y="208" font-size="13" fill="#59626f" text-anchor="middle">load 1</text></svg>

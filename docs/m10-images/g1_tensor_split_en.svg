@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 400" width="840" height="400" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Tensor split</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="400" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">layer split: layers run in turn, so one token keeps only one GPU busy</text>
+<text x="20" y="58" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 0</text>
+<rect x="80" y="40" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="80" y="40" width="185" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="172" y="58" font-size="12" fill="#ffffff" text-anchor="middle">layers 1-10</text>
+<text x="20" y="90" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 1</text>
+<rect x="80" y="72" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="265" y="72" width="185" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="357" y="90" font-size="12" fill="#ffffff" text-anchor="middle">layers 11-20</text>
+<text x="20" y="122" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 2</text>
+<rect x="80" y="104" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="450" y="104" width="185" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="542" y="122" font-size="12" fill="#ffffff" text-anchor="middle">layers 21-30</text>
+<text x="20" y="154" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 3</text>
+<rect x="80" y="136" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="635" y="136" width="185" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="727" y="154" font-size="12" fill="#ffffff" text-anchor="middle">layers 31-40</text>
+<text x="20" y="206" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="206" font-size="13" fill="#59626f" text-anchor="start">tensor split: every layer is cut in 4, all GPUs compute, then sum</text>
+<text x="20" y="238" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 0</text>
+<rect x="80" y="220" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="142" y="220" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="204" y="220" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="266" y="220" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="328" y="220" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="390" y="220" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="20" y="270" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 1</text>
+<rect x="80" y="252" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="142" y="252" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="204" y="252" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="266" y="252" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="328" y="252" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="390" y="252" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="470" y="282" font-size="13" fill="#59626f" text-anchor="start">... a sum (AllReduce) after each part</text>
+<text x="20" y="302" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 2</text>
+<rect x="80" y="284" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="142" y="284" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="204" y="284" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="266" y="284" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="328" y="284" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="390" y="284" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="20" y="334" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 3</text>
+<rect x="80" y="316" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="142" y="316" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="204" y="316" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="266" y="316" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="328" y="316" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="390" y="316" width="46" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="128" y="220" width="12" height="122" rx="2" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<rect x="190" y="220" width="12" height="122" rx="2" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<rect x="252" y="220" width="12" height="122" rx="2" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<rect x="314" y="220" width="12" height="122" rx="2" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<rect x="376" y="220" width="12" height="122" rx="2" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<rect x="438" y="220" width="12" height="122" rx="2" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<rect x="80" y="368" width="16" height="16" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="104" y="381" font-size="13" fill="#1d2430" text-anchor="start">compute</text>
+<rect x="200" y="368" width="16" height="16" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="224" y="381" font-size="13" fill="#1d2430" text-anchor="start">AllReduce</text>
+<rect x="330" y="368" width="16" height="16" rx="5" fill="#eceff3" stroke="#8a919c" stroke-width="1.5"/>
+<text x="354" y="381" font-size="13" fill="#1d2430" text-anchor="start">idle</text>
+<text x="820" y="381" font-size="13" fill="#59626f" text-anchor="end">time -&gt;</text></svg>

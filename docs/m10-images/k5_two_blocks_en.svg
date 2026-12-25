@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Two blocks per SM</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">each warp has its own result buffer: 32 KB of shared memory</text>
+<rect x="20" y="40" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="95" y="58" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 1</text>
+<rect x="30" y="68" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="61" y="101" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="97" y="68" width="62" height="56" rx="5" fill="#eceff3" stroke="#eceff3" stroke-width="1.5"/>
+<text x="128" y="101" font-size="13" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="182" y="40" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="257" y="58" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 2</text>
+<rect x="192" y="68" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="223" y="101" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="259" y="68" width="62" height="56" rx="5" fill="#eceff3" stroke="#eceff3" stroke-width="1.5"/>
+<text x="290" y="101" font-size="13" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="344" y="40" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="419" y="58" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 3</text>
+<rect x="354" y="68" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="385" y="101" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="421" y="68" width="62" height="56" rx="5" fill="#eceff3" stroke="#eceff3" stroke-width="1.5"/>
+<text x="452" y="101" font-size="13" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="506" y="40" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="581" y="58" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 4</text>
+<rect x="516" y="68" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="547" y="101" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="583" y="68" width="62" height="56" rx="5" fill="#eceff3" stroke="#eceff3" stroke-width="1.5"/>
+<text x="614" y="101" font-size="13" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="668" y="40" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="743" y="58" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 5</text>
+<rect x="678" y="68" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="709" y="101" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="745" y="68" width="62" height="56" rx="5" fill="#eceff3" stroke="#eceff3" stroke-width="1.5"/>
+<text x="776" y="101" font-size="13" fill="#59626f" text-anchor="middle">idle</text>
+<text x="20" y="170" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="170" font-size="13" fill="#59626f" text-anchor="start">one shared result buffer: 8 KB, so 2 blocks run at once</text>
+<rect x="20" y="184" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="95" y="202" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 1</text>
+<rect x="30" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="61" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="97" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="128" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="182" y="184" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="257" y="202" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 2</text>
+<rect x="192" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="223" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="259" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="290" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="344" y="184" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="419" y="202" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 3</text>
+<rect x="354" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="385" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="421" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="452" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="506" y="184" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="581" y="202" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 4</text>
+<rect x="516" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="547" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="583" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="614" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="668" y="184" width="150" height="96" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="743" y="202" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700">SM 5</text>
+<rect x="678" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="709" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text>
+<rect x="745" y="212" width="62" height="56" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="776" y="245" font-size="13" fill="#ffffff" text-anchor="middle">block</text></svg>

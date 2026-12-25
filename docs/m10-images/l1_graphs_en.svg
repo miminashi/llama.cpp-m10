@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>CUDA graphs</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">the CPU launches every kernel, for every token</text>
+<text x="20" y="61" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">CPU</text>
+<text x="20" y="97" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU</text>
+<rect x="80" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="106" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="132" y1="70" x2="138" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="134" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="172" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="198" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="224" y1="70" x2="230" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="226" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="264" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="290" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="316" y1="70" x2="322" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="318" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="356" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="382" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="408" y1="70" x2="414" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="410" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="448" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="474" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="500" y1="70" x2="506" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="502" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="540" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="566" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="592" y1="70" x2="598" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="594" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="632" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="658" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="684" y1="70" x2="690" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="686" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="724" y="42" width="52" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="750" y="61" font-size="12" fill="#ffffff" text-anchor="middle">launch</text>
+<line x1="776" y1="70" x2="782" y2="77" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="778" y="78" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="20" y="156" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="156" font-size="13" fill="#59626f" text-anchor="start">record the sequence once, then replay it for the next tokens (CUDA graphs)</text>
+<text x="20" y="191" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">CPU</text>
+<text x="20" y="227" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU</text>
+<rect x="80" y="172" width="70" height="28" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="115" y="191" font-size="12" fill="#ffffff" text-anchor="middle">replay</text>
+<line x1="150" y1="200" x2="156" y2="207" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="154" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="192" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="230" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="268" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="306" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="344" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="382" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="420" y="208" width="34" height="28" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="480" y="227" font-size="13" fill="#59626f" text-anchor="start">smaller gaps between kernels</text>
+<rect x="80" y="262" width="16" height="16" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="104" y="275" font-size="13" fill="#1d2430" text-anchor="start">CPU launch</text>
+<rect x="240" y="262" width="16" height="16" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="264" y="275" font-size="13" fill="#1d2430" text-anchor="start">GPU kernel</text>
+<text x="820" y="275" font-size="13" fill="#59626f" text-anchor="end">time -&gt;</text></svg>

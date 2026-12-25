@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 450" width="840" height="450" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Assigning experts</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="450" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">every expert is cut in 8, so all GPUs compute a slice of each</text>
+<text x="172" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 0</text>
+<text x="256" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 1</text>
+<text x="340" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 2</text>
+<text x="424" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 3</text>
+<text x="508" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 4</text>
+<text x="592" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 5</text>
+<text x="676" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 6</text>
+<text x="760" y="52" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 7</text>
+<text x="20" y="78" font-size="13" fill="#1d2430" text-anchor="start">expert 3</text>
+<rect x="134" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="173" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="218" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="302" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="341" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="386" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="425" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="470" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="509" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="554" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="593" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="638" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="677" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="722" y="60" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="761" y="78" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<text x="20" y="110" font-size="13" fill="#1d2430" text-anchor="start">expert 47</text>
+<rect x="134" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="173" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="218" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="302" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="341" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="386" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="425" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="470" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="509" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="554" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="593" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="638" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="677" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="722" y="92" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="761" y="110" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<text x="20" y="142" font-size="13" fill="#1d2430" text-anchor="start">expert 120</text>
+<rect x="134" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="173" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="218" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="302" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="341" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="386" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="425" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="470" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="509" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="554" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="593" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="638" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="677" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="722" y="124" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="761" y="142" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<text x="20" y="174" font-size="13" fill="#1d2430" text-anchor="start">expert 201</text>
+<rect x="134" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="173" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="218" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="302" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="341" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="386" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="425" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="470" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="509" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="554" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="593" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="638" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="677" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<rect x="722" y="156" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="761" y="174" font-size="12" fill="#ffffff" text-anchor="middle">1/8</text>
+<text x="20" y="220" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="220" font-size="13" fill="#59626f" text-anchor="start">each GPU holds 32 whole experts and computes only its own</text>
+<text x="172" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 0</text>
+<text x="172" y="262" font-size="11" fill="#59626f" text-anchor="middle">0-31</text>
+<text x="256" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 1</text>
+<text x="256" y="262" font-size="11" fill="#59626f" text-anchor="middle">32-63</text>
+<text x="340" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 2</text>
+<text x="340" y="262" font-size="11" fill="#59626f" text-anchor="middle">64-95</text>
+<text x="424" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 3</text>
+<text x="424" y="262" font-size="11" fill="#59626f" text-anchor="middle">96-127</text>
+<text x="508" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 4</text>
+<text x="508" y="262" font-size="11" fill="#59626f" text-anchor="middle">128-159</text>
+<text x="592" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 5</text>
+<text x="592" y="262" font-size="11" fill="#59626f" text-anchor="middle">160-191</text>
+<text x="676" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 6</text>
+<text x="676" y="262" font-size="11" fill="#59626f" text-anchor="middle">192-223</text>
+<text x="760" y="246" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">GPU 7</text>
+<text x="760" y="262" font-size="11" fill="#59626f" text-anchor="middle">224-255</text>
+<text x="20" y="288" font-size="13" fill="#1d2430" text-anchor="start">expert 3</text>
+<rect x="134" y="270" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="173" y="288" font-size="12" fill="#ffffff" text-anchor="middle">whole</text>
+<rect x="218" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="257" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="302" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="341" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="386" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="425" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="470" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="509" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="554" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="593" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="638" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="677" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="722" y="270" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="761" y="288" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<text x="20" y="320" font-size="13" fill="#1d2430" text-anchor="start">expert 47</text>
+<rect x="134" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="173" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="218" y="302" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="320" font-size="12" fill="#ffffff" text-anchor="middle">whole</text>
+<rect x="302" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="341" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="386" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="425" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="470" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="509" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="554" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="593" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="638" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="677" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="722" y="302" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="761" y="320" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<text x="20" y="352" font-size="13" fill="#1d2430" text-anchor="start">expert 120</text>
+<rect x="134" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="173" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="218" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="257" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="302" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="341" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="386" y="334" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="425" y="352" font-size="12" fill="#ffffff" text-anchor="middle">whole</text>
+<rect x="470" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="509" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="554" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="593" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="638" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="677" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="722" y="334" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="761" y="352" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<text x="20" y="384" font-size="13" fill="#1d2430" text-anchor="start">expert 201</text>
+<rect x="134" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="173" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="218" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="257" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="302" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="341" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="386" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="425" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="470" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="509" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="554" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="593" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<rect x="638" y="366" width="78" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="677" y="384" font-size="12" fill="#ffffff" text-anchor="middle">whole</text>
+<rect x="722" y="366" width="78" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<text x="761" y="384" font-size="12" fill="#ffffff" text-anchor="middle"></text>
+<text x="20" y="432" font-size="13" fill="#59626f" text-anchor="start">Others give zeros to the sum. In prompt processing, a GPU loops over 32 experts instead of 256.</text></svg>

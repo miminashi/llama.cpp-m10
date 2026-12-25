@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 284" width="840" height="284" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Splitting the shared expert</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="284" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">all GPUs read the whole shared expert and do the same work</text>
+<rect x="20" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="20" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="66" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 0: all</text>
+<rect x="121" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="121" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="167" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1: all</text>
+<rect x="222" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="222" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="268" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2: all</text>
+<rect x="323" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="323" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="369" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3: all</text>
+<rect x="424" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="424" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="470" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4: all</text>
+<rect x="525" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="525" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="571" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5: all</text>
+<rect x="626" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="626" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="672" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6: all</text>
+<rect x="727" y="40" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="727" y="40" width="93" height="64" rx="5" fill="#c8641b" stroke="none" stroke-width="1.5"/>
+<text x="773" y="120" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7: all</text>
+<text x="20" y="168" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="168" font-size="13" fill="#59626f" text-anchor="start">split in 8, each GPU does 1/8; the existing AllReduce sums the parts</text>
+<rect x="20" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="20" y="182" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="66" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 0: 1/8</text>
+<rect x="121" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="121" y="190" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="167" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1: 1/8</text>
+<rect x="222" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="222" y="198" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="268" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2: 1/8</text>
+<rect x="323" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="323" y="206" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="369" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3: 1/8</text>
+<rect x="424" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="424" y="214" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="470" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4: 1/8</text>
+<rect x="525" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="525" y="222" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="571" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5: 1/8</text>
+<rect x="626" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="626" y="230" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="672" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6: 1/8</text>
+<rect x="727" y="182" width="93" height="64" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="727" y="238" width="93" height="8" rx="0" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="773" y="262" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7: 1/8</text></svg>

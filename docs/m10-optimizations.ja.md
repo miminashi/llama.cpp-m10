@@ -50,43 +50,159 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 
 ## 最適化の一覧
 
-効果は、施策ごとの A/B の値です。計測した日も土台のコードも違うので、掛け合わせても合計にはなりません。特に書いていなければ、35B-A3B の生成速度です。「#」は [施策表](../experiments/m10/STATE.md) の番号です。
+効果は、施策ごとの A/B の値です。計測した日も土台のコードも違うので、掛け合わせても合計にはなりません。特に書いていなければ、35B-A3B の生成速度です。「#」は [施策表](../experiments/m10/STATE.md) の番号です。選ぶと、仕組みの図に移ります。
 
 ### 1. 計算カーネル
 
 | # | 内容 | 効果 | 主なコード |
 |---|---|---|---|
-| 0.5 | dp4a を使わない行列積と attention のカーネルを移植 ([出典](#出典)) | TinyLlama +62%、35B のプロンプト処理 +19% | `mmv-nodp4a.cuh`、`mm-nodp4a.cuh`、`fattn-dec-nodp4a.cuh` |
-| 1 | 既存の量子化行列積 (MMVQ) を Maxwell 用に調整 | +29% | `mmvq.cu` |
-| 16 | MoE の expert の計算にも fp32 のカーネルを使う | +10.5% | `mmv-nodp4a.cuh` |
-| 64 | Q4_K / Q5_K / Q6_K の行列積を書き直し、16 バイト単位で読む | +5〜6% | `mmv-nodp4a.cuh` |
-| 65 | 2〜4 token をまとめて計算 (MTP の検証用) | MTP ありで +4% | `mmv-nodp4a.cuh` |
-| 62 | Q8_0 の行列積で、入力の量子化を省く | +3.6% | `mmv-nodp4a.cuh`、`mmvq.cu` |
-| 69 | router の行列積を 16 バイト単位で読む | +1.6% (router を F16 にしたモデルでは +4.1%) | `mmv-nodp4a.cuh`、`mmvq.cu` |
-| 66 | 長い文脈の attention で、SM あたり 2 ブロックを動かす | 16k で +11%、32k で +22% | `fattn-dec-nodp4a.cuh`、`fattn.cu` |
-| 5、20 | 少数の token をまとめて処理するときの設定を調整 | 2〜8 token のプロンプト処理 +13〜28% | `mmvq.cu`、`ggml-cuda.cu` |
+| [0.5](#fig-k1) | dp4a を使わない行列積と attention のカーネルを移植 ([出典](#出典)) | TinyLlama +62%、35B のプロンプト処理 +19% | `mmv-nodp4a.cuh`、`mm-nodp4a.cuh`、`fattn-dec-nodp4a.cuh` |
+| [1](#fig-k4) | 既存の量子化行列積 (MMVQ) を Maxwell 用に調整 | +29% | `mmvq.cu` |
+| [16](#fig-k1) | MoE の expert の計算にも fp32 のカーネルを使う | +10.5% | `mmv-nodp4a.cuh` |
+| [64](#fig-k1) | Q4_K / Q5_K / Q6_K の行列積を書き直し、16 バイト単位で読む | +5〜6% | `mmv-nodp4a.cuh` |
+| [65](#fig-k3) | 2〜4 token をまとめて計算 (MTP の検証用) | MTP ありで +4% | `mmv-nodp4a.cuh` |
+| [62](#fig-k1) | Q8_0 の行列積で、入力の量子化を省く | +3.6% | `mmv-nodp4a.cuh`、`mmvq.cu` |
+| [69](#fig-k2) | router の行列積を 16 バイト単位で読む | +1.6% (router を F16 にしたモデルでは +4.1%) | `mmv-nodp4a.cuh`、`mmvq.cu` |
+| [66](#fig-k5) | 長い文脈の attention で、SM あたり 2 ブロックを動かす | 16k で +11%、32k で +22% | `fattn-dec-nodp4a.cuh`、`fattn.cu` |
+| [5、20](#fig-k4) | 少数の token をまとめて処理するときの設定を調整 | 2〜8 token のプロンプト処理 +13〜28% | `mmvq.cu`、`ggml-cuda.cu` |
 
 ### 2. 起動回数と待ち時間の削減
 
 | # | 内容 | 効果 | 主なコード |
 |---|---|---|---|
-| 2 | CUDA graphs を Maxwell でも既定で使う | +6% | `ggml-cuda.cu` |
-| 36 | MoE の同期待ちの前に、全 GPU へ計算を発行する | プロンプト処理 +51〜53% | `ggml-backend-meta.cpp` |
-| 49、68 | 同じ入力を使う行列積を 1 回の起動にまとめる | +2.9% (起動 1481 -> 1189 回/token/GPU) | `fusion.cu`、`mmid.cu`、`qwen35moe.cpp` |
+| [2](#fig-l1) | CUDA graphs を Maxwell でも既定で使う | +6% | `ggml-cuda.cu` |
+| [36](#fig-l2) | MoE の同期待ちの前に、全 GPU へ計算を発行する | プロンプト処理 +51〜53% | `ggml-backend-meta.cpp` |
+| [49、68](#fig-l3) | 同じ入力を使う行列積を 1 回の起動にまとめる | +2.9% (起動 1481 -> 1189 回/token/GPU) | `fusion.cu`、`mmid.cu`、`qwen35moe.cpp` |
 
 ### 3. 複数 GPU での分担
 
 | # | 内容 | 効果 | 主なコード |
 |---|---|---|---|
-| 13、28 | tensor 分割を使い、NCCL を sm_50 向けにビルドする | +61% (上の積み上げの値) | コード変更なし |
-| 42 | 小さいデータの集計 (AllReduce) を、ホストメモリを使う 1 段のカーネルで行う | 4 GPU で +17% (上の積み上げの値) | `allreduce.cu` |
-| 46 | MoE の expert を、番号ごとに GPU へ割り当てる | 8 GPU で +8%、プロンプト処理 +79% | `llama-model.cpp`、`ggml-backend-meta.cpp` |
-| 67 | shared expert も GPU 間で分割する | +5.4%、プロンプト処理 +7.5% | `llama-model.cpp` |
-| LC | K/V head の複製を空いている GPU にも置き、attention を全 GPU で分担する | 32k の文脈で +18%、プロンプト処理 +104% | `llama-model.cpp`、`ggml-backend-meta.cpp`、`fattn.cu`、`allreduce.cu` |
+| [13、28](#fig-g1) | tensor 分割を使い、NCCL を sm_50 向けにビルドする | +61% (上の積み上げの値) | コード変更なし |
+| [42](#fig-g2) | 小さいデータの集計 (AllReduce) を、ホストメモリを使う 1 段のカーネルで行う | 4 GPU で +17% (上の積み上げの値) | `allreduce.cu` |
+| [46](#fig-g3) | MoE の expert を、番号ごとに GPU へ割り当てる | 8 GPU で +8%、プロンプト処理 +79% | `llama-model.cpp`、`ggml-backend-meta.cpp` |
+| [67](#fig-g4) | shared expert も GPU 間で分割する | +5.4%、プロンプト処理 +7.5% | `llama-model.cpp` |
+| [LC](#fig-lc) | K/V head の複製を空いている GPU にも置き、attention を全 GPU で分担する | 32k の文脈で +18%、プロンプト処理 +104% | `llama-model.cpp`、`ggml-backend-meta.cpp`、`fattn.cu`、`allreduce.cu` |
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
-#### LC の仕組み: attention を全 GPU で分担する
+## 仕組みの図解
+
+かっこ内の番号は、上の表の「#」です。図は考え方を示すもので、棒の長さは実際の時間とは一致しません。
+
+### 図解: 1. 計算カーネル
+
+<a id="fig-k1"></a>
+
+#### fp32 で内積を計算する (0.5、16、62、64)
+
+Maxwell には int8 の内積命令がないため、元のカーネルは 1 バイトずつ掛けていました。重みをレジスタ上で fp32 に直し、得意な積和命令で計算します。16 はこれを MoE の expert に、62 は Q8_0 に広げたものです。62 では入力の整数への変換も不要になり、その起動 (1 token あたり約 250 回/GPU) がなくなりました。64 では、fp32 への変換を型変換命令から、より軽い `byte_perm` (バイトの並べ替え) に替えました。
+
+![fp32 で内積を計算する (0.5、16、62、64)](m10-images/k1_fp32.svg)
+
+<a id="fig-k2"></a>
+
+#### 16 バイト単位で読む (64、69)
+
+同時に読めるデータの量は、おおよそ「スレッド数 x 1 回に読むバイト数」で決まります。図は 69 の F16 の例です。64 では、16 バイト境界にそろっていない Q6_K も 16 バイト単位で読めるようにしました。
+
+![16 バイト単位で読む (64、69)](m10-images/k2_wide_load.svg)
+
+<a id="fig-k3"></a>
+
+#### 2〜4 token をまとめて計算する (65)
+
+MTP は、予測した token が正しいかを 2〜4 token まとめて検証します。重みの変換は 1 回で済み、結果は 1 token ずつ計算したときと bit 単位で同じです。3 token の Q4_K の行列積 (4096 x 14336) は 1.35 ms から 0.84 ms になりました。
+
+![2〜4 token をまとめて計算する (65)](m10-images/k3_multi_token.svg)
+
+<a id="fig-k4"></a>
+
+#### ブロックの形を変える (1、20)
+
+計算式は変えず、1 ブロックのスレッド数と担当する行数だけを調整しました。図は 1 token のとき (1) です。20 は 2〜8 token 用に同じ調整をしたもので、たとえば Q4_0 と Q8_0 は 1 warp x 4 行にしました。
+
+![ブロックの形を変える (1、20)](m10-images/k4_block_shape.svg)
+
+<a id="fig-k6"></a>
+
+#### MoE の少数 token を直接計算する (5)
+
+cuBLAS は大きい行列には速い一方、準備に時間がかかります。8 token までは、準備の要らない MMVQ のほうが速いと分かりました。
+
+![MoE の少数 token を直接計算する (5)](m10-images/k6_small_batch.svg)
+
+<a id="fig-k5"></a>
+
+#### SM あたり 2 ブロックを動かす (66)
+
+M10 の 1 GPU には SM (演算ユニットのまとまり) が 5 つあります。共有メモリの使用量を減らし、1 つの SM で 2 ブロックを同時に動かします。32k の文脈の attention カーネルは 1381 us から 651 us になりました。
+
+![SM あたり 2 ブロックを動かす (66)](m10-images/k5_two_blocks.svg)
+
+### 図解: 2. 起動回数と待ち時間の削減
+
+<a id="fig-l1"></a>
+
+#### 手順を記録して再生する (2)
+
+CUDA graphs は、カーネルの並びを記録しておき、1 回の呼び出しで全部を実行する機能です。Maxwell では既定で無効だったので、有効にしました。
+
+![手順を記録して再生する (2)](m10-images/l1_graphs.svg)
+
+<a id="fig-l2"></a>
+
+#### 全 GPU に発行してから待つ (36)
+
+プロンプト処理の MoE では、どの expert を使うかを CPU が読むため、GPU の完了を待つ箇所があります。以前はそこで残りの GPU への発行も止まり、GPU が 1 つずつ順に動いていました。
+
+![全 GPU に発行してから待つ (36)](m10-images/l2_issue_order.svg)
+
+<a id="fig-l3"></a>
+
+#### 起動をまとめる (49、68)
+
+68 は、同じ入力を使う行列積を 1 回の起動にまとめます。図は線形 attention の例です。49 は、expert の番号を GPU 内の番号に直すだけの起動を、行列積のカーネルに取り込みました (1 token あたり 120 回から 4 回)。
+
+![起動をまとめる (49、68)](m10-images/l3_merge.svg)
+
+### 図解: 3. 複数 GPU での分担
+
+<a id="fig-g1"></a>
+
+#### tensor 分割 (13、28)
+
+生成では 1 token ずつしか進められないので、layer 分割では GPU を増やしても速くなりません。tensor 分割は 1 つの層を全 GPU で計算します。その代わり、合計 (AllReduce) が何度も必要になります。
+
+![tensor 分割 (13、28)](m10-images/g1_tensor_split.svg)
+
+<a id="fig-g2"></a>
+
+#### flat 集計 (42)
+
+生成のときに合計するデータは数 KB しかなく、転送よりも段取りの時間が目立ちます。そこで、全 GPU が読み書きできるホストメモリを使い、1 段で終わらせます。通番は、今回の値がそろったことを確かめるための番号です。
+
+![flat 集計 (42)](m10-images/g2_flat.svg)
+
+<a id="fig-g3"></a>
+
+#### expert を丸ごと割り当てる (46)
+
+expert は 256 個あり、token ごとに一部だけを使います。expert を細かく切ると、どの GPU も使う expert の全部に手を付けることになり、小さな計算が増えます。丸ごと割り当てると、計算の数が減ります。
+
+![expert を丸ごと割り当てる (46)](m10-images/g3_experts.svg)
+
+<a id="fig-g4"></a>
+
+#### shared expert も分割する (67)
+
+shared expert は、どの token でも必ず使う expert です。以前は全 GPU が同じものを持ち、同じ計算をしていました。
+
+![shared expert も分割する (67)](m10-images/g4_shared_expert.svg)
+
+<a id="fig-lc"></a>
+
+#### attention を全 GPU で分担する (LC)
 
 このモデルは K/V head が 2 個しかありません。tensor 分割は K/V head を単位に割り当てるので、通常の attention の層は 8 GPU のうち 2 GPU だけが計算していました。同じ K/V を 4 GPU ずつに持たせ、仕事を 1/8 ずつに分けます。
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 210" width="840" height="210" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Small MoE batches</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="210" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">6 or more tokens go to cuBLAS (Q4_K example)</text>
+<rect x="20" y="42" width="235" height="48" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="137.5" y="62" font-size="13" fill="#1d2430" text-anchor="middle">wait for the GPU, then</text>
+<text x="137.5" y="80" font-size="13" fill="#1d2430" text-anchor="middle">look up the experts</text>
+<line x1="257" y1="66" x2="292" y2="66" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="295" y="42" width="235" height="48" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="412.5" y="62" font-size="13" fill="#1d2430" text-anchor="middle">expand the weights</text>
+<text x="412.5" y="80" font-size="13" fill="#1d2430" text-anchor="middle">to fp32</text>
+<line x1="532" y1="66" x2="567" y2="66" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="570" y="42" width="235" height="48" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="687.5" y="62" font-size="13" fill="#1d2430" text-anchor="middle">cuBLAS for</text>
+<text x="687.5" y="80" font-size="13" fill="#1d2430" text-anchor="middle">each expert</text>
+<text x="20" y="132" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="132" font-size="13" fill="#59626f" text-anchor="start">up to 8 tokens: one launch does it all</text>
+<rect x="20" y="148" width="785" height="48" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="412.5" y="177" font-size="13" fill="#ffffff" text-anchor="middle">read the quantized weights of the chosen experts and compute directly (MMVQ)</text></svg>

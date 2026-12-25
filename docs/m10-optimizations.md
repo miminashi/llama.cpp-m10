@@ -50,43 +50,159 @@ With an empty context, generation is about the same (41.8 -> 41.7 t/s). These ru
 
 ## List of optimizations
 
-Each gain comes from the A/B test of that change. The tests ran on different days and on different base code, so the gains do not multiply to the total. Unless noted, the gain is the generation speed of the 35B-A3B model. "#" is the number in the [log of measures](../experiments/m10/STATE.md) (Japanese).
+Each gain comes from the A/B test of that change. The tests ran on different days and on different base code, so the gains do not multiply to the total. Unless noted, the gain is the generation speed of the 35B-A3B model. "#" is the number in the [log of measures](../experiments/m10/STATE.md) (Japanese). Select it to see a figure of how it works.
 
 ### 1. Compute kernels
 
 | # | Change | Gain | Main code |
 |---|---|---|---|
-| 0.5 | Port matrix multiplication and attention kernels that do not need dp4a ([credits](#credits)) | TinyLlama +62%, 35B prompt processing +19% | `mmv-nodp4a.cuh`, `mm-nodp4a.cuh`, `fattn-dec-nodp4a.cuh` |
-| 1 | Tune the existing quantized matrix-vector path (MMVQ) for Maxwell | +29% | `mmvq.cu` |
-| 16 | Use the fp32 kernels for the MoE experts too | +10.5% | `mmv-nodp4a.cuh` |
-| 64 | Rewrite the Q4_K / Q5_K / Q6_K kernels to read 16 bytes at a time | +5 to 6% | `mmv-nodp4a.cuh` |
-| 65 | Compute 2 to 4 tokens together (for MTP verification) | +4% with MTP | `mmv-nodp4a.cuh` |
-| 62 | Skip the input quantization for Q8_0 | +3.6% | `mmv-nodp4a.cuh`, `mmvq.cu` |
-| 69 | Read the router weights 16 bytes at a time | +1.6% (+4.1% with an F16 router model) | `mmv-nodp4a.cuh`, `mmvq.cu` |
-| 66 | Long-context attention: run 2 blocks per SM | +11% at 16k, +22% at 32k | `fattn-dec-nodp4a.cuh`, `fattn.cu` |
-| 5, 20 | Tune the settings for small token batches | Prompt processing of 2 to 8 tokens +13 to 28% | `mmvq.cu`, `ggml-cuda.cu` |
+| [0.5](#fig-k1) | Port matrix multiplication and attention kernels that do not need dp4a ([credits](#credits)) | TinyLlama +62%, 35B prompt processing +19% | `mmv-nodp4a.cuh`, `mm-nodp4a.cuh`, `fattn-dec-nodp4a.cuh` |
+| [1](#fig-k4) | Tune the existing quantized matrix-vector path (MMVQ) for Maxwell | +29% | `mmvq.cu` |
+| [16](#fig-k1) | Use the fp32 kernels for the MoE experts too | +10.5% | `mmv-nodp4a.cuh` |
+| [64](#fig-k1) | Rewrite the Q4_K / Q5_K / Q6_K kernels to read 16 bytes at a time | +5 to 6% | `mmv-nodp4a.cuh` |
+| [65](#fig-k3) | Compute 2 to 4 tokens together (for MTP verification) | +4% with MTP | `mmv-nodp4a.cuh` |
+| [62](#fig-k1) | Skip the input quantization for Q8_0 | +3.6% | `mmv-nodp4a.cuh`, `mmvq.cu` |
+| [69](#fig-k2) | Read the router weights 16 bytes at a time | +1.6% (+4.1% with an F16 router model) | `mmv-nodp4a.cuh`, `mmvq.cu` |
+| [66](#fig-k5) | Long-context attention: run 2 blocks per SM | +11% at 16k, +22% at 32k | `fattn-dec-nodp4a.cuh`, `fattn.cu` |
+| [5, 20](#fig-k4) | Tune the settings for small token batches | Prompt processing of 2 to 8 tokens +13 to 28% | `mmvq.cu`, `ggml-cuda.cu` |
 
 ### 2. Fewer launches and less waiting
 
 | # | Change | Gain | Main code |
 |---|---|---|---|
-| 2 | Enable CUDA graphs on Maxwell by default | +6% | `ggml-cuda.cu` |
-| 36 | Issue work to all GPUs before the MoE host sync | Prompt processing +51 to 53% | `ggml-backend-meta.cpp` |
-| 49, 68 | Merge matrix-vector products that share an input into one launch | +2.9% (1481 -> 1189 launches per token per GPU) | `fusion.cu`, `mmid.cu`, `qwen35moe.cpp` |
+| [2](#fig-l1) | Enable CUDA graphs on Maxwell by default | +6% | `ggml-cuda.cu` |
+| [36](#fig-l2) | Issue work to all GPUs before the MoE host sync | Prompt processing +51 to 53% | `ggml-backend-meta.cpp` |
+| [49, 68](#fig-l3) | Merge matrix-vector products that share an input into one launch | +2.9% (1481 -> 1189 launches per token per GPU) | `fusion.cu`, `mmid.cu`, `qwen35moe.cpp` |
 
 ### 3. Sharing work between GPUs
 
 | # | Change | Gain | Main code |
 |---|---|---|---|
-| 13, 28 | Use tensor split, with NCCL built for sm_50 | +61% (from the chart above) | No code change |
-| 42 | Reduce small data (AllReduce) in one step with a kernel that uses host memory | +17% on 4 GPUs (from the chart above) | `allreduce.cu` |
-| 46 | Assign whole MoE experts to GPUs | +8% on 8 GPUs, prompt processing +79% | `llama-model.cpp`, `ggml-backend-meta.cpp` |
-| 67 | Split the shared expert between GPUs too | +5.4%, prompt processing +7.5% | `llama-model.cpp` |
-| LC | Keep copies of the K/V heads on the idle GPUs and share the attention work between all GPUs | +18% with a 32k context, prompt processing +104% | `llama-model.cpp`, `ggml-backend-meta.cpp`, `fattn.cu`, `allreduce.cu` |
+| [13, 28](#fig-g1) | Use tensor split, with NCCL built for sm_50 | +61% (from the chart above) | No code change |
+| [42](#fig-g2) | Reduce small data (AllReduce) in one step with a kernel that uses host memory | +17% on 4 GPUs (from the chart above) | `allreduce.cu` |
+| [46](#fig-g3) | Assign whole MoE experts to GPUs | +8% on 8 GPUs, prompt processing +79% | `llama-model.cpp`, `ggml-backend-meta.cpp` |
+| [67](#fig-g4) | Split the shared expert between GPUs too | +5.4%, prompt processing +7.5% | `llama-model.cpp` |
+| [LC](#fig-lc) | Keep copies of the K/V heads on the idle GPUs and share the attention work between all GPUs | +18% with a 32k context, prompt processing +104% | `llama-model.cpp`, `ggml-backend-meta.cpp`, `fattn.cu`, `allreduce.cu` |
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
-#### How LC works: sharing attention between all GPUs
+## How each one works
+
+The numbers in parentheses are those of the tables above. The figures show the idea: the lengths of the bars are not measured times.
+
+### How: 1. Compute kernels
+
+<a id="fig-k1"></a>
+
+#### Dot products in fp32 (0.5, 16, 62, 64)
+
+Maxwell has no int8 dot product instruction, so the original kernels multiplied byte by byte. The new kernels turn the weights into fp32 in registers and use multiply-add, which the GPU does well. 16 extends this to the MoE experts, and 62 to Q8_0. 62 also removes the conversion of the input to integers, which cost about 250 launches per token per GPU. 64 replaces the type conversion instruction with the cheaper `byte_perm` (byte shuffle).
+
+![Dot products in fp32 (0.5, 16, 62, 64)](m10-images/k1_fp32_en.svg)
+
+<a id="fig-k2"></a>
+
+#### Read 16 bytes at a time (64, 69)
+
+The amount of data in flight is roughly the number of threads times the bytes per load. The figure shows F16 weights in 69. 64 does the same for Q6_K, whose blocks do not start at 16-byte boundaries.
+
+![Read 16 bytes at a time (64, 69)](m10-images/k2_wide_load_en.svg)
+
+<a id="fig-k3"></a>
+
+#### Compute 2 to 4 tokens together (65)
+
+MTP verifies its predictions 2 to 4 tokens at a time. The weights are converted only once, and the results are bit-identical to computing one token at a time. A Q4_K product (4096 x 14336) with 3 tokens goes from 1.35 ms to 0.84 ms.
+
+![Compute 2 to 4 tokens together (65)](m10-images/k3_multi_token_en.svg)
+
+<a id="fig-k4"></a>
+
+#### Change the block shape (1, 20)
+
+The arithmetic stays the same. Only the number of threads and rows per block changes. The figure shows the case of one token (1). 20 tunes the same settings for 2 to 8 tokens: for example, 1 warp x 4 rows for Q4_0 and Q8_0.
+
+![Change the block shape (1, 20)](m10-images/k4_block_shape_en.svg)
+
+<a id="fig-k6"></a>
+
+#### Compute small MoE batches directly (5)
+
+cuBLAS is fast for large matrices but needs preparation. Up to 8 tokens, MMVQ is faster because it needs none.
+
+![Compute small MoE batches directly (5)](m10-images/k6_small_batch_en.svg)
+
+<a id="fig-k5"></a>
+
+#### Run 2 blocks per SM (66)
+
+One M10 GPU has 5 SMs (groups of compute units). Using less shared memory lets each SM run 2 blocks at once. The attention kernel at 32k context goes from 1381 us to 651 us.
+
+![Run 2 blocks per SM (66)](m10-images/k5_two_blocks_en.svg)
+
+### How: 2. Fewer launches and less waiting
+
+<a id="fig-l1"></a>
+
+#### Record and replay (2)
+
+CUDA graphs record a sequence of kernels and run all of it with one call. This was off by default on Maxwell, and is now on.
+
+![Record and replay (2)](m10-images/l1_graphs_en.svg)
+
+<a id="fig-l2"></a>
+
+#### Give work to all GPUs, then wait (36)
+
+In prompt processing, the CPU must read which experts the MoE layer uses, so it waits for the GPU. Before, this also held back the work for the other GPUs, and the GPUs ran one after another.
+
+![Give work to all GPUs, then wait (36)](m10-images/l2_issue_order_en.svg)
+
+<a id="fig-l3"></a>
+
+#### Merge launches (49, 68)
+
+68 merges products that share an input into one launch. The figure shows the linear attention. 49 moves the step that maps expert numbers to local numbers into the product kernels (from 120 launches per token to 4).
+
+![Merge launches (49, 68)](m10-images/l3_merge_en.svg)
+
+### How: 3. Sharing work between GPUs
+
+<a id="fig-g1"></a>
+
+#### Tensor split (13, 28)
+
+Generation handles one token at a time, so with layer split more GPUs do not make it faster. Tensor split computes each layer on all GPUs, but needs many sums (AllReduce).
+
+![Tensor split (13, 28)](m10-images/g1_tensor_split_en.svg)
+
+<a id="fig-g2"></a>
+
+#### Flat AllReduce (42)
+
+In generation, each sum covers only a few KB, so the coordination takes longer than the transfer. The flat kernel uses host memory that all GPUs can access and finishes in one step. The number in each slot shows that the values belong to the current call.
+
+![Flat AllReduce (42)](m10-images/g2_flat_en.svg)
+
+<a id="fig-g3"></a>
+
+#### Assign whole experts (46)
+
+There are 256 experts, and each token uses only a few. When every expert is cut into slices, all GPUs must work on all the experts in use, which means many small computations. Assigning whole experts reduces that number.
+
+![Assign whole experts (46)](m10-images/g3_experts_en.svg)
+
+<a id="fig-g4"></a>
+
+#### Split the shared expert (67)
+
+Every token uses the shared expert. Before, all GPUs held a full copy and did the same work.
+
+![Split the shared expert (67)](m10-images/g4_shared_expert_en.svg)
+
+<a id="fig-lc"></a>
+
+#### Share attention between all GPUs (LC)
 
 This model has only 2 K/V heads. Tensor split assigns whole K/V heads to GPUs, so only 2 of the 8 GPUs computed each full-attention layer. Now 4 GPUs hold each K/V head, and every GPU does 1/8 of the work.
 

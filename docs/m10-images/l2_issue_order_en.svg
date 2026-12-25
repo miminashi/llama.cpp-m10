@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 400" width="840" height="400" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Issue order</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="400" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">while the CPU waits for GPU 0, the other GPUs get no work</text>
+<text x="20" y="58" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 0</text>
+<rect x="80" y="40" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="80" y="40" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="168" y="58" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="90" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 1</text>
+<rect x="80" y="72" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="260" y="72" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="348" y="90" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="122" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 2</text>
+<rect x="80" y="104" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="440" y="104" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="528" y="122" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="154" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 3</text>
+<rect x="80" y="136" width="740" height="26" rx="5" fill="#eceff3" stroke="none" stroke-width="1.5"/>
+<rect x="620" y="136" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="708" y="154" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="206" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="206" font-size="13" fill="#59626f" text-anchor="start">give work to all GPUs first, then wait</text>
+<text x="20" y="238" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 0</text>
+<rect x="80" y="220" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="168" y="238" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="270" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 1</text>
+<rect x="80" y="252" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="168" y="270" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="302" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 2</text>
+<rect x="80" y="284" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="168" y="302" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="20" y="334" font-size="13" fill="#1d2430" text-anchor="start" font-weight="700">GPU 3</text>
+<rect x="80" y="316" width="176" height="26" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="168" y="334" font-size="12" fill="#ffffff" text-anchor="middle">compute</text>
+<text x="280" y="290" font-size="13" fill="#59626f" text-anchor="start">all 4 GPUs work at the same time</text>
+<rect x="80" y="368" width="16" height="16" rx="5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="104" y="381" font-size="13" fill="#1d2430" text-anchor="start">compute</text>
+<rect x="200" y="368" width="16" height="16" rx="5" fill="#eceff3" stroke="#8a919c" stroke-width="1.5"/>
+<text x="224" y="381" font-size="13" fill="#1d2430" text-anchor="start">idle</text>
+<text x="820" y="381" font-size="13" fill="#59626f" text-anchor="end">time -&gt;</text></svg>

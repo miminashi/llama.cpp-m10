@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Several tokens together</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">inputs become integers, bytes are multiplied one by one for each token</text>
+<rect x="20" y="68" width="120" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="80" y="96" font-size="13" fill="#ffffff" text-anchor="middle">read weights</text>
+<line x1="142" y1="91" x2="196" y2="91" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="200" y="68" width="170" height="46" rx="5" fill="#eceff3" stroke="#8a919c" stroke-width="1.5"/>
+<text x="285" y="96" font-size="13" fill="#1d2430" text-anchor="middle">stay integers</text>
+<line x1="372" y1="91" x2="436" y2="55" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="440" y="40" width="380" height="30" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="630" y="60" font-size="13" fill="#1d2430" text-anchor="middle">token 1: multiply and add byte by byte</text>
+<line x1="372" y1="91" x2="436" y2="91" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="440" y="76" width="380" height="30" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="630" y="96" font-size="13" fill="#1d2430" text-anchor="middle">token 2: multiply and add byte by byte</text>
+<line x1="372" y1="91" x2="436" y2="127" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="440" y="112" width="380" height="30" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="630" y="132" font-size="13" fill="#1d2430" text-anchor="middle">token 3: multiply and add byte by byte</text>
+<text x="20" y="176" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="176" font-size="13" fill="#59626f" text-anchor="start">the weights become fp32 once, all tokens use them</text>
+<rect x="20" y="218" width="120" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="80" y="246" font-size="13" fill="#ffffff" text-anchor="middle">read weights</text>
+<line x1="142" y1="241" x2="196" y2="241" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="200" y="218" width="170" height="46" rx="5" fill="#ffffff" stroke="#1d2430" stroke-width="1.5"/>
+<text x="285" y="246" font-size="13" fill="#1d2430" text-anchor="middle">to fp32 (once)</text>
+<line x1="372" y1="241" x2="436" y2="205" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="440" y="190" width="380" height="30" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="630" y="210" font-size="13" fill="#ffffff" text-anchor="middle">token 1: fp32 FMA</text>
+<line x1="372" y1="241" x2="436" y2="241" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="440" y="226" width="380" height="30" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="630" y="246" font-size="13" fill="#ffffff" text-anchor="middle">token 2: fp32 FMA</text>
+<line x1="372" y1="241" x2="436" y2="277" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="440" y="262" width="380" height="30" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="630" y="282" font-size="13" fill="#ffffff" text-anchor="middle">token 3: fp32 FMA</text></svg>
