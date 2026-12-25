@@ -7,6 +7,8 @@
 - `llama-bench -fa 1 -ngl 99 -p 512 -n 128 -r 2`、モデルは Qwen3.6-35B-A3B UD-Q4_K_XL (rf16 / v5o は再量子化版)
 - スクリプト: [ladder.sh](ladder.sh)、生データ: [out/](out/)
 
+> **訂正 (2026-12-25 20 時ごろ):** 最初の版では、最適化前のビルドの tensor N=8 を `GGML_CUDA_ALLREDUCE=flat` で測っていた。最適化前のビルドはこの値を知らず、警告を出して最も遅い `none` で動いていた。`GGML_CUDA_ALLREDUCE=nccl` で測り直し、以下の値を差し替えた (スクリプト: [base0_nccl.sh](base0_nccl.sh))。
+
 ## 結果 (3 巡の平均)
 
 | step | ビルド | GPU | 分割 | AllReduce | expert 分割 | モデル | pp512 | tg128 | tg 比 (基準 layer4 比) |
@@ -19,7 +21,8 @@
 | tensor8_flat_split | 最終 | 8 | tensor | flat | あり | base | 352.1 | 41.38 | 3.68 |
 | tensor8_rf16 | 最終 | 8 | tensor | flat | あり | rf16 | 340.2 | **41.98** | 3.73 |
 | tensor8_v5o | 最終 | 8 | tensor | flat | あり | v5o | 302.1 | 36.65 | 3.26 |
-| base0_tensor8 | 基準 | 8 | tensor | (基準は NCCL) | - | base | 92.5 | 11.92 | 1.06 |
+| base0_tensor8_nccl | 基準 | 8 | tensor | NCCL | - | base | 96.6 | 18.32 | 1.63 |
+| base0_tensor8 | 基準 | 8 | tensor | none (flat を知らないため) | - | base | 92.5 | 11.92 | 1.06 |
 
 ばらつき: tg の巡間の標準偏差は 0.25 以下。pp512 の tensor8_flat_split だけは 377 / 340 / 339 と 2 つの値に分かれた (1 巡目だけ高い)。rf16 の pp は 3 巡とも 340。pp の N=8 は 340-377 の幅で見ておく。
 
@@ -33,5 +36,5 @@
   - expert 分割で 36.9 (+8%)、pp は 177 -> 281 (+58%)
   - 8 GPU にして 41.4 (+12%)、pp 352 (+25%)
   - router F16 モデルで 42.0 (+1.5%)
-- 基準ビルドの tensor N=8 は 11.9 t/s で、layer N=4 とほぼ同じ。最適化前は tensor 分割が効かなかった (NCCL とカーネルの起動が支配)。
+- 基準ビルドも NCCL を使えば tensor N=8 で 18.3 t/s (layer N=4 の 1.6 倍)。同じ tensor N=8 どうしの比較では、tg 18.3 -> 41.4 (2.3 倍)、pp 96.6 -> 352 (3.6 倍)。
 - v5o (密層 Q5_K) は最終ビルドでは base より 11% 遅い (36.7 vs 41.4)。最適化した Q4_K / Q8_0 の経路に乗らない分が出る。品質は base 比 KLD 0.009 で、速度を落としてまで使う理由はない。

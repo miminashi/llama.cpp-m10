@@ -1,5 +1,9 @@
 # llama.cpp
 
+> **This is a fork tuned for the Tesla M10 (Maxwell).** Generation with Qwen3.6-35B-A3B went from 11.2 to 41.4 t/s. See the **[list of optimizations](docs/m10-optimizations.md)**.
+>
+> **Tesla M10 (Maxwell) 向けのフォークです。** Qwen3.6-35B-A3B の生成速度を 11.2 t/s から 41.4 t/s に上げました。何をしたかは **[最適化の一覧](docs/m10-optimizations.ja.md)** にまとめています。
+
 ![llama.cpp](https://raw.githubusercontent.com/ggml-org/llama-brand/refs/heads/master/logo/svg/cover/llama-cpp/cover-llama-cpp-dark.svg)
 
 <div align="center">
