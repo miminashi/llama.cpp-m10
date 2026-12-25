@@ -1,9 +1,9 @@
 # M10 最適化実験の状態
 
-- status: done (2026-12-25 施策表の todo なし。最終 A/B とレポート済み。t120h-m10 は電源 OFF。GPU 8-11 は GPU 9 障害で使用禁止)
+- status: running (2026-12-25 21:35 から「長い文脈のゴール」。実稼働は worktime.sh show)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
-- 次にやること: ユーザが PROTOCOL の「長い文脈のゴール」の /goal を入力したら始める。最初に resume.sh、`worktime.sh start`、~/v2/ABORT の削除 (12-25 20:06 に 64k の文脈作りで 91 °C、原因は確認済み)、GPU 2,3,5,6,7,12,13,14 で基準の測り直し、32k の pp のプロファイル。第一候補は FA の KV を系列方向に分けて 8 GPU で計算すること。基準値は results/deep-baseline (32k: pp512 107.5、tg128 33.73)。残るユーザ判断: 電力上限、本番構成、本番モデル、GPU 9 点検
+- 次にやること: branch m10/fa-rep (サーバ ~/llama.cpp-m10-lc、env LLAMA_SPLIT_ATTN_REPLICAS=1) の最終 A/B 3 巡 (~/lc/ab1、results/long-ctx/ab.sh、GPU 0,2,3,4,6,12,13,14) -> 全 op テスト (~/tbo/run.sh、GPU 1) -> KLD (kld.sh) -> m10-opt に merge -> docs 更新 -> レポート。1 巡の値: 32k pp512 114.8 -> 228.8、tg128 34.2 -> 39.0、KLD 0.0028。GPU 5 は連続負荷で 91 °C になったので使わない
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 2026-12-23 KLD (wikitext、40 chunks): v2 mean 0.0430、99% 0.360、max 8.10、top1 一致 90.5%、PPL 比 1.0081 (v1 の 7 倍、品質低下は明確。output.weight の Q8_0->Q4_K が主因と見て v2o で切り分ける)
 - 2026-12-23 KLD 曲線 (wikitext 40 chunks、base 比。mean KLD / 99% / top1 / PPL 比): v1 0.0061/0.028/95.3%/1.0056、v2 0.0430/0.360/90.5%/1.0081、v2i (imatrix) 0.0267/0.192/92.0%/1.0114、v2ir 0.0265/0.199/92.4%/1.0111、v2o (v2i+output Q8_0) 0.0206/0.181/93.9%/1.0064、vmo 0.0150/0.151/94.8%/1.0067、v5o (密層 Q5_K) 0.0092/0.088/95.8%/1.0033、v6o (密層 Q6_K) 0.0067/0.062/96.8%/1.0010。imatrix と output Q8_0 がそれぞれ効く。router F16 は差なし。tg A/B (~/v2/run2.sh、ab2/) を先に回し、59 (kld3.sh) は後 (採用判断には tg が先に要るため順番を変えた)
