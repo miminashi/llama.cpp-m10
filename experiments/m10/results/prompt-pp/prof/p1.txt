@@ -1,0 +1,11 @@
+['Tesla M10 (0)', 'Tesla M10 (1)', 'Tesla M10 (2)', 'Tesla M10 (3)', 'Tesla M10 (4)', 'Tesla M10 (5)', 'Tesla M10 (6)', 'Tesla M10 (7)']
+allreduce 79
+true allreduce ms (last start -> last end) 185.66188300000317  critical compute ms 891.8736659999975
+Tesla M10 (0) busy between 721.2 idle between 5.4 allreduce 354.3
+Tesla M10 (1) busy between 753.7 idle between 5.3 allreduce 319.2
+Tesla M10 (2) busy between 726.2 idle between 6.3 allreduce 346.3
+Tesla M10 (3) busy between 702.4 idle between 5.7 allreduce 369.9
+Tesla M10 (4) busy between 706.5 idle between 10.6 allreduce 363.5
+Tesla M10 (5) busy between 685.5 idle between 11.3 allreduce 380.6
+Tesla M10 (6) busy between 719.8 idle between 9.7 allreduce 349.2
+Tesla M10 (7) busy between 668.7 idle between 16.7 allreduce 394.2

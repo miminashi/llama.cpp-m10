@@ -1,0 +1,27 @@
+  MOE_FFN(type_a=q4_K,type_down=q5_K,n_embd=256,n_ff=256,n_mats=4,n_used=2,n=9,offset=-1,skew=0): OK
+  MOE_FFN(type_a=q4_K,type_down=q5_K,n_embd=1024,n_ff=512,n_mats=16,n_used=8,n=64,offset=-1,skew=0): OK
+  MOE_FFN(type_a=q4_K,type_down=q5_K,n_embd=1024,n_ff=768,n_mats=16,n_used=8,n=64,offset=4,skew=0): OK
+  MOE_FFN(type_a=q4_K,type_down=q5_K,n_embd=2048,n_ff=512,n_mats=8,n_used=4,n=130,offset=8,skew=0): OK
+  MOE_FFN(type_a=q4_K,type_down=q5_K,n_embd=1024,n_ff=512,n_mats=32,n_used=8,n=512,offset=0,skew=1): OK
+  MOE_FFN(type_a=q5_K,type_down=q5_K,n_embd=256,n_ff=256,n_mats=4,n_used=2,n=9,offset=-1,skew=0): OK
+  MOE_FFN(type_a=q5_K,type_down=q5_K,n_embd=1024,n_ff=512,n_mats=16,n_used=8,n=64,offset=-1,skew=0): OK
+  MOE_FFN(type_a=q5_K,type_down=q5_K,n_embd=1024,n_ff=768,n_mats=16,n_used=8,n=64,offset=4,skew=0): OK
+  MOE_FFN(type_a=q5_K,type_down=q5_K,n_embd=2048,n_ff=512,n_mats=8,n_used=4,n=130,offset=8,skew=0): OK
+  MOE_FFN(type_a=q5_K,type_down=q5_K,n_embd=1024,n_ff=512,n_mats=32,n_used=8,n=512,offset=0,skew=1): OK
+  MOE_FFN(type_a=q8_0,type_down=q8_0,n_embd=256,n_ff=256,n_mats=4,n_used=2,n=9,offset=-1,skew=0): OK
+  MOE_FFN(type_a=q8_0,type_down=q8_0,n_embd=1024,n_ff=512,n_mats=16,n_used=8,n=64,offset=-1,skew=0): OK
+  MOE_FFN(type_a=q8_0,type_down=q8_0,n_embd=1024,n_ff=768,n_mats=16,n_used=8,n=64,offset=4,skew=0): OK
+  MOE_FFN(type_a=q8_0,type_down=q8_0,n_embd=2048,n_ff=512,n_mats=8,n_used=4,n=130,offset=8,skew=0): OK
+  MOE_FFN(type_a=q8_0,type_down=q8_0,n_embd=1024,n_ff=512,n_mats=32,n_used=8,n=512,offset=0,skew=1): OK
+  MOE_FFN_RING(type_a=q4_K,type_down=q5_K,n_embd=512,n_ff=256,n_mats=16,n_used=4,n=4,offset=-1,skew=0,n_dev=4): OK
+  MOE_FFN_RING(type_a=q4_K,type_down=q5_K,n_embd=512,n_ff=256,n_mats=16,n_used=4,n=33,offset=-1,skew=0,n_dev=4): OK
+  MOE_FFN_RING(type_a=q4_K,type_down=q5_K,n_embd=512,n_ff=256,n_mats=32,n_used=2,n=512,offset=-1,skew=0,n_dev=8): OK
+  MOE_FFN_RING(type_a=q4_K,type_down=q5_K,n_embd=512,n_ff=256,n_mats=32,n_used=2,n=512,offset=-1,skew=1,n_dev=8): OK
+  MOE_FFN_RING(type_a=q4_K,type_down=q5_K,n_embd=512,n_ff=256,n_mats=32,n_used=4,n=512,offset=-1,skew=1,n_dev=4): OK
+  MOE_FFN_RING(type_a=q5_K,type_down=q5_K,n_embd=512,n_ff=256,n_mats=32,n_used=4,n=2048,offset=-1,skew=1,n_dev=4): OK
+1686
+skew=0):                    544 runs -  1848.20 us/run
+skew=1):                     116 runs -  8857.73 us/run
+skew=0):                    548 runs -  1824.92 us/run
+skew=1):                     116 runs -  8854.53 us/run
+68

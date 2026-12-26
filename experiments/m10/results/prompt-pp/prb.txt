@@ -1,0 +1,28 @@
+== build=lcd replicas=0 batch_kernel=1
+fox 2401 1 eos [('', -1.339), (' The', -1.883), (' ', -3.402), ('1', -4.034)] ''
+fox2 2400 24 limit [(' The', -0.002), ('\n\n', -6.625), ('\n', -8.207), ('', -9.39)] ' The quick brown fox The quick brown fox The quick brown fox The quick'
+w1 2077 24 limit [('round', -0.705), ('ond', -1.938), ('und', -3.115), (' ', -3.368)] 'round 734 . He then returned to the area of Luoyang to take the civil '
+w2 2646 24 limit [('0', -0.706), ('9', -1.925), ('2', -2.12), ('5', -2.301)] '0 mm ( 5 @.@ 5 in ) thick and the conning tower had 254 mm ('
+w3 692 24 limit [('icker', -0.38), ('inner', -1.902), ('ence', -3.825), ('\n', -4.128)] 'icker armor was needed to protect against the increasing power of nava'
+w4 248 24 limit [('\n\n', -0.803), ('\n', -2.295), ('yst', -2.464), (' y', -3.469)] "\n\n<think>\nHere's a thinking process:\n\n1.  **Analyze User Input:**\n   -"
+== build=pp replicas=0 batch_kernel=0
+fox 2401 1 eos [('', -1.339), (' The', -1.883), (' ', -3.402), ('1', -4.034)] ''
+fox2 2400 24 limit [(' The', -0.002), ('\n\n', -6.625), ('\n', -8.207), ('', -9.39)] ' The quick brown fox The quick brown fox The quick brown fox The quick'
+w1 2077 24 limit [('round', -0.705), ('ond', -1.938), ('und', -3.115), (' ', -3.368)] 'round 734 . He then returned to the area of Luoyang to take the civil '
+w2 2646 24 limit [('0', -0.706), ('9', -1.925), ('2', -2.12), ('5', -2.301)] '0 mm ( 5 @.@ 5 in ) thick and the conning tower had 254 mm ('
+w3 692 24 limit [('icker', -0.38), ('inner', -1.902), ('ence', -3.825), ('\n', -4.128)] 'icker armor was needed to protect against the increasing power of nava'
+w4 248 24 limit [('\n\n', -0.803), ('\n', -2.295), ('yst', -2.464), (' y', -3.469)] "\n\n<think>\nHere's a thinking process:\n\n1.  **Analyze User Input:**\n   -"
+== build=pp replicas=0 batch_kernel=1
+fox 2401 24 limit [(' The', -1.635), ('', -1.735), (' ', -3.128), ('1', -3.99)] ' The quick brown fox The quick brown fox The quick brown fox The quick'
+fox2 2400 24 limit [(' The', -0.002), ('\n\n', -6.629), ('\n', -8.463), ('\n\n\n', -9.527)] ' The quick brown fox The quick brown fox The quick brown fox The quick'
+w1 2077 24 limit [('round', -0.784), ('ond', -1.609), ('und', -3.138), (' ', -3.393)] 'round 734 . He then returned to the area of Luoyang to take the civil '
+w2 2646 24 limit [('0', -0.637), ('2', -2.084), ('9', -2.199), ('5', -2.343)] '0 mm ( 5 @.@ 5 in ) thick and the conning tower had a maximum thicknes'
+w3 692 24 limit [('icker', -0.361), ('inner', -2.075), ('ence', -3.865), ('\n', -4.028)] 'icker armor plates were needed to protect against the increasing power'
+w4 248 24 limit [('\n\n', -0.832), ('\n', -2.259), ('yst', -2.487), (' y', -3.272)] "\n\n<think>\nHere's a thinking process:\n\n1.  **Analyze User Input:**\n   -"
+== build=pp replicas=1 batch_kernel=1
+fox 2401 1 eos [('', -1.454), (' The', -1.799), (' ', -3.3), ('1', -3.916)] ''
+fox2 2400 24 limit [(' The', -0.003), ('\n\n', -6.415), ('\n', -8.251), ('\n\n\n', -9.126)] ' The quick brown fox The quick brown fox The quick brown fox The quick'
+w1 2077 24 limit [('round', -0.796), ('ond', -1.744), ('und', -3.138), (' ', -3.23)] 'round 734 . He then travelled north to Qi and Zhao , modern Shandong a'
+w2 2646 24 limit [('0', -0.602), ('9', -2.108), ('2', -2.285), ('5', -2.408)] '0 mm ( 5 @.@ 5 in ) thick and the conning tower had a maximum thicknes'
+w3 692 24 limit [('icker', -0.341), ('inner', -1.987), ('\n', -4.12), ('ence', -4.126)] 'icker armor plates were needed to protect against the increasing power'
+w4 248 24 limit [('\n\n', -0.865), ('\n', -2.269), ('yst', -2.433), (' y', -3.313)] "\n\n<think>\nHere's a thinking process:\n\n1.  **Analyze User Input:**\n   -"

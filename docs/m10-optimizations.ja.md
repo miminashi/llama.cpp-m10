@@ -41,6 +41,18 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 
 文脈が空のときの生成は約 42 t/s で、どの段階でもほぼ同じです。使う GPU の組が違うので、上の表の値とは直接比べられません。分担すると K/V の複製のぶんメモリが増え、128k の文脈では GPU あたり 3.4 GB から 4.4 GB になります。
 
+### プロンプト処理 (PP1 と PP2)
+
+`LLAMA_SPLIT_ATTN_REPLICAS=1` を付けた上の表の右端の列に、PP1 と PP2 (`LLAMA_SPLIT_EXPERT_REPLICAS=1`) を足した値です。交互に 3 巡計測しました (2026-12-27)。
+
+| 文脈 | PP1 と PP2 の前 | 後 | 倍率 |
+|---|---:|---:|---:|
+| なし | 409 t/s | **554 t/s** | 1.36 倍 |
+| 32k | 288 t/s | **353 t/s** | 1.22 倍 |
+| 64k | 223 t/s | **261 t/s** | 1.17 倍 |
+
+生成の速度は変わりません (99.6〜100.4%)。KLD は 0.0028 です。expert の複製のぶん、128k の文脈での VRAM は GPU あたり 4.4 GiB から 6.4 GiB になります。
+
 ## なぜ遅かったか
 
 | M10 の制約 | 起きていたこと | 対策 |
@@ -67,6 +79,7 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [69](#fig-k2) | router の行列積を 16 バイト単位で読む | +1.6% (router を F16 にしたモデルでは +4.1%) | `mmv-nodp4a.cuh`、`mmvq.cu` |
 | [66](#fig-k5) | 長い文脈の attention で、SM あたり 2 ブロックを動かす | 16k で +11%、32k で +22% | `fattn-dec-nodp4a.cuh`、`fattn.cu` |
 | [LP1](#fig-lp1) | 長い文脈のプロンプト処理で、attention の Q と途中の合計をレジスタに置いたまま計算する | カーネル単体で 1.85 倍。プロンプト処理は LP2 と合わせて 32k で +26%、64k で +40% | `fattn-pp-nodp4a.cuh`、`fattn.cu` |
+| [PP1](#fig-pp1) | プロンプト処理で、MoE の全 expert (up、gate、down、加重和) を CPU の待ちなしで、少ない起動にまとめて計算する | プロンプト処理 +18% | `mmid-nodp4a.cu`、`fusion.cu` |
 | [5、20](#fig-k4) | 少数の token をまとめて処理するときの設定を調整 | 2〜8 token のプロンプト処理 +13〜28% | `mmvq.cu`、`ggml-cuda.cu` |
 
 ### 2. 起動回数と待ち時間の削減
@@ -87,6 +100,7 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [67](#fig-g4) | shared expert も GPU 間で分割する | +5.4%、プロンプト処理 +7.5% | `llama-model.cpp` |
 | [LC](#fig-lc) | K/V head の複製を空いている GPU にも置き、attention を全 GPU で分担する | 32k の文脈で +18%、プロンプト処理 +104% | `llama-model.cpp`、`ggml-backend-meta.cpp`、`fattn.cu`、`allreduce.cu` |
 | [LP2](#fig-lp2) | attention の mask などの入力を、全 GPU に同時に送る | 32k で転送が 46.6 -> 10.1 ms、プロンプト処理 +2% | `ggml-backend-meta.cpp`、`ggml-backend.cpp` |
+| [PP2](#fig-pp2) | expert の複製を隣の GPU にも置き、バッチごとに負荷をそろえる | プロンプト処理 +15% (PP1 に上乗せ) | `llama-model.cpp`、`ggml-backend-meta.cpp`、`mmid-nodp4a.cu` |
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
@@ -230,6 +244,16 @@ shared expert は、どの token でも必ず使う expert です。以前は全
 
 ![レジスタでの使い回し](m10-images/n1_register_tiling.svg)
 
+<a id="fig-pp1"></a>
+
+#### MoE の計算を 1 回の起動にまとめる (PP1)
+
+プロンプト処理では、どの expert に何個の token が来るかが毎回変わります。これまでは CPU がその番号を読んで、expert ごとに計算を起動していました。今は GPU が番号を数えて仕事の表を作り、up、gate、down をそれぞれ 1 回の起動で計算します。重みはレジスタ上で fp32 に戻し、最大 16 列で使い回します。
+
+![MoE の計算を 1 回の起動にまとめる](m10-images/p1_one_launch.svg)
+
+以前の試作 (18) は、入力を 32 行ごとに読み直していたため遅くなりました。PP1 は 1 ブロックで 512 行をまとめて計算するので、読み直しがほとんどありません。
+
 <a id="fig-lp2"></a>
 
 #### 入力を全 GPU に同時に送る (LP2)
@@ -238,7 +262,17 @@ attention の mask は「query の数 × 文脈の長さ」の表で、文脈が
 
 ![mask の並列転送](m10-images/n2_parallel_upload.svg)
 
-LP1 と LP2 の詳細は [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md) にあります。
+<a id="fig-pp2"></a>
+
+#### expert の複製で負荷をそろえる (PP2)
+
+expert の人気には偏りがあり、一番忙しい GPU は平均の約 2 倍の列を計算していました。ほかの GPU はその終わりを待ちます。隣の GPU の expert も持っておけば、仕事の一部を引き受けられます。
+
+![expert の複製で負荷をそろえる](m10-images/p2_expert_copies.svg)
+
+図の値は、計測に使ったバッチの 1 層の実際の列数から計算したものです。隣へ渡すだけでも、順に送ることで離れた GPU の空きまで使えます。一番忙しい GPU の列数は、40 層の平均で 1021 から 604 に減ります (平均は 512)。GPU あたり 2.0 GiB の VRAM を余分に使います。
+
+PP1 と PP2 の詳細は [プロンプト処理のレポート](../report/2026-12-27_014827_m10_prompt_processing.md) にあります。LP1 と LP2 の詳細は [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md) にあります。
 
 ## 試して採用しなかったもの
 
@@ -248,7 +282,7 @@ LP1 と LP2 の詳細は [長い文脈のプロンプト処理のレポート](.
 | 6 | 行列積と後続の計算を融合する (fusion) | 起動は 7% 減ったが、生成は約 1% 遅くなった |
 | 7 | バッチ用の量子化行列積 (MMQ) を有効にする | tensor 分割で +2.4%、layer 分割で -4.5% |
 | 11 | 自前の行列積を使う列数の上限を変える | 今の 256 が妥当 |
-| 18 | 全 expert を 1 回の起動で計算する | 2〜8 倍遅い |
+| 18 | 全 expert を 1 回の起動で計算する (最初の試作) | 2〜8 倍遅い。作り直して PP1 で採用 |
 | 27 | GPU ごとに別スレッドから発行する | 生成が 3〜5% 遅い |
 | 33 | 別 GPU の小型モデルで投機デコードを重ねる | 単体の速度に届かない |
 | 41 | 入力の転送を非同期にする | 文脈が空のときは差なし。長い文脈では効くので、後に LP2 で採用 |
@@ -262,7 +296,7 @@ cmake -B build -DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCM
 cmake --build build -j 16
 
 # 実行 (8 GPU)
-export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 NCCL_PROTO=LL
+export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 LLAMA_SPLIT_EXPERT_REPLICAS=1 NCCL_PROTO=LL
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1
 ```
 
@@ -271,9 +305,11 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 | `GGML_CUDA_ALLREDUCE=flat` | 小さいデータの集計に専用カーネルを使う (3 GPU 以上) | NCCL |
 | `LLAMA_SPLIT_EXPERTS=1` | expert を番号ごとに GPU へ割り当てる | 無効 |
 | `LLAMA_SPLIT_ATTN_REPLICAS=1` | K/V head より GPU が多いとき、attention を全 GPU で分担する (Qwen3.5 / 3.6、均等な tensor 分割、CUDA だけ)。imatrix の作成には使えない | 無効 |
+| `LLAMA_SPLIT_EXPERT_REPLICAS=1` | expert の複製を隣の GPU にも置く (PP2)。`LLAMA_SPLIT_EXPERTS=1`、均等な tensor 分割、同じ機種の GPU 3 枚以上、Q4_K / Q5_K の expert が条件。expert の重みのメモリが 2 倍になる | 無効 |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | 62 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_NO_MMV_F=1` | 69 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_FA_PP=0` | LP1 のカーネルを使わない (比較用) | 使う |
+| `GGML_CUDA_MMID_BATCH=0` | PP1 のカーネルを使わない (比較用) | 使う |
 
 ### 用途ごとの選び方
 
@@ -288,6 +324,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 - [最終レポート](../report/2026-12-25_173146_m10_final_report.md): 最適化前との比較、連続運転、再現方法
 - [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md): attention の分担の仕組みと計測結果
 - [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md): LP1 と LP2 の仕組みと計測結果
+- [プロンプト処理のレポート](../report/2026-12-27_014827_m10_prompt_processing.md): PP1 と PP2 の仕組みと計測結果
 - [施策表](../experiments/m10/STATE.md): 約 70 施策の結果と判断の記録
 - [施策ごとの計測結果](../experiments/m10/results/)
 - [最適化前の計測と調査](../report/2026-12-13_195652_m10_maxwell_baseline.md)

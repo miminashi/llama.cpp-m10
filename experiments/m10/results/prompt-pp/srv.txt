@@ -1,0 +1,8 @@
+long {'n': 10400, 'pp': 412.2, 'tg': 43.81, 'acc': 58, 'dn': 74} '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **Robert Boulter**: A biography and career overview of the Englis'
+save 10495
+cached same True {'n': 4, 'pp': 8.3, 'tg': 47.68, 'acc': 58, 'dn': 74}
+restore 10495
+restored same True {'n': 4, 'pp': 10.1, 'tg': 47.67, 'acc': 58, 'dn': 74}
+restored in slot 1 same True {'n': 4, 'pp': 9.6, 'tg': 47.01, 'acc': 58, 'dn': 74}
+P2 alone {'n': 7272, 'pp': 443.1, 'tg': 42.13, 'acc': 57, 'dn': 74} '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **The history and conversion of the Japanese battleships *Ise* an'
+parallel same True False {'n': 10400, 'pp': 321.5, 'tg': 12.95, 'acc': 59, 'dn': 72} {'n': 7272, 'pp': 178.0, 'tg': 24.35, 'acc': 54, 'dn': 81} '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **Robert Boulter**: A biography and career overview of the Englis' '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **The history and conversion of the Japanese battleships Ise and '

@@ -41,6 +41,18 @@ Speed with 32k or 64k tokens already in the context. All columns use 8 GPUs with
 
 With an empty context, generation is about 42 t/s in all cases. These runs use a different set of GPUs, so do not compare them directly with the table above. The K/V copies need more memory: with a 128k context, each GPU uses 4.4 GB instead of 3.4 GB.
 
+### Prompt processing (PP1 and PP2)
+
+These values add PP1 and PP2 (`LLAMA_SPLIT_EXPERT_REPLICAS=1`) to the last column of the table above. 3 alternating rounds (2026-12-27).
+
+| Context | Before PP1 and PP2 | After | Factor |
+|---|---:|---:|---:|
+| Empty | 409 t/s | **554 t/s** | 1.36x |
+| 32k | 288 t/s | **353 t/s** | 1.22x |
+| 64k | 223 t/s | **261 t/s** | 1.17x |
+
+The generation speed does not change (99.6 to 100.4%). The KLD is 0.0028. With the copies of the experts and a 128k context, each GPU uses 6.4 GiB of VRAM instead of 4.4 GiB.
+
 ## Why it was slow
 
 | M10 limit | Effect | Remedy |
@@ -67,6 +79,7 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [69](#fig-k2) | Read the router weights 16 bytes at a time | +1.6% (+4.1% with an F16 router model) | `mmv-nodp4a.cuh`, `mmvq.cu` |
 | [66](#fig-k5) | Long-context attention: run 2 blocks per SM | +11% at 16k, +22% at 32k | `fattn-dec-nodp4a.cuh`, `fattn.cu` |
 | [LP1](#fig-lp1) | Prompt processing with a long context: keep Q and the running sums of attention in registers | Kernel alone 1.85x. With LP2, prompt processing +26% at 32k and +40% at 64k | `fattn-pp-nodp4a.cuh`, `fattn.cu` |
+| [PP1](#fig-pp1) | Prompt processing: compute all MoE experts (up, gate, down, weighted sum) in a few launches, with no CPU wait | Prompt processing +18% | `mmid-nodp4a.cu`, `fusion.cu` |
 | [5, 20](#fig-k4) | Tune the settings for small token batches | Prompt processing of 2 to 8 tokens +13 to 28% | `mmvq.cu`, `ggml-cuda.cu` |
 
 ### 2. Fewer launches and less waiting
@@ -87,6 +100,7 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [67](#fig-g4) | Split the shared expert between GPUs too | +5.4%, prompt processing +7.5% | `llama-model.cpp` |
 | [LC](#fig-lc) | Keep copies of the K/V heads on the idle GPUs and share the attention work between all GPUs | +18% with a 32k context, prompt processing +104% | `llama-model.cpp`, `ggml-backend-meta.cpp`, `fattn.cu`, `allreduce.cu` |
 | [LP2](#fig-lp2) | Send the attention mask and the other inputs to all GPUs at the same time | Transfer 46.6 -> 10.1 ms at 32k, prompt processing +2% | `ggml-backend-meta.cpp`, `ggml-backend.cpp` |
+| [PP2](#fig-pp2) | Keep a copy of the experts on the neighbour GPU and balance the load for each batch | Prompt processing +15% on top of PP1 | `llama-model.cpp`, `ggml-backend-meta.cpp`, `mmid-nodp4a.cu` |
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
@@ -230,6 +244,16 @@ Before, each small piece of work loaded both K and Q from shared memory. Now Q a
 
 ![Register tiling](m10-images/n1_register_tiling_en.svg)
 
+<a id="fig-pp1"></a>
+
+#### Compute the experts in one launch (PP1)
+
+In prompt processing, the number of tokens for each expert changes with every batch. Before, the CPU read these numbers and launched the work for each expert. Now the GPU counts them and builds a work table, and up, gate and down take one launch each. The weights become fp32 in registers, and up to 16 columns share them.
+
+![Compute the experts in one launch](m10-images/p1_one_launch_en.svg)
+
+An earlier attempt (18) was slow because it read the input again for every 32 rows. In PP1 one block computes 512 rows, so there is little to read again.
+
 <a id="fig-lp2"></a>
 
 #### Send the inputs to all GPUs at the same time (LP2)
@@ -238,7 +262,17 @@ The attention mask is a table of queries by context length, tens of MB with a lo
 
 ![Parallel mask upload](m10-images/n2_parallel_upload_en.svg)
 
-Details of LP1 and LP2 are in the [long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md) (Japanese).
+<a id="fig-pp2"></a>
+
+#### Balance the load with copies of the experts (PP2)
+
+Some experts are much more popular than others. The busiest GPU computed about twice the average number of columns, and the other GPUs waited for it. A GPU that also holds the experts of its neighbour can take over a part of that work.
+
+![Balance the load with copies of the experts](m10-images/p2_expert_copies_en.svg)
+
+The figure is computed from the real column counts of one layer of the benchmark batch. Each GPU passes work only to its neighbour, but passing it along the chain also uses the free time of GPUs further away. The busiest GPU goes from 1021 to 604 columns, as the mean over 40 layers (the average GPU has 512). This costs 2.0 GiB more VRAM per GPU.
+
+Details of PP1 and PP2 are in the [prompt processing report](../report/2026-12-27_014827_m10_prompt_processing.md) (Japanese). Details of LP1 and LP2 are in the [long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md) (Japanese).
 
 ## Tried but not adopted
 
@@ -248,7 +282,7 @@ Details of LP1 and LP2 are in the [long-context prompt processing report](../rep
 | 6 | Fuse matrix-vector products with the operations that follow | 7% fewer launches, but generation about 1% slower |
 | 7 | Enable the quantized batch path (MMQ) | +2.4% with tensor split, -4.5% with layer split |
 | 11 | Change the column limit of the custom matrix multiplication | The current 256 is fine |
-| 18 | Compute all experts in one launch | 2 to 8 times slower |
+| 18 | Compute all experts in one launch (first attempt) | 2 to 8 times slower. Redone and adopted as PP1 |
 | 27 | Issue work from one thread per GPU | Generation 3 to 5% slower |
 | 33 | Overlapped speculative decoding with a small model on another GPU | Slower than the main model alone |
 | 41 | Upload inputs asynchronously | No difference with an empty context. It helps with a long context, so LP2 adopted it later |
@@ -262,7 +296,7 @@ cmake -B build -DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCM
 cmake --build build -j 16
 
 # run on 8 GPUs
-export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 NCCL_PROTO=LL
+export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 LLAMA_SPLIT_EXPERT_REPLICAS=1 NCCL_PROTO=LL
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1
 ```
 
@@ -271,9 +305,11 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 | `GGML_CUDA_ALLREDUCE=flat` | Use the dedicated kernel to reduce small data (3 or more GPUs) | NCCL |
 | `LLAMA_SPLIT_EXPERTS=1` | Assign whole experts to GPUs | Off |
 | `LLAMA_SPLIT_ATTN_REPLICAS=1` | Share the attention work between all GPUs when there are more GPUs than K/V heads (Qwen3.5 / 3.6, even tensor split, CUDA only). Does not work with imatrix | Off |
+| `LLAMA_SPLIT_EXPERT_REPLICAS=1` | Keep a copy of the experts on the neighbour GPU (PP2). Needs `LLAMA_SPLIT_EXPERTS=1`, an even tensor split, 3 or more GPUs of the same model, and Q4_K / Q5_K experts. The expert weights take twice the memory | Off |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | Do not use the kernel from 62 (for comparison) | Used |
 | `GGML_CUDA_NO_MMV_F=1` | Do not use the kernel from 69 (for comparison) | Used |
 | `GGML_CUDA_FA_PP=0` | Do not use the kernel from LP1 (for comparison) | Used |
+| `GGML_CUDA_MMID_BATCH=0` | Do not use the kernels from PP1 (for comparison) | Used |
 
 ### What to choose
 
@@ -288,6 +324,7 @@ Most measurements use Qwen3.6-35B-A3B. 46 and 67 only help MoE models. The effec
 - [Final report](../report/2026-12-25_173146_m10_final_report.md): comparison with the original code, long run, how to reproduce
 - [Long-context report](../report/2026-12-26_003211_m10_long_context.md): how attention is shared, and measurements
 - [Long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md): how LP1 and LP2 work, and the results (Japanese)
+- [Prompt processing report](../report/2026-12-27_014827_m10_prompt_processing.md): how PP1 and PP2 work, and the results
 - [Log of measures](../experiments/m10/STATE.md): results and decisions for about 70 measures
 - [Results of each measure](../experiments/m10/results/)
 - [Measurements and research before the work](../report/2026-12-13_195652_m10_maxwell_baseline.md)
