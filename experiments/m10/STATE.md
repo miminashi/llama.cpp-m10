@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-26 18:34。「長い文脈のゴール 2」達成。サーバは停止済み)
+- status: running (2026-12-26 「プロンプト処理のゴール」開始)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること: PROTOCOL.md の「プロンプト処理のゴール」。ユーザが /goal を入力し「再開してください」と言ったら GPU 作業を始め、最初に 8 GPU の pp512 の内訳を測る。前回の長い文脈のゴール 2 は達成 (32k の pp512 229.5 -> 288.4、64k の pp512 160.1 -> 223.5 t/s。report/2026-12-26_183424_m10_long_context_pp.md)。ユーザの判断待ち: 電力上限、本番の構成とモデル、GPU 9 の点検。8 GPU は 0,2,3,4,6,12,13,14 を使う (GPU 5 と 7 を含む組は連続負荷で 91 °C)
