@@ -544,6 +544,17 @@ static int64_t ggml_backend_meta_n_replicas(const struct ggml_backend_meta_split
     return sum / tensor->ne[ss.axis];
 }
 
+// Two copies of the experts: device j holds the shares j and j + 1 (modulo the number of devices).
+static bool ggml_backend_meta_is_expert_ring(const struct ggml_backend_meta_split_state & ss, const struct ggml_tensor * tensor, size_t n_devs) {
+    if (ss.axis != GGML_BACKEND_SPLIT_AXIS_2 || ss.n_segments != 1 || ss.nr[0] != 1 || ggml_backend_meta_n_replicas(ss, tensor, n_devs) != 2) {
+        return false;
+    }
+    for (size_t j = 0; j < n_devs; j++) {
+        GGML_ASSERT(ss.ne[j] == 2*tensor->ne[2]/int64_t(n_devs));
+    }
+    return true;
+}
+
 // Each replica holds only its share of an attention result, one copy is not the full data.
 static void ggml_backend_meta_check_readable(const struct ggml_backend_meta_split_state & ss, const struct ggml_tensor * tensor, size_t n_devs) {
     if (ggml_backend_meta_n_replicas(ss, tensor, n_devs) > 1 && ggml_backend_meta_from_flash_attn(tensor)) {
@@ -1538,6 +1549,7 @@ static enum ggml_status ggml_backend_meta_buffer_init_tensor_impl(ggml_backend_m
     if (ggml_backend_meta_is_expert_split_mmid(tensor)) {
         const ggml_backend_meta_split_state ss0 = ggml_backend_meta_get_split_state(tensor->src[0], /*assume_sync =*/ true);
         GGML_ASSERT(ss0.n_segments == 1 && ss0.nr[0] == 1);
+        const bool ring = ggml_backend_meta_is_expert_ring(ss0, tensor->src[0], n_simple_bufs);
         int32_t offset = 0;
         for (size_t j = 0; j < n_simple_bufs; j++) {
             // only these backends read the expert split op params, the others would use wrong experts
@@ -1550,7 +1562,8 @@ static enum ggml_status ggml_backend_meta_buffer_init_tensor_impl(ggml_backend_m
             }
             ggml_set_op_params_i32(simple_tensors[j], GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT,  1);
             ggml_set_op_params_i32(simple_tensors[j], GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET, offset);
-            offset += ss0.ne[j];
+            ggml_set_op_params_i32(simple_tensors[j], GGML_MUL_MAT_ID_PARAM_EXPERT_RING,   ring ? tensor->src[0]->ne[2] : 0);
+            offset += ring ? ss0.ne[j]/2 : ss0.ne[j];
         }
     }
 
@@ -1787,6 +1800,14 @@ static void ggml_backend_meta_buffer_set_tensor(ggml_backend_buffer_t buffer, gg
             GGML_ASSERT(size   % chunk_size_full == 0);
             const int64_t i_start =  offset        /chunk_size_full;
             const int64_t i_stop  = (offset + size)/chunk_size_full;
+            if (ggml_backend_meta_is_expert_ring(split_state, tensor, n_bufs)) {
+                const size_t share = chunk_size_full/n_bufs;
+                for (size_t j = 0; j < 2*n_bufs; j++) {
+                    ggml_backend_tensor_set_2d(ggml_backend_meta_buffer_simple_tensor(tensor, j/2), (const char *) data + ((j + 1)/2 % n_bufs)*share,
+                        2*share*i_start + (j % 2)*share, share, i_stop - i_start, 2*share, chunk_size_full);
+                }
+                break;
+            }
             size_t offset_j = 0;
             for (size_t j = 0; j < n_bufs; j++) {
                 ggml_tensor * simple_tensor = ggml_backend_meta_buffer_simple_tensor(tensor, j);
@@ -1930,6 +1951,14 @@ static void ggml_backend_meta_buffer_get_tensor(ggml_backend_buffer_t buffer, co
             GGML_ASSERT(size   % chunk_size_full == 0);
             const int64_t i_start =  offset        /chunk_size_full;
             const int64_t i_stop  = (offset + size)/chunk_size_full;
+            if (ggml_backend_meta_is_expert_ring(split_state, tensor, n_bufs)) {
+                const size_t share = chunk_size_full/n_bufs;
+                for (size_t j = 0; j < n_bufs; j++) {
+                    ggml_backend_tensor_get_2d(ggml_backend_meta_buffer_simple_tensor(tensor, j), (char *) data + j*share,
+                        2*share*i_start, share, i_stop - i_start, 2*share, chunk_size_full);
+                }
+                break;
+            }
             size_t offset_j = 0;
             for (size_t j = 0; j < n_bufs; j++){
                 const ggml_tensor * simple_tensor = ggml_backend_meta_buffer_simple_tensor(tensor, j);
@@ -2204,7 +2233,7 @@ static void ggml_backend_meta_set_tensor_async(ggml_backend_t backend, ggml_tens
 
     // only the blocking write handles these layouts
     if (offset != 0 || !ggml_is_contiguous(tensor) || split_state.n_segments != 1 || split_state.nr[0] != 1 ||
-            split_state.axis == GGML_BACKEND_SPLIT_AXIS_PARTIAL) {
+            split_state.axis == GGML_BACKEND_SPLIT_AXIS_PARTIAL || ggml_backend_meta_is_expert_ring(split_state, tensor, n_backends)) {
         ggml_backend_synchronize(backend);
         ggml_backend_tensor_set(tensor, data, offset, size);
         return;
@@ -2261,6 +2290,7 @@ static void ggml_backend_meta_get_tensor_async(ggml_backend_t backend, const ggm
 
     const ggml_backend_meta_split_state split_state = ggml_backend_meta_get_split_state(tensor, /*assume_sync =*/ false);
     ggml_backend_meta_check_readable(split_state, tensor, n_backends);
+    GGML_ASSERT(!ggml_backend_meta_is_expert_ring(split_state, tensor, n_backends));
     GGML_ASSERT(split_state.n_segments == 1);
     GGML_ASSERT(split_state.nr[0]      == 1);
 

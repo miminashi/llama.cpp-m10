@@ -215,8 +215,11 @@ static float ggml_get_op_params_f32(const struct ggml_tensor * tensor, uint32_t 
 //   3 - src1 precision
 //  14 - nonzero if the ids are global and src0 holds only the experts [offset, offset + src0->ne[2]) (set by the meta backend)
 //  15 - expert offset
+//  13 - 0, or the number of all experts if the second half of src0 is a copy of the first half on the next device. A backend computes
+//       only the first half, or it shares the work of the copies: then all devices must get the same assignment from the ids
 #define GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT  14
 #define GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET 15
+#define GGML_MUL_MAT_ID_PARAM_EXPERT_RING   13
 static void ggml_set_op_params_i32(struct ggml_tensor * tensor, uint32_t i, int32_t value) {
     assert(i < GGML_MAX_OP_PARAMS / sizeof(int32_t));
     ((int32_t *)(tensor->op_params))[i] = value;
@@ -225,6 +228,12 @@ static void ggml_set_op_params_i32(struct ggml_tensor * tensor, uint32_t i, int3
 static void ggml_set_op_params_f32(struct ggml_tensor * tensor, uint32_t i, float value) {
     assert(i < GGML_MAX_OP_PARAMS / sizeof(float));
     ((float *)(tensor->op_params))[i] = value;
+}
+
+// number of experts that a MUL_MAT_ID computes, without the copies of the experts of the next device
+static inline int64_t ggml_mul_mat_id_n_own_experts(const struct ggml_tensor * dst) {
+    const int64_t n = dst->src[0]->ne[2];
+    return ((const int32_t *) dst->op_params)[GGML_MUL_MAT_ID_PARAM_EXPERT_RING] != 0 ? n/2 : n;
 }
 
 struct ggml_map_custom1_op_params {

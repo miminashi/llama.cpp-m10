@@ -72,6 +72,146 @@ static __global__ void plan(const int32_t * __restrict__ ids, const int64_t s0, 
     }
 }
 
+// issue slots of a tile per weight column: 4 rows x (columns + dequantization + loads and loop)
+static __device__ __forceinline__ int tile_cost(const int ncol) {
+    return ncol == 0 ? 0 : ncol > 8 ? 84 : ncol > 4 ? 48 : 30;
+}
+
+static constexpr int RING_MAX_DEVS = 32;
+
+// plan() for a device that also has the experts of the next device: the devices share the tiles so that the largest load is small.
+// The devices get the same ids and do the same computation, the order of the slots in one expert is the token order.
+// Group i is the share of device i, x[i] is the cost of the last tiles of group i, which device i - 1 computes.
+static __global__ void plan_ring(const int32_t * __restrict__ ids, const int64_t s0, const int64_t s1, const int ne0, const int ne1,
+                                 const int rank, const int n_dev, const int n_all,
+                                 int32_t * __restrict__ perm, int32_t * __restrict__ inv, tile * __restrict__ tiles) {
+    extern __shared__ int sh[];
+    const int nw = (ne1 + 31)/32;
+    uint32_t * bits  = (uint32_t *) sh;   // tokens of each expert
+    int      * count = sh + n_all*nw;
+    int      * low   = count + n_all;     // the slots [low, high) of the expert are computed here, they start at column base
+    int      * high  = low   + n_all;
+    int      * base  = high  + n_all;
+    int      * load  = base  + n_all;     // per group
+
+    const int tid = threadIdx.x;
+    const int n   = ne0*ne1;
+    const int g   = n_all/n_dev;
+    for (int i = tid; i < n_all*nw; i += blockDim.x) {
+        bits[i] = 0;
+    }
+    __syncthreads();
+    for (int s = tid; s < n; s += blockDim.x) {
+        const int e = ids[(s / ne0)*s1 + (s % ne0)*s0];
+        if (e >= 0 && e < n_all) {
+            atomicOr(&bits[e*nw + (s / ne0)/32], 1u << ((s / ne0) % 32));
+        }
+    }
+    __syncthreads();
+    for (int e = tid; e < n_all; e += blockDim.x) {
+        int c = 0;
+        for (int i = 0; i < nw; i++) {
+            c += __popc(bits[e*nw + i]);
+        }
+        count[e] = c;
+        low[e]   = 0;
+        high[e]  = 0;
+        base[e]  = 0;
+    }
+    __syncthreads();
+    for (int i = tid; i < n_dev; i += blockDim.x) {
+        int c = 0;
+        for (int e = i*g; e < (i + 1)*g; e++) {
+            c += (count[e]/NC)*tile_cost(NC) + tile_cost(count[e]%NC);
+        }
+        load[i] = c;
+    }
+    __syncthreads();
+    if (tid == 0) {
+        int sum = 0;
+        int hi  = 0;
+        for (int i = 0; i < n_dev; i++) {
+            sum += load[i];
+            hi = max(hi, load[i]);
+        }
+        // smallest limit t for the load of each device: x[i] >= load[i] + x[i + 1] - t, x[i] <= load[i]
+        int lo = (sum + n_dev - 1)/n_dev - 1;
+        int x_own = 0, x_next = 0;
+        while (hi - lo > 1) {
+            const int t = (lo + hi)/2;
+            bool ok = true;
+            int x = 0;
+            for (int i = 2*n_dev - 1; i >= 0 && ok; i--) {
+                const int l = load[i % n_dev];
+                x  = max(0, l + x - t);
+                ok = x <= l;
+            }
+            if (ok) {
+                hi = t;
+            } else {
+                lo = t;
+            }
+        }
+        int x = 0;
+        for (int i = 3*n_dev - 1; i >= 0; i--) {
+            x = max(0, load[i % n_dev] + x - hi);
+            if (i % n_dev == rank) {
+                x_own = x;
+            }
+            if (i % n_dev == (rank + 1) % n_dev) {
+                x_next = x;
+            }
+        }
+
+        int nt  = 0;
+        int col = 0;
+        for (int k = 0; k < 2; k++) {
+            const int group = (rank + k) % n_dev;
+            const int given = k == 0 ? x_own : x_next;
+            int rest = load[group]; // cost from this tile to the end of the group
+            for (int e = group*g; e < (group + 1)*g; e++) {
+                const int c = count[e];
+                bool first = true;
+                for (int i = 0; i < c; i += NC) {
+                    const int ncol = min(NC, c - i);
+                    const int tc   = tile_cost(ncol);
+                    const bool own  = 2*rest - tc > 2*given; // computed by the device of this group
+                    rest -= tc;
+                    if (own != (k == 0)) {
+                        continue;
+                    }
+                    if (first) {
+                        low[e]  = i;
+                        base[e] = col;
+                        first   = false;
+                    }
+                    high[e] = i + ncol;
+                    tiles[1 + nt++] = { e - group*g + k*g, col, ncol, 0 };
+                    col += ncol;
+                }
+            }
+        }
+        tiles[0] = { 0, col, nt, 0 };
+    }
+    __syncthreads();
+    for (int s = tid; s < n; s += blockDim.x) {
+        const int it = s / ne0;
+        const int e  = ids[it*s1 + (s % ne0)*s0];
+        int p = -1;
+        if (e >= 0 && e < n_all && high[e] > low[e]) {
+            int r = __popc(bits[e*nw + it/32] & ((1u << (it % 32)) - 1));
+            for (int i = 0; i < it/32; i++) {
+                r += __popc(bits[e*nw + i]);
+            }
+            if (r >= low[e] && r < high[e]) {
+                p = base[e] + r - low[e];
+                perm[p] = s;
+            }
+        }
+        inv[s] = p;
+    }
+}
+
 // H bytes per row and step: the weights 64*j + v + (0..H-1) from the low and 64*j + 32 + v + (0..H-1) from the high nibbles
 struct q4_K {
     static constexpr int bytes = 144;
@@ -343,14 +483,22 @@ struct plan_bufs {
 
     plan_bufs(ggml_backend_cuda_context & ctx, const ggml_tensor * mm) {
         const ggml_tensor * ids = mm->src[2];
-        const int n_exp = mm->src[0]->ne[2];
+        const int n_exp = ggml_mul_mat_id_n_own_experts(mm);
         const int n     = ids->ne[0]*ids->ne[1];
-        max_tiles = n/NC + n_exp;
+        max_tiles = n/NC + mm->src[0]->ne[2];
         perm.alloc(ctx.pool(), n);
         inv.alloc(ctx.pool(), n);
         tiles.alloc(ctx.pool(), 1 + max_tiles);
         const int offset = ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) != 0 ?
             ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET) : 0;
+        const int n_all = ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_RING);
+        const size_t nbytes_ring = ((ids->ne[1] + 31)/32 + 4)*n_all*sizeof(int) + RING_MAX_DEVS*sizeof(int);
+        if (n_all > 0 && n_all/n_exp <= RING_MAX_DEVS && nbytes_ring <= 47*1024) {
+            plan_ring<<<1, 256, nbytes_ring, ctx.stream()>>>((const int32_t *) ids->data, ids->nb[0]/sizeof(int32_t),
+                ids->nb[1]/sizeof(int32_t), ids->ne[0], ids->ne[1], offset/n_exp, n_all/n_exp, n_all, perm.get(), inv.get(), tiles.get());
+            CUDA_CHECK(cudaGetLastError());
+            return;
+        }
         plan<<<1, 256, 2*n_exp*sizeof(int), ctx.stream()>>>((const int32_t *) ids->data, ids->nb[0]/sizeof(int32_t),
             ids->nb[1]/sizeof(int32_t), ids->ne[0], ids->ne[1], offset, n_exp, perm.get(), inv.get(), tiles.get());
         CUDA_CHECK(cudaGetLastError());

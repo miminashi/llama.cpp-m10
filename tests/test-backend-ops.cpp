@@ -9966,6 +9966,74 @@ struct test_moe_ffn : public test_case {
     }
 };
 
+// test_moe_ffn on n_dev devices with two copies of the experts, the sum over the devices does not depend on how they share the work
+struct test_moe_ffn_ring : public test_moe_ffn {
+    const int n_dev;
+
+    std::string vars() override {
+        return test_moe_ffn::vars() + "," + VAR_TO_STR(n_dev);
+    }
+
+    test_moe_ffn_ring(ggml_type type_a, ggml_type type_down, int64_t n_embd, int64_t n_ff, int n_mats, int n_used, int64_t n, bool skew, int n_dev)
+        : test_moe_ffn(type_a, type_down, n_embd, n_ff, n_mats, n_used, n, -1, skew), n_dev(n_dev) {}
+
+    std::string op_desc(ggml_tensor * t) override {
+        GGML_UNUSED(t);
+        return "MOE_FFN_RING";
+    }
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        const int share = n_mats/n_dev;
+        // the first share is there again after the last share
+        ggml_tensor * exps[3] = {
+            ggml_new_tensor_3d(ctx, type_a, n_embd, n_ff, n_mats + share),
+            ggml_new_tensor_3d(ctx, type_a, n_embd, n_ff, n_mats + share),
+            ggml_new_tensor_3d(ctx, type_down, n_ff, n_embd, n_mats + share),
+        };
+        ggml_tensor * ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, n_used, n);
+        ggml_tensor * weights = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 1, n_used, n);
+        ggml_tensor * x = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, n_embd, 1, n);
+        ggml_tensor * sum = nullptr;
+        for (int j = 0; j < n_dev; ++j) {
+            auto mul_mat_id = [&](ggml_tensor * e, ggml_tensor * cur) {
+                e = ggml_view_3d(ctx, e, e->ne[0], e->ne[1], 2*share, e->nb[1], e->nb[2], j*share*e->nb[2]);
+                ggml_tensor * mm = ggml_mul_mat_id(ctx, e, cur, ids);
+                mm->op_params[13] = n_mats;
+                mm->op_params[14] = 1;
+                mm->op_params[15] = j*share;
+                return mm;
+            };
+            ggml_tensor * up   = mul_mat_id(exps[0], x);
+            ggml_tensor * gate = mul_mat_id(exps[1], x);
+            ggml_tensor * glu  = ggml_swiglu_split(ctx, gate, up);
+            if (mode == MODE_TEST) {
+                ggml_build_forward_expand(gf, up);
+            }
+            ggml_tensor * weighted = ggml_mul(ctx, mul_mat_id(exps[2], glu), weights);
+            ggml_tensor * out = nullptr;
+            for (int i = 0; i < n_used; ++i) {
+                ggml_tensor * v = ggml_view_2d(ctx, weighted, n_embd, n, weighted->nb[2], i*weighted->nb[1]);
+                out = i == 0 ? v : ggml_add(ctx, out, v);
+            }
+            sum = j == 0 ? out : ggml_add(ctx, sum, out);
+        }
+        ggml_set_name(sum, "out");
+        return sum;
+    }
+
+    void initialize_tensors(ggml_context * ctx) override {
+        test_moe_ffn::initialize_tensors(ctx);
+        const int share = n_mats/n_dev;
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+            if (t->op == GGML_OP_NONE && t->view_src == nullptr && t->ne[2] == n_mats + share && ggml_is_quantized(t->type)) {
+                std::vector<uint8_t> data(share*t->nb[2]);
+                ggml_backend_tensor_get(t, data.data(), 0, data.size());
+                ggml_backend_tensor_set(t, data.data(), n_mats*t->nb[2], data.size());
+            }
+        }
+    }
+};
+
 // mul_mat with src1 in [0, 1]: a zero-mean src1 hides errors in the zero point or the min of a quantized src0
 struct test_mul_mat_pos : public test_mul_mat {
     using test_mul_mat::test_mul_mat;
@@ -17005,6 +17073,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_moe_ffn(type_a, type_down, 2048,  512,  8, 4, 130, 8));
         test_cases.emplace_back(new test_moe_ffn(type_a, type_down, 1024,  512, 32, 8, 512, 0, true));
     }
+
+    test_cases.emplace_back(new test_moe_ffn_ring(GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, 512, 256, 16, 4,    4, false, 4)); // no balance for a few tokens
+    test_cases.emplace_back(new test_moe_ffn_ring(GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, 512, 256, 16, 4,   33, false, 4));
+    test_cases.emplace_back(new test_moe_ffn_ring(GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, 512, 256, 32, 2,  512, false, 8));
+    test_cases.emplace_back(new test_moe_ffn_ring(GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, 512, 256, 32, 2,  512, true,  8));
+    test_cases.emplace_back(new test_moe_ffn_ring(GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, 512, 256, 32, 4,  512, true,  4));
+    test_cases.emplace_back(new test_moe_ffn_ring(GGML_TYPE_Q5_K, GGML_TYPE_Q5_K, 512, 256, 32, 4, 2048, true,  4)); // too many tokens to balance: own experts only
 
     test_cases.emplace_back(new test_moe_reduce(63,  2, 17));
     test_cases.emplace_back(new test_moe_reduce(2048, 8, 128));

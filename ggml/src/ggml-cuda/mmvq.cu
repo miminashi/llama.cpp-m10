@@ -1692,7 +1692,7 @@ bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tenso
             ggml_cuda_should_use_mmq_few(src0, src1, ids, dst, cc)) {
         return false;
     }
-    mmv_nodp4a::id_range ir = { 0, (int) src0->ne[2] };
+    mmv_nodp4a::id_range ir = { 0, (int) ggml_mul_mat_id_n_own_experts(dst) };
     if (ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) != 0) {
         ir.off = ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET);
     }

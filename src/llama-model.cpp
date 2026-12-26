@@ -539,6 +539,31 @@ struct ggml_backend_meta_split_state llama_meta_device_get_split_state(const str
     };
     const bool expert_split = use_expert_split();
 
+    // LLAMA_SPLIT_EXPERT_REPLICAS=1: each device also holds the experts of the next device, so that a batch can be balanced over the devices.
+    // All products of a layer must share the work in the same way, so only the types of the kernels that do this are allowed.
+    auto use_expert_replicas = [&]() -> bool {
+        static const bool enabled = [] {
+            const char * env = getenv("LLAMA_SPLIT_EXPERT_REPLICAS");
+            return env != nullptr && atoi(env) != 0;
+        }();
+        if (!enabled || !expert_split || ud->n_devices < 3 || tensor->ne[2] % ud->n_devices != 0) {
+            return false;
+        }
+        const float * tensor_split = ud->model->tensor_split();
+        for (size_t j = 1; tensor_split != nullptr && j < ud->n_devices; j++) {
+            if (tensor_split[j] != tensor_split[0]) {
+                return false;
+            }
+        }
+        const auto & layer = ud->model->layers[std::stoi(tensor_name.substr(4))];
+        for (const ggml_tensor * t : {layer.ffn_up_exps, layer.ffn_gate_exps, layer.ffn_down_exps}) {
+            if (t == nullptr || (t->type != GGML_TYPE_Q4_K && t->type != GGML_TYPE_Q5_K) || t->ne[0] % 256 != 0) {
+                return false;
+            }
+        }
+        return true;
+    };
+
     static const std::regex pattern_output_weight("output\\.weight");
     static const std::regex pattern_output_bias  ("output\\.bias");
 
@@ -1162,6 +1187,14 @@ struct ggml_backend_meta_split_state llama_meta_device_get_split_state(const str
         }
         const std::vector<std::pair<int64_t, uint32_t>> segments = get_split_segments(split_state.axis, tc.il);
         const std::vector<int64_t> granularity = get_split_granularity(blck_size, tc.il, segments);
+        if (use_expert_replicas()) {
+            for (size_t j = 0; j < ud->n_devices; j++) {
+                split_state.ne[j] = 2*tensor->ne[2]/ud->n_devices;
+            }
+            split_state.nr[0]      = 1;
+            split_state.n_segments = 1;
+            return split_state;
+        }
         if (use_attn_replicas(tc.il, segments, granularity)) {
             // slice i goes to the devices j with j % n_slices == i
             for (size_t is = 0; is < segments.size(); is++) {

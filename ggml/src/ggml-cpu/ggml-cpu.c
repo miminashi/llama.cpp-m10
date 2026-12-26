@@ -1651,7 +1651,7 @@ static inline int32_t ggml_mul_mat_id_local_id(const struct ggml_tensor * dst, i
         return id;
     }
     const int32_t local = id - ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET);
-    return local >= 0 && local < dst->src[0]->ne[2] ? local : -1;
+    return local >= 0 && local < ggml_mul_mat_id_n_own_experts(dst) ? local : -1;
 }
 
 static void ggml_compute_forward_mul_mat_id_scale(

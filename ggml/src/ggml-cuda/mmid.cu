@@ -367,7 +367,7 @@ const ggml_tensor * ggml_cuda_mmid_local_ids(
     const int n_blocks   = (ne0*ne1 + block_size - 1) / block_size;
     mmid_local_ids_kernel<<<n_blocks, block_size, 0, ctx.stream()>>>(
         (const int32_t *) ids->data, buf.ptr, ne0, ne1, ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t),
-        ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET), mm->src[0]->ne[2]);
+        ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET), ggml_mul_mat_id_n_own_experts(mm));
     CUDA_CHECK(cudaGetLastError());
 
     tmp          = *ids;
