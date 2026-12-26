@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-26。「長い文脈のゴール 2」の準備中。GPU の走行とサーバの起動は、ユーザの「再開してください」まで待つ。コードの作業は進める)
+- status: running (2026-12-26 14:42 再開。「長い文脈のゴール 2」)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること: 長い文脈のゴール 2 (PROTOCOL.md)。branch m10/fa-pp で attention の pp カーネル (fattn-tile) を Maxwell 向けに速くする。カーネル (fattn-pp-nodp4a.cuh) は書き終え、CPU 上の模擬で 6 形状とも計算結果が正しいことを確認した。nvcc でのビルドと速度は未確認。再開後: 基準の文脈 0 / 32k / 64k を測る -> ビルド -> results/long-ctx2/sweep.sh BUILD 1 OUT で 6 形状の op の正しさと perf (env GGML_CUDA_FA_PP、0 = 従来の tile カーネル) -> 最速の形だけ残す -> A/B。前回の結果: (ユーザの判断待ち: 電力上限、本番の構成とモデル、GPU 9 の点検)。長い文脈: 32k で pp512 112.5 -> 229.4、tg128 33.8 -> 39.8 t/s (env LLAMA_SPLIT_ATTN_REPLICAS=1)。レポート: report/2026-12-26_003211_m10_long_context.md。GPU 5 と 7 を含む組は連続負荷で 91 °C になったので、8 GPU は 0,2,3,4,6,12,13,14 を使う
