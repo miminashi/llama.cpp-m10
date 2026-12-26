@@ -2697,6 +2697,9 @@ static int ggml_cuda_try_fuse_moe_nodp4a(ggml_backend_cuda_context * cuda_ctx, g
         return 0;
     }
     const int n = 4 + match.node_count;
+    if (n >= 32) { // limit of ggml_can_fuse_subgraph
+        return 0;
+    }
     std::vector<ggml_op> ops;
     for (int j = i; j < i + n; ++j) {
         ops.push_back(cgraph->nodes[j]->op);

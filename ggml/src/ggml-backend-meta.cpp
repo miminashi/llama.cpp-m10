@@ -546,7 +546,7 @@ static int64_t ggml_backend_meta_n_replicas(const struct ggml_backend_meta_split
 
 // Two copies of the experts: device j holds the shares j and j + 1 (modulo the number of devices).
 static bool ggml_backend_meta_is_expert_ring(const struct ggml_backend_meta_split_state & ss, const struct ggml_tensor * tensor, size_t n_devs) {
-    if (ss.axis != GGML_BACKEND_SPLIT_AXIS_2 || ss.n_segments != 1 || ss.nr[0] != 1 || ggml_backend_meta_n_replicas(ss, tensor, n_devs) != 2) {
+    if (tensor->op != GGML_OP_NONE || !ggml_is_quantized(tensor->type) || ss.axis != GGML_BACKEND_SPLIT_AXIS_2 || ss.n_segments != 1 || ss.nr[0] != 1 || ggml_backend_meta_n_replicas(ss, tensor, n_devs) != 2) {
         return false;
     }
     for (size_t j = 0; j < n_devs; j++) {
@@ -1559,6 +1559,14 @@ static enum ggml_status ggml_backend_meta_buffer_init_tensor_impl(ggml_backend_m
             if (dev && reg_name != "CUDA" && reg_name != "ROCm" && reg_name != "MUSA" && reg_name != "CPU") {
                 GGML_ABORT("%s: expert split of %s is not supported by backend %s, unset LLAMA_SPLIT_EXPERTS",
                     __func__, tensor->src[0]->name, reg_name.c_str());
+            }
+            if (ring && dev) {
+                // all devices must share the work of the copies in the same way
+                const ggml_tensor * src0_0 = ggml_backend_meta_buffer_simple_tensor(tensor->src[0], 0);
+                const ggml_backend_dev_t dev_0 = ggml_backend_buft_get_device(ggml_backend_buffer_get_type(src0_0->buffer));
+                if (strcmp(ggml_backend_dev_description(dev), ggml_backend_dev_description(dev_0)) != 0) {
+                    GGML_ABORT("%s: expert replicas need devices of the same model, unset LLAMA_SPLIT_EXPERT_REPLICAS", __func__);
+                }
             }
             ggml_set_op_params_i32(simple_tensors[j], GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT,  1);
             ggml_set_op_params_i32(simple_tensors[j], GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET, offset);

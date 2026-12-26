@@ -536,7 +536,7 @@ bool ggml_cuda_mul_mat_id_nodp4a_ok(const ggml_tensor * dst, const int cc) {
     return enabled && GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && mmid_nodp4a::type_id(src0) >= 0 &&
         ggml_get_src_scale(dst, 0) == nullptr && src1->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32 && ids->type == GGML_TYPE_I32 &&
         dst->ne[2] > MMVQ_MAX_BATCH_SIZE && src0->ne[0] % mmid_nodp4a::QK == 0 && src0->ne[1] <= INT_MAX/2 && src0->ne[2] <= 2048 &&
-        src0->ne[3] == 1 && src1->ne[3] == 1 && ids->ne[2] == 1 && ids->ne[3] == 1 && ids->ne[0]*ids->ne[1] < (1 << 24) &&
+        src0->ne[3] == 1 && src1->ne[3] == 1 && ids->ne[2] == 1 && ids->ne[3] == 1 && ids->ne[0]*ids->ne[1]/mmid_nodp4a::NC + src0->ne[2] <= 65535 && // grid size
         src0->nb[0] == ggml_type_size(src0->type) && src1->nb[0] == sizeof(float) && dst->nb[0] == sizeof(float) &&
         src0->nb[1] % 16 == 0 && src0->nb[2] % 16 == 0 && src1->nb[1] % 16 == 0 && src1->nb[2] % 16 == 0;
 }
