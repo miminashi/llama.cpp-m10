@@ -96,7 +96,8 @@ struct row_scores<C, 1> {
 
 // NT: K/V rows per shared memory tile. C columns per warp. Grid: x = tile of NW*C/G queries, y = parallel blocks over K/V, z = group of G Q heads.
 // Signature of fattn_kernel_t, K/V strides in bytes.
-template <int C, int G, int NW, int NT>
+// UB, UV: unroll factors of the row loops, a long loop body does not fit in the instruction cache.
+template <int C, int G, int NW, int NT, int UB, int UV>
 __launch_bounds__(NW*32, 1)
 static __global__ void attend(
         const float2 * Q_f2, const char * K, const char * V, const half * mask, const float * sinks,
@@ -202,7 +203,7 @@ static __global__ void attend(
             fetch();
         }
 
-#pragma unroll
+#pragma unroll UB
         for (int rb = 0; rb < NT; rb += R) {
             float s[C];
             row_scores<C, R>::get(sm_k, rb, q, s);
@@ -244,7 +245,7 @@ static __global__ void attend(
             sm_w[lane] = w;
             asm volatile("" ::: "memory");
 
-#pragma unroll
+#pragma unroll UV
             for (int r = 0; r < R; ++r) {
                 float wr[C];
 #pragma unroll

@@ -666,9 +666,9 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx,
 }
 
 // Maxwell: attention of many query tokens over an f16 K/V cache with few shared memory loads per FMA (fattn-pp-nodp4a.cuh).
-template <int C, int G, int NW, int NT>
+template <int C, int G, int NW, int NT, int UB, int UV>
 static void ggml_cuda_flash_attn_ext_pp_nodp4a_case(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
-    fattn_kernel_t kernel = fattn_pp_nodp4a::attend<C, G, NW, NT>;
+    fattn_kernel_t kernel = fattn_pp_nodp4a::attend<C, G, NW, NT, UB, UV>;
     launch_fattn<fattn_pp_nodp4a::D, NW*C/G, G, char, char>(ctx, dst, kernel, NW, 0, NT, false, false, false, false);
 }
 
@@ -709,12 +709,14 @@ static bool ggml_cuda_flash_attn_ext_pp_nodp4a(ggml_backend_cuda_context & ctx, 
         return false;
     }
     switch (shape) {
-        case 2:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1, 16, 16>(ctx, dst); break;
-        case 3:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1,  8,  8>(ctx, dst); break;
-        case 4:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1,  8,  8>(ctx, dst); break;
-        case 5:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1,  8, 16>(ctx, dst); break;
-        case 6:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1,  4,  8>(ctx, dst); break;
-        default: ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1,  8, 16>(ctx, dst); break;
+        case 1:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 8, 1, 1>(ctx, dst); break;
+        case 2:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 8, 1, 4>(ctx, dst); break;
+        case 3:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 16, 1, 1>(ctx, dst); break;
+        case 4:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 4, 8, 1, 1>(ctx, dst); break;
+        case 5:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1, 16, 16, 1, 1>(ctx, dst); break;
+        case 6:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1, 8, 8, 1, 1>(ctx, dst); break;
+        case 7:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 8, 2, 1>(ctx, dst); break;
+        default: return false;
     }
     return true;
 }
