@@ -1,0 +1,8 @@
+long {'n': 10400, 'pp': 317.7, 'tg': 43.66, 'acc': 58, 'dn': 74} '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **Robert Boulter**: A biography and career overview of the Englis'
+save 10495
+cached same True {'n': 4, 'pp': 8.2, 'tg': 47.65, 'acc': 58, 'dn': 74}
+restore 10495
+restored same True {'n': 4, 'pp': 10.0, 'tg': 47.61, 'acc': 58, 'dn': 74}
+restored in slot 1 same True {'n': 4, 'pp': 9.6, 'tg': 47.01, 'acc': 58, 'dn': 74}
+P2 alone {'n': 7272, 'pp': 334.6, 'tg': 40.12, 'acc': 55, 'dn': 78} '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics:\n\n1.  **The Ise-class battleships (Ise and Hyūga):** The text details their con'
+parallel same True False {'n': 10400, 'pp': 243.5, 'tg': 11.44, 'acc': 59, 'dn': 72} {'n': 7272, 'pp': 135.7, 'tg': 24.63, 'acc': 55, 'dn': 79} '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **Robert Boulter**: A biography and career overview of the Englis' '\n\n<think>\n\n</think>\n\nBased on the text provided, here are three topics covered:\n\n1.  **The Ise-class battleships (Ise and Hyūga):** The text details t'

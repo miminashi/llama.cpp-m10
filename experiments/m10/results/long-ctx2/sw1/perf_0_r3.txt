@@ -1,0 +1,18 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 8120 MiB):
+  Device 0: Tesla M10, compute capability 5.0, VMM: yes, VRAM: 8120 MiB
+Testing 2 devices
+
+Backend 1/2: CUDA0
+  Device description: Tesla M10
+  Device memory: 8120 MB (8090 MB free)
+
+  FLASH_ATTN_EXT(hsk=256,hsv=256,nh=1,nr23=[2,1],kv=512,nb=512,mask=1,sinks=0,max_bias=0.000000,logit_softcap=0.000000,prec=f32,type_K=f16,type_V=f16,permute=[0,1,2,3],kv_view=1,v_is_view_of_k=0,n_kv_max=0,q_head_padding=0,mask_heads=1,mask_padded=0):                      748 runs -  1607.57 us/run - 536.87 MFLOP/run - 333.96 GFLOPS
+  FLASH_ATTN_EXT(hsk=256,hsv=256,nh=1,nr23=[2,1],kv=2048,nb=512,mask=1,sinks=0,max_bias=0.000000,logit_softcap=0.000000,prec=f32,type_K=f16,type_V=f16,permute=[0,1,2,3],kv_view=1,v_is_view_of_k=0,n_kv_max=0,q_head_padding=0,mask_heads=1,mask_padded=0):                     188 runs -  6028.40 us/run -   2.15 GFLOP/run - 356.23 GFLOPS
+  FLASH_ATTN_EXT(hsk=256,hsv=256,nh=1,nr23=[2,1],kv=8192,nb=512,mask=1,sinks=0,max_bias=0.000000,logit_softcap=0.000000,prec=f32,type_K=f16,type_V=f16,permute=[0,1,2,3],kv_view=1,v_is_view_of_k=0,n_kv_max=0,q_head_padding=0,mask_heads=1,mask_padded=0):                      48 runs - 22724.58 us/run -   8.59 GFLOP/run - 378.00 GFLOPS
+  FLASH_ATTN_EXT(hsk=256,hsv=256,nh=1,nr23=[2,1],kv=32768,nb=512,mask=1,sinks=0,max_bias=0.000000,logit_softcap=0.000000,prec=f32,type_K=f16,type_V=f16,permute=[0,1,2,3],kv_view=1,v_is_view_of_k=0,n_kv_max=0,q_head_padding=0,mask_heads=1,mask_padded=0):                     12 runs - 89383.25 us/run -  34.36 GFLOP/run - 384.41 GFLOPS
+  FLASH_ATTN_EXT(hsk=256,hsv=256,nh=1,nr23=[2,1],kv=65536,nb=512,mask=1,sinks=0,max_bias=0.000000,logit_softcap=0.000000,prec=f32,type_K=f16,type_V=f16,permute=[0,1,2,3],kv_view=1,v_is_view_of_k=0,n_kv_max=0,q_head_padding=0,mask_heads=1,mask_padded=0):                      6 runs - 178789.67 us/run -  68.72 GFLOP/run - 384.36 GFLOPS
+  Backend CUDA0: OK
+Backend 2/2: CPU
+  Skipping
+2/2 backends passed
+OK

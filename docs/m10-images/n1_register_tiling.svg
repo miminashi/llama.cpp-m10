@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 420" width="840" height="420" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>レジスタでの使い回し</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="420" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">変更前</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">計算のたびに K と Q の両方を共有メモリから読む</text>
+<rect x="20" y="44" width="200" height="60" rx="5" fill="#eceff3" stroke="#8a919c" stroke-width="1.5"/>
+<text x="120" y="70" font-size="13" fill="#1d2430" text-anchor="middle">共有メモリ</text>
+<text x="120" y="88" font-size="13" fill="#1d2430" text-anchor="middle">K の行と Q</text>
+<rect x="270" y="44" width="80" height="60" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="310" y="70" font-size="13" fill="#1d2430" text-anchor="middle">読む</text>
+<text x="310" y="88" font-size="13" fill="#1d2430" text-anchor="middle">K, Q</text>
+<rect x="354" y="44" width="86" height="60" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="397" y="70" font-size="13" fill="#ffffff" text-anchor="middle">積和</text>
+<text x="397" y="88" font-size="13" fill="#ffffff" text-anchor="middle">(少し)</text>
+<rect x="460" y="44" width="80" height="60" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="500" y="70" font-size="13" fill="#1d2430" text-anchor="middle">読む</text>
+<text x="500" y="88" font-size="13" fill="#1d2430" text-anchor="middle">K, Q</text>
+<rect x="544" y="44" width="86" height="60" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="587" y="70" font-size="13" fill="#ffffff" text-anchor="middle">積和</text>
+<text x="587" y="88" font-size="13" fill="#ffffff" text-anchor="middle">(少し)</text>
+<rect x="650" y="44" width="80" height="60" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="690" y="70" font-size="13" fill="#1d2430" text-anchor="middle">読む</text>
+<text x="690" y="88" font-size="13" fill="#1d2430" text-anchor="middle">K, Q</text>
+<rect x="734" y="44" width="86" height="60" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="777" y="70" font-size="13" fill="#ffffff" text-anchor="middle">積和</text>
+<text x="777" y="88" font-size="13" fill="#ffffff" text-anchor="middle">(少し)</text>
+<line x1="222" y1="74" x2="266" y2="74" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="270" y="128" font-size="12" fill="#59626f" text-anchor="start">読み込みと同期の待ちが、計算のたびに入る</text>
+<line x1="20" y1="150" x2="820" y2="150" stroke="#59626f" stroke-width="1.8"/>
+<text x="20" y="180" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">変更後</text>
+<text x="88" y="180" font-size="13" fill="#59626f" text-anchor="start">Q と途中の合計はレジスタに置いたまま、K の 1 行を 8 個の query で使い回す</text>
+<rect x="20" y="200" width="200" height="46" rx="5" fill="#eceff3" stroke="#8a919c" stroke-width="1.5"/>
+<text x="120" y="228" font-size="13" fill="#1d2430" text-anchor="middle">共有メモリ: K/V 16 行</text>
+<rect x="270" y="200" width="80" height="46" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="310" y="228" font-size="13" fill="#1d2430" text-anchor="middle">K を 1 行</text>
+<line x1="222" y1="223" x2="266" y2="223" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="352" y1="223" x2="380" y2="223" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="384" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="409" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q1</text>
+<rect x="438" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="463" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q2</text>
+<rect x="492" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="517" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q3</text>
+<rect x="546" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="571" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q4</text>
+<rect x="600" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="625" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q5</text>
+<rect x="654" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="679" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q6</text>
+<rect x="708" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="733" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q7</text>
+<rect x="762" y="200" width="50" height="46" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="787" y="228" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">q8</text>
+<text x="600" y="266" font-size="12" fill="#59626f" text-anchor="middle">レジスタ上の 8 query と続けて積和</text>
+<text x="20" y="300" font-size="14" fill="#1d2430" text-anchor="start" font-weight="700">スコアの集計 (32 個の lane で同時)</text>
+<rect x="20" y="316" width="380" height="40" rx="5" fill="#eceff3" stroke="#8a919c" stroke-width="1.5"/>
+<text x="210" y="341" font-size="12" fill="#1d2430" text-anchor="middle">普通の方法: 送る側と残す側を毎回選ぶ → 交換 → 加算</text>
+<rect x="20" y="366" width="380" height="40" rx="5" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="210" y="391" font-size="12" fill="#ffffff" text-anchor="middle">今回: lane ごとに並び順をずらしておく → 交換 → 加算</text>
+<text x="420" y="341" font-size="13" fill="#59626f" text-anchor="start">1 段あたり 4 命令</text>
+<text x="420" y="391" font-size="13" fill="#59626f" text-anchor="start">1 段あたり 2 命令</text></svg>

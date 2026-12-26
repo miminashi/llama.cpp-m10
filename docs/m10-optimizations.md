@@ -30,14 +30,16 @@ Before              4 GPUs  11.2  ###########
 
 ### Long context
 
-Speed with 32k tokens already in the context. Both sides use 8 GPUs with tensor split, measured in 3 alternating rounds on 2026-12-25 and 26.
+Speed with 32k or 64k tokens already in the context. All columns use 8 GPUs with tensor split. Neighboring columns were measured against each other in 3 alternating rounds (2026-12-25 and 26).
 
-| | Attention not shared | Shared (`LLAMA_SPLIT_ATTN_REPLICAS=1`) | Speedup |
+| | Attention not shared | Shared (`LLAMA_SPLIT_ATTN_REPLICAS=1`) | Plus LP1 and LP2 |
 |---|---:|---:|---:|
-| Generation | 33.8 t/s | **39.8 t/s** | **1.18x** |
-| Prompt processing | 112 t/s | **229 t/s** | **2.04x** |
+| 32k: prompt processing | 112 t/s | 229 t/s | **288 t/s** |
+| 32k: generation | 33.8 t/s | 39.8 t/s | **40.4 t/s** |
+| 64k: prompt processing | not measured | 160 t/s | **223 t/s** |
+| 64k: generation | not measured | 37.2 t/s | **37.7 t/s** |
 
-With an empty context, generation is about the same (41.8 -> 41.7 t/s). These runs use a different set of GPUs, so do not compare them directly with the table above. The K/V copies need more memory: with a 128k context, each GPU uses 4.4 GB instead of 3.4 GB.
+With an empty context, generation is about 42 t/s in all cases. These runs use a different set of GPUs, so do not compare them directly with the table above. The K/V copies need more memory: with a 128k context, each GPU uses 4.4 GB instead of 3.4 GB.
 
 ## Why it was slow
 
@@ -64,6 +66,7 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [62](#fig-k1) | Skip the input quantization for Q8_0 | +3.6% | `mmv-nodp4a.cuh`, `mmvq.cu` |
 | [69](#fig-k2) | Read the router weights 16 bytes at a time | +1.6% (+4.1% with an F16 router model) | `mmv-nodp4a.cuh`, `mmvq.cu` |
 | [66](#fig-k5) | Long-context attention: run 2 blocks per SM | +11% at 16k, +22% at 32k | `fattn-dec-nodp4a.cuh`, `fattn.cu` |
+| [LP1](#fig-lp1) | Prompt processing with a long context: keep Q and the running sums of attention in registers | Kernel alone 1.85x. With LP2, prompt processing +26% at 32k and +40% at 64k | `fattn-pp-nodp4a.cuh`, `fattn.cu` |
 | [5, 20](#fig-k4) | Tune the settings for small token batches | Prompt processing of 2 to 8 tokens +13 to 28% | `mmvq.cu`, `ggml-cuda.cu` |
 
 ### 2. Fewer launches and less waiting
@@ -83,6 +86,7 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [46](#fig-g3) | Assign whole MoE experts to GPUs | +8% on 8 GPUs, prompt processing +79% | `llama-model.cpp`, `ggml-backend-meta.cpp` |
 | [67](#fig-g4) | Split the shared expert between GPUs too | +5.4%, prompt processing +7.5% | `llama-model.cpp` |
 | [LC](#fig-lc) | Keep copies of the K/V heads on the idle GPUs and share the attention work between all GPUs | +18% with a 32k context, prompt processing +104% | `llama-model.cpp`, `ggml-backend-meta.cpp`, `fattn.cu`, `allreduce.cu` |
+| [LP2](#fig-lp2) | Send the attention mask and the other inputs to all GPUs at the same time | Transfer 46.6 -> 10.1 ms at 32k, prompt processing +2% | `ggml-backend-meta.cpp`, `ggml-backend.cpp` |
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
@@ -218,6 +222,24 @@ In **generation**, most of the time goes to reading K/V from memory. Splitting t
 
 The formulas and the time breakdown are in the [long-context report](../report/2026-12-26_003211_m10_long_context.md) (Japanese).
 
+<a id="fig-lp1"></a>
+
+#### Reuse registers in attention (LP1)
+
+Before, each small piece of work loaded both K and Q from shared memory. Now Q and the running sums stay in registers, and one K row serves 8 queries. When the lanes add up the scores, each lane keeps its values in its own order, so no instructions are needed to select what to send and what to keep.
+
+![Register tiling](m10-images/n1_register_tiling_en.svg)
+
+<a id="fig-lp2"></a>
+
+#### Send the inputs to all GPUs at the same time (LP2)
+
+The attention mask is a table of queries by context length, tens of MB with a long context. It was sent to one GPU after the other, with a wait each time. Now all transfers start together, followed by a single wait.
+
+![Parallel mask upload](m10-images/n2_parallel_upload_en.svg)
+
+Details of LP1 and LP2 are in the [long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md) (Japanese).
+
 ## Tried but not adopted
 
 | # | Change | Result |
@@ -229,7 +251,7 @@ The formulas and the time breakdown are in the [long-context report](../report/2
 | 18 | Compute all experts in one launch | 2 to 8 times slower |
 | 27 | Issue work from one thread per GPU | Generation 3 to 5% slower |
 | 33 | Overlapped speculative decoding with a small model on another GPU | Slower than the main model alone |
-| 41 | Upload inputs asynchronously | No difference |
+| 41 | Upload inputs asynchronously | No difference with an empty context. It helps with a long context, so LP2 adopted it later |
 
 ## Usage
 
@@ -251,6 +273,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 | `LLAMA_SPLIT_ATTN_REPLICAS=1` | Share the attention work between all GPUs when there are more GPUs than K/V heads (Qwen3.5 / 3.6, even tensor split, CUDA only). Does not work with imatrix | Off |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | Do not use the kernel from 62 (for comparison) | Used |
 | `GGML_CUDA_NO_MMV_F=1` | Do not use the kernel from 69 (for comparison) | Used |
+| `GGML_CUDA_FA_PP=0` | Do not use the kernel from LP1 (for comparison) | Used |
 
 ### What to choose
 
@@ -264,6 +287,7 @@ Most measurements use Qwen3.6-35B-A3B. 46 and 67 only help MoE models. The effec
 
 - [Final report](../report/2026-12-25_173146_m10_final_report.md): comparison with the original code, long run, how to reproduce
 - [Long-context report](../report/2026-12-26_003211_m10_long_context.md): how attention is shared, and measurements
+- [Long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md): how LP1 and LP2 work, and the results (Japanese)
 - [Log of measures](../experiments/m10/STATE.md): results and decisions for about 70 measures
 - [Results of each measure](../experiments/m10/results/)
 - [Measurements and research before the work](../report/2026-12-13_195652_m10_maxwell_baseline.md)

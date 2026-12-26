@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>Parallel mask upload</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/><text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">Before</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">one GPU after the other (46.6 ms with 32k tokens)</text>
+<rect x="110" y="44" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="152" y="60" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1</text>
+<rect x="198" y="53" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="240" y="69" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2</text>
+<rect x="286" y="62" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="328" y="78" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3</text>
+<rect x="374" y="71" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="416" y="87" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4</text>
+<rect x="462" y="80" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="504" y="96" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5</text>
+<rect x="550" y="89" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="592" y="105" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6</text>
+<rect x="638" y="98" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="680" y="114" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7</text>
+<rect x="726" y="107" width="84" height="22" rx="5" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="768" y="123" font-size="12" fill="#1d2430" text-anchor="middle">GPU 8</text>
+<text x="20" y="64" font-size="13" fill="#1d2430" text-anchor="start">mask</text>
+<line x1="20" y1="150" x2="820" y2="150" stroke="#59626f" stroke-width="1.8"/>
+<text x="20" y="180" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">After</text>
+<text x="88" y="180" font-size="13" fill="#59626f" text-anchor="start">start all 8 transfers, then wait once (10.1 ms)</text>
+<rect x="110" y="194" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="206" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="218" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="230" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="242" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="254" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="266" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<rect x="110" y="278" width="150" height="9" rx="2" fill="#2f6fb5" stroke="none" stroke-width="1.5"/>
+<text x="20" y="246" font-size="13" fill="#1d2430" text-anchor="start">mask</text>
+<text x="276" y="246" font-size="13" fill="#59626f" text-anchor="start">at the same time</text></svg>

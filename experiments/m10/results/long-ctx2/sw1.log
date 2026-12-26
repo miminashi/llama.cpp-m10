@@ -1,0 +1,27 @@
+shape 1: OK 43 FAIL 0
+shape 2: OK 43 FAIL 0
+shape 3: OK 43 FAIL 0
+shape 4: OK 43 FAIL 0
+shape 5: OK 43 FAIL 0
+shape 6: OK 43 FAIL 0
+r1 shape 0: 1645.41 us/run 6037.49 us/run 22757.06 us/run 89524.50 us/run 178930.17 us/run 
+r1 shape 1: 1639.99 us/run 4984.84 us/run 18054.98 us/run 70219.07 us/run 139713.12 us/run 
+r1 shape 2: 1533.02 us/run 4728.46 us/run 17517.85 us/run 68666.47 us/run 136878.62 us/run 
+r1 shape 3: 1357.08 us/run 4015.80 us/run 14785.33 us/run 57890.67 us/run 115330.70 us/run 
+r1 shape 4: 1569.70 us/run 5286.77 us/run 20177.55 us/run 79793.27 us/run 159275.00 us/run 
+r1 shape 5: 1495.33 us/run 5000.03 us/run 19091.23 us/run 75488.60 us/run 150666.75 us/run 
+r1 shape 6: 1376.45 us/run 4081.25 us/run 15043.43 us/run 58919.44 us/run 117412.10 us/run 
+r2 shape 0: 1605.41 us/run 6020.27 us/run 22695.15 us/run 89276.83 us/run 178519.83 us/run 
+r2 shape 1: 1636.81 us/run 4973.54 us/run 18017.37 us/run 70066.27 us/run 139390.75 us/run 
+r2 shape 2: 1530.66 us/run 4721.14 us/run 17489.62 us/run 68572.33 us/run 136729.38 us/run 
+r2 shape 3: 1355.54 us/run 4011.69 us/run 14770.46 us/run 57825.94 us/run 115223.50 us/run 
+r2 shape 4: 1568.65 us/run 5283.36 us/run 20168.70 us/run 79762.07 us/run 159223.88 us/run 
+r2 shape 5: 1494.96 us/run 4999.65 us/run 19091.30 us/run 75486.13 us/run 150679.50 us/run 
+r2 shape 6: 1375.97 us/run 4084.47 us/run 15067.96 us/run 59017.83 us/run 117595.00 us/run 
+r3 shape 0: 1607.57 us/run 6028.40 us/run 22724.58 us/run 89383.25 us/run 178789.67 us/run 
+r3 shape 1: 1638.09 us/run 4978.72 us/run 18031.77 us/run 70145.87 us/run 139520.25 us/run 
+r3 shape 2: 1532.33 us/run 4725.48 us/run 17506.27 us/run 68640.87 us/run 136825.50 us/run 
+r3 shape 3: 1358.08 us/run 4014.41 us/run 14782.40 us/run 57872.11 us/run 115311.50 us/run 
+r3 shape 4: 1589.69 us/run 5286.29 us/run 20173.22 us/run 79790.20 us/run 159273.62 us/run 
+r3 shape 5: 1495.19 us/run 5000.23 us/run 19092.17 us/run 75501.60 us/run 150694.25 us/run 
+r3 shape 6: 1377.40 us/run 4082.35 us/run 15046.96 us/run 58937.06 us/run 117457.10 us/run 

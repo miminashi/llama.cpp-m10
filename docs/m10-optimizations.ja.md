@@ -30,14 +30,16 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 
 ### 長い文脈
 
-文脈に 32k token が入った状態での速度です。どちらも 8 GPU の tensor 分割で、2026-12-25〜26 に交互に 3 巡計測しました。
+文脈に 32k / 64k token が入った状態での速度です。すべて 8 GPU の tensor 分割で、隣り合う列どうしを交互に 3 巡計測しました (2026-12-25〜26)。
 
-| | attention の分担なし | 分担あり (`LLAMA_SPLIT_ATTN_REPLICAS=1`) | 倍率 |
+| | attention の分担なし | 分担あり (`LLAMA_SPLIT_ATTN_REPLICAS=1`) | さらに LP1 と LP2 |
 |---|---:|---:|---:|
-| 生成 | 33.8 t/s | **39.8 t/s** | **1.18 倍** |
-| プロンプト処理 | 112 t/s | **229 t/s** | **2.04 倍** |
+| 32k: プロンプト処理 | 112 t/s | 229 t/s | **288 t/s** |
+| 32k: 生成 | 33.8 t/s | 39.8 t/s | **40.4 t/s** |
+| 64k: プロンプト処理 | 未計測 | 160 t/s | **223 t/s** |
+| 64k: 生成 | 未計測 | 37.2 t/s | **37.7 t/s** |
 
-文脈が空のときの生成は 41.8 -> 41.7 t/s で、ほぼ同じです。使う GPU の組が違うので、上の表の値とは直接比べられません。分担すると K/V の複製のぶんメモリが増え、128k の文脈では GPU あたり 3.4 GB から 4.4 GB になります。
+文脈が空のときの生成は約 42 t/s で、どの段階でもほぼ同じです。使う GPU の組が違うので、上の表の値とは直接比べられません。分担すると K/V の複製のぶんメモリが増え、128k の文脈では GPU あたり 3.4 GB から 4.4 GB になります。
 
 ## なぜ遅かったか
 
@@ -64,6 +66,7 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [62](#fig-k1) | Q8_0 の行列積で、入力の量子化を省く | +3.6% | `mmv-nodp4a.cuh`、`mmvq.cu` |
 | [69](#fig-k2) | router の行列積を 16 バイト単位で読む | +1.6% (router を F16 にしたモデルでは +4.1%) | `mmv-nodp4a.cuh`、`mmvq.cu` |
 | [66](#fig-k5) | 長い文脈の attention で、SM あたり 2 ブロックを動かす | 16k で +11%、32k で +22% | `fattn-dec-nodp4a.cuh`、`fattn.cu` |
+| [LP1](#fig-lp1) | 長い文脈のプロンプト処理で、attention の Q と途中の合計をレジスタに置いたまま計算する | カーネル単体で 1.85 倍。プロンプト処理は LP2 と合わせて 32k で +26%、64k で +40% | `fattn-pp-nodp4a.cuh`、`fattn.cu` |
 | [5、20](#fig-k4) | 少数の token をまとめて処理するときの設定を調整 | 2〜8 token のプロンプト処理 +13〜28% | `mmvq.cu`、`ggml-cuda.cu` |
 
 ### 2. 起動回数と待ち時間の削減
@@ -83,6 +86,7 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [46](#fig-g3) | MoE の expert を、番号ごとに GPU へ割り当てる | 8 GPU で +8%、プロンプト処理 +79% | `llama-model.cpp`、`ggml-backend-meta.cpp` |
 | [67](#fig-g4) | shared expert も GPU 間で分割する | +5.4%、プロンプト処理 +7.5% | `llama-model.cpp` |
 | [LC](#fig-lc) | K/V head の複製を空いている GPU にも置き、attention を全 GPU で分担する | 32k の文脈で +18%、プロンプト処理 +104% | `llama-model.cpp`、`ggml-backend-meta.cpp`、`fattn.cu`、`allreduce.cu` |
+| [LP2](#fig-lp2) | attention の mask などの入力を、全 GPU に同時に送る | 32k で転送が 46.6 -> 10.1 ms、プロンプト処理 +2% | `ggml-backend-meta.cpp`、`ggml-backend.cpp` |
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
@@ -218,6 +222,24 @@ shared expert は、どの token でも必ず使う expert です。以前は全
 
 式と、減った時間の内訳は [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md) にあります。
 
+<a id="fig-lp1"></a>
+
+#### attention の計算でレジスタを使い回す (LP1)
+
+これまでは、小さい計算のたびに K と Q の両方を共有メモリから読んでいました。Q と途中の合計をレジスタに置いたままにし、K の 1 行を 8 個の query で使い回します。スコアの集計では、lane ごとに並び順をずらしておくことで、送る値と残す値を選ぶ命令をなくしました。
+
+![レジスタでの使い回し](m10-images/n1_register_tiling.svg)
+
+<a id="fig-lp2"></a>
+
+#### 入力を全 GPU に同時に送る (LP2)
+
+attention の mask は「query の数 × 文脈の長さ」の表で、文脈が長いと数十 MB になります。1 GPU ずつ待ちながら送るのをやめ、まとめて送り始めて最後に 1 回だけ待ちます。
+
+![mask の並列転送](m10-images/n2_parallel_upload.svg)
+
+LP1 と LP2 の詳細は [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md) にあります。
+
 ## 試して採用しなかったもの
 
 | # | 内容 | 結果 |
@@ -229,7 +251,7 @@ shared expert は、どの token でも必ず使う expert です。以前は全
 | 18 | 全 expert を 1 回の起動で計算する | 2〜8 倍遅い |
 | 27 | GPU ごとに別スレッドから発行する | 生成が 3〜5% 遅い |
 | 33 | 別 GPU の小型モデルで投機デコードを重ねる | 単体の速度に届かない |
-| 41 | 入力の転送を非同期にする | 差なし |
+| 41 | 入力の転送を非同期にする | 文脈が空のときは差なし。長い文脈では効くので、後に LP2 で採用 |
 
 ## 使い方
 
@@ -251,6 +273,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 | `LLAMA_SPLIT_ATTN_REPLICAS=1` | K/V head より GPU が多いとき、attention を全 GPU で分担する (Qwen3.5 / 3.6、均等な tensor 分割、CUDA だけ)。imatrix の作成には使えない | 無効 |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | 62 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_NO_MMV_F=1` | 69 のカーネルを使わない (比較用) | 使う |
+| `GGML_CUDA_FA_PP=0` | LP1 のカーネルを使わない (比較用) | 使う |
 
 ### 用途ごとの選び方
 
@@ -264,6 +287,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 
 - [最終レポート](../report/2026-12-25_173146_m10_final_report.md): 最適化前との比較、連続運転、再現方法
 - [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md): attention の分担の仕組みと計測結果
+- [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md): LP1 と LP2 の仕組みと計測結果
 - [施策表](../experiments/m10/STATE.md): 約 70 施策の結果と判断の記録
 - [施策ごとの計測結果](../experiments/m10/results/)
 - [最適化前の計測と調査](../report/2026-12-13_195652_m10_maxwell_baseline.md)
