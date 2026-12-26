@@ -8,7 +8,7 @@
 //   - the partial dot products are reduced over the warp by a transposing butterfly: lane j ends with one (row, column)
 //     score, so there is one exp per lane for 32 scores,
 //   - all warps of the block share the K/V tile, which is loaded from global memory while the current one is used.
-// A column is one query of one Q head, the G heads of a block share the K/V head. Scores are in log2 units.
+// A column is one query of one Q head. Scores are in log2 units.
 
 #include <cfloat>
 #include <cstdint>
@@ -93,10 +93,9 @@ struct row_scores<C, 1> {
     }
 };
 
-// NT: K/V rows per shared memory tile. C columns per warp. Grid: x = tile of NW*C/G queries, y = parallel blocks over K/V, z = group of G Q heads.
+// NT: K/V rows per shared memory tile. C columns per warp. Grid: x = tile of NW*C queries, y = parallel blocks over K/V, z = Q head.
 // Signature of fattn_kernel_t, K/V strides in bytes.
-// UB, UV: unroll factors of the row loops, a long loop body does not fit in the instruction cache.
-template <int C, int G, int NW, int NT, int UB, int UV>
+template <int C, int NW, int NT>
 __launch_bounds__(NW*32, 1)
 static __global__ void attend(
         const float2 * Q_f2, const char * K, const char * V, const half * mask, const float * sinks,
@@ -116,8 +115,8 @@ static __global__ void attend(
 
     constexpr int R  = 32/C;    // rows per warp step, one score per lane
     constexpr int RL = NT/NW;   // rows of a tile that a warp loads
-    constexpr int NQ = NW*C/G;  // queries per block
-    static_assert((C == 4 || C == 8) && NT % R == 0 && RL*NW == NT && NQ*G == NW*C, "bad shape");
+    constexpr int NQ = NW*C;  // queries per block
+    static_assert((C == 4 || C == 8) && NT % R == 0 && RL*NW == NT, "bad shape");
 
     __shared__ float4 sm_k_f4[NT*D/4];
     __shared__ float4 sm_v_f4[NT*D/4];
@@ -132,10 +131,9 @@ static __global__ void attend(
     const int r_own = lane / C;
 
     const int n_q       = ne01.z;
-    const int n_z       = ne02/G;
-    const int sequence  = blockIdx.z / n_z;
-    const int head0     = (blockIdx.z - sequence*n_z)*G;
-    const int kv_head   = head0 / (ne02/ne12);
+    const int sequence  = blockIdx.z / ne02;
+    const int head      = blockIdx.z - sequence*ne02;
+    const int kv_head   = head / (ne02/ne12);
     const int query0    = blockIdx.x*NQ;
 
     K += nb13*sequence + (int64_t) nb12*kv_head;
@@ -143,7 +141,7 @@ static __global__ void attend(
 
     // columns past the last query repeat query 0 of the tile, they are not written
     const auto query_of = [&](const int c) {
-        const int query = query0 + (warp*C + c)/G;
+        const int query = query0 + warp*C + c;
         return query < n_q ? query : query0;
     };
 
@@ -151,7 +149,7 @@ static __global__ void attend(
     float acc[C][E];
 #pragma unroll
     for (int c = 0; c < C; ++c) {
-        const float * Qc = (const float *) (Q_f2 + (int64_t) s03*sequence + (int64_t) s02*(head0 + (warp*C + (c_own ^ c)) % G) + (int64_t) s01*query_of(c_own ^ c));
+        const float * Qc = (const float *) (Q_f2 + (int64_t) s03*sequence + (int64_t) s02*head + (int64_t) s01*query_of(c_own ^ c));
 #pragma unroll
         for (int e = 0; e < E; ++e) {
             q[c][e]   = Qc[lane*E + e] * (scale*LOG2E);
@@ -202,7 +200,7 @@ static __global__ void attend(
             fetch();
         }
 
-#pragma unroll UB
+#pragma unroll 1 // a longer loop body does not fit in the instruction cache
         for (int rb = 0; rb < NT; rb += R) {
             const half mask_h = mask_own[k_cur + rb + r_own]; // early, the load has a long latency
             float s[C];
@@ -244,7 +242,7 @@ static __global__ void attend(
             sm_w[lane] = w;
             asm volatile("" ::: "memory");
 
-#pragma unroll UV
+#pragma unroll
             for (int r = 0; r < R; ++r) {
                 float wr[C];
 #pragma unroll
@@ -275,11 +273,11 @@ static __global__ void attend(
     for (int c = 0; c < C; ++c) {
         const float den = __shfl_sync(0xFFFFFFFFu, l_own, c);
         const float mc  = __shfl_sync(0xFFFFFFFFu, m_own, c);
-        const int query = query0 + (warp*C + c)/G;
+        const int query = query0 + warp*C + c;
         if (query >= n_q) {
             continue;
         }
-        const int64_t j_dst = ((int64_t) (sequence*n_q + query)*ne02 + head0 + (warp*C + c) % G)*gridDim.y + blockIdx.y;
+        const int64_t j_dst = ((int64_t) (sequence*n_q + query)*ne02 + head)*gridDim.y + blockIdx.y;
         const float norm = gridDim.y != 1 ? 1.0f : den == 0.0f ? 0.0f : 1.0f/den;
 #pragma unroll
         for (int e = 0; e < E; ++e) {

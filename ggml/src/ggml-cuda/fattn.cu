@@ -666,31 +666,20 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx,
 }
 
 // Maxwell: attention of many query tokens over an f16 K/V cache with few shared memory loads per FMA (fattn-pp-nodp4a.cuh).
-template <int C, int G, int NW, int NT, int UB, int UV>
-static void ggml_cuda_flash_attn_ext_pp_nodp4a_case(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
-    fattn_kernel_t kernel = fattn_pp_nodp4a::attend<C, G, NW, NT, UB, UV>;
-    launch_fattn<fattn_pp_nodp4a::D, NW*C/G, G, char, char>(ctx, dst, kernel, NW, 0, NT, false, false, false, false);
-}
-
-// GGML_CUDA_FA_PP: 0 = use the tile kernel, 1.. = kernel shape
-static int ggml_cuda_flash_attn_ext_pp_nodp4a_shape() {
-    static const int shape = [] {
-        const char * env = getenv("GGML_CUDA_FA_PP");
-        return env ? atoi(env) : 1;
-    }();
-    return shape;
-}
-
-// Returns false if the case is not covered.
+// GGML_CUDA_FA_PP=0: use the tile kernel. Returns false if the case is not covered.
 static bool ggml_cuda_flash_attn_ext_pp_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     const ggml_tensor * Q    = dst->src[0];
     const ggml_tensor * K    = dst->src[1];
     const ggml_tensor * V    = dst->src[2];
     const ggml_tensor * mask = dst->src[3];
 
-    const int cc    = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
-    const int shape = ggml_cuda_flash_attn_ext_pp_nodp4a_shape();
-    if (shape <= 0 || !GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_PASCAL) {
+    static const bool enabled = [] {
+        const char * env = getenv("GGML_CUDA_FA_PP");
+        return !env || atoi(env) != 0;
+    }();
+
+    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+    if (!enabled || !GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_PASCAL) {
         return false;
     }
     float max_bias = 0.0f, logit_softcap = 0.0f;
@@ -708,16 +697,11 @@ static bool ggml_cuda_flash_attn_ext_pp_nodp4a(ggml_backend_cuda_context & ctx, 
             !mask || mask->ne[2] != 1 || !aligned16(Q) || !aligned16(K) || !aligned16(V)) {
         return false;
     }
-    switch (shape) {
-        case 1:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 8, 1, 1>(ctx, dst); break;
-        case 2:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 8, 1, 4>(ctx, dst); break;
-        case 3:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 16, 1, 1>(ctx, dst); break;
-        case 4:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 4, 8, 1, 1>(ctx, dst); break;
-        case 5:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1, 16, 16, 1, 1>(ctx, dst); break;
-        case 6:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<4, 1, 8, 8, 1, 1>(ctx, dst); break;
-        case 7:  ggml_cuda_flash_attn_ext_pp_nodp4a_case<8, 1, 8, 8, 2, 1>(ctx, dst); break;
-        default: return false;
-    }
+    constexpr int C  = 8;  // query columns per warp
+    constexpr int NW = 8;  // warps per block
+    constexpr int NT = 16; // K/V rows per shared memory tile
+    fattn_kernel_t kernel = fattn_pp_nodp4a::attend<C, NW, NT>;
+    launch_fattn<fattn_pp_nodp4a::D, NW*C, 1, char, char>(ctx, dst, kernel, NW, 0, NT, false, false, false, false);
     return true;
 }
 
