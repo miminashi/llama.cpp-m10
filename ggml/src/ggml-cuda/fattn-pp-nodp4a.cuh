@@ -52,15 +52,14 @@ static __device__ __forceinline__ void load_dims(float (&x)[E], const float * ro
     x[4] = b.x; x[5] = b.y; x[6] = b.z; x[7] = b.w;
 }
 
-// Lanes with bit N of the lane index get the sum of b over the lane pair, the others the sum of a.
+// Every lane numbers the 32 (row, column) scores of a step relative to its own one: number i is the score of lane ^ i.
+// a and b are the partial scores i and i ^ N: the partner lane ^ N has score i of this lane as its number i ^ N, so it sends
+// its b. No select is necessary.
 static __device__ __forceinline__ float merge(const float a, const float b, const int N) {
-    const bool  up   = threadIdx.x & N;
-    const float send = up ? a : b;
-    const float keep = up ? b : a;
-    return keep + __shfl_xor_sync(0xFFFFFFFFu, send, N);
+    return a + __shfl_xor_sync(0xFFFFFFFFu, b, N);
 }
 
-// Partial scores of rows [r0, r0 + NR) for the C columns, already merged over the log2(NR) lane bits of the rows.
+// Partial scores of the relative rows [r0, r0 + NR) for the C relative columns, merged over the log2(NR) lane bits of the rows.
 // The recursion merges rows as soon as they are ready, which keeps only O(log(NR)) row results in registers.
 template <int C, int NR>
 struct row_scores {
@@ -79,7 +78,7 @@ template <int C>
 struct row_scores<C, 1> {
     static __device__ __forceinline__ void get(const float * tile, const int r0, const float (&q)[C][E], float (&s)[C]) {
         float k[E];
-        load_dims(k, tile + r0*D);
+        load_dims(k, tile + ((int) (threadIdx.x/C) ^ r0)*D);
 #pragma unroll
         for (int c = 0; c < C; ++c) {
             s[c] = k[0]*q[c][0];
@@ -148,11 +147,11 @@ static __global__ void attend(
         return query < n_q ? query : query0;
     };
 
-    float q[C][E];
+    float q[C][E]; // relative columns: q[c] is column c_own ^ c
     float acc[C][E];
 #pragma unroll
     for (int c = 0; c < C; ++c) {
-        const float * Qc = (const float *) (Q_f2 + (int64_t) s03*sequence + (int64_t) s02*(head0 + (warp*C + c) % G) + (int64_t) s01*query_of(c));
+        const float * Qc = (const float *) (Q_f2 + (int64_t) s03*sequence + (int64_t) s02*(head0 + (warp*C + (c_own ^ c)) % G) + (int64_t) s01*query_of(c_own ^ c));
 #pragma unroll
         for (int e = 0; e < E; ++e) {
             q[c][e]   = Qc[lane*E + e] * (scale*LOG2E);
@@ -205,8 +204,9 @@ static __global__ void attend(
 
 #pragma unroll UB
         for (int rb = 0; rb < NT; rb += R) {
+            const half mask_h = mask_own[k_cur + rb + r_own]; // early, the load has a long latency
             float s[C];
-            row_scores<C, R>::get(sm_k, rb, q, s);
+            row_scores<C, R>::get(sm_k + rb*D, 0, q, s);
             // the lane bits of the columns
             if constexpr (C == 8) {
 #pragma unroll
@@ -216,16 +216,15 @@ static __global__ void attend(
             }
             s[0] = merge(s[0], s[2], 2);
             s[1] = merge(s[1], s[3], 2);
-            const float score = merge(s[0], s[1], 1) + __half2float(mask_own[k_cur + rb + r_own])*LOG2E;
+            const float score = merge(s[0], s[1], 1) + __half2float(mask_h)*LOG2E;
 
-            float mx = score;
+            if (__any_sync(0xFFFFFFFFu, score > m_own)) {
+                float mx = score;
 #pragma unroll
-            for (int o = C; o < 32; o <<= 1) {
-                mx = fmaxf(mx, __shfl_xor_sync(0xFFFFFFFFu, mx, o));
-            }
-            const bool grow = mx > m_own;
-            if (__any_sync(0xFFFFFFFFu, grow)) {
-                const float m_new = grow ? mx + MAX_OFFSET : m_own;
+                for (int o = C; o < 32; o <<= 1) {
+                    mx = fmaxf(mx, __shfl_xor_sync(0xFFFFFFFFu, mx, o));
+                }
+                const float m_new = mx > m_own ? mx + MAX_OFFSET : m_own;
                 const float r     = exp2f(m_own - m_new);
                 m_own  = m_new;
                 l_own *= r;
