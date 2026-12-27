@@ -1651,7 +1651,7 @@ static void mul_mat_vec_q_switch_type(
     }
 }
 
-// GGML_CUDA_NO_MMV_Q8_0=1: single-vector Q8_0 products use MMVQ (q8_1 activations) as before
+// GGML_CUDA_NO_MMV_Q8_0=1: Q8_0 products of 1-4 vectors use MMVQ (q8_1 activations) as before
 static bool mmv_q8_0_disabled() {
     static const bool disabled = [] {
         const char * env = getenv("GGML_CUDA_NO_MMV_Q8_0");
@@ -1699,7 +1699,25 @@ bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tenso
     return mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, ir, ctx.stream());
 }
 
-// GGML_CUDA_NO_MMV_F=1: single-vector F32/F16/BF16 products use MMVF as before
+// GGML_CUDA_NO_MMV_N=1: a few Q8_0 or float vectors use the generic kernels as before
+static int mmv_max_cols() {
+    static const int n = [] {
+        const char * env = getenv("GGML_CUDA_NO_MMV_N");
+        return env != nullptr && atoi(env) != 0 ? 1 : mmv_nodp4a::MAX_N;
+    }();
+    return n;
+}
+
+static bool mmv_cols_ok(const ggml_tensor * src1, const ggml_tensor * dst) {
+    return src1->ne[1] <= mmv_max_cols() && src1->ne[2] == 1 && src1->ne[3] == 1 && src1->nb[0] == sizeof(float) &&
+        (uintptr_t) src1->data % 16 == 0 && (src1->ne[1] == 1 || src1->nb[1] % 16 == 0) && dst->nb[0] == sizeof(float);
+}
+
+static mmv_nodp4a::col_strides mmv_cols(const ggml_tensor * src1, const ggml_tensor * dst) {
+    return { (int) src1->ne[1], (int64_t) (src1->nb[1] / sizeof(float)), (int64_t) (dst->nb[1] / sizeof(float)) };
+}
+
+// GGML_CUDA_NO_MMV_F=1: F32/F16/BF16 products of 1-4 vectors use MMVF as before
 static bool mmv_f_disabled() {
     static const bool disabled = [] {
         const char * env = getenv("GGML_CUDA_NO_MMV_F");
@@ -1714,12 +1732,11 @@ bool ggml_cuda_mul_mat_vec_f_nodp4a(ggml_backend_cuda_context & ctx, const ggml_
     if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A || wt < 0 || mmv_f_disabled() || src1->type != GGML_TYPE_F32 ||
             dst->type != GGML_TYPE_F32 || ggml_get_src_scale(dst, 0) || !ggml_is_matrix(src0) || src0->nb[0] != ggml_type_size(src0->type) ||
             src0->ne[0] % 8 != 0 || src0->ne[0] > INT_MAX || src0->ne[1] > INT_MAX || src0->nb[1] % 16 != 0 || (uintptr_t) src0->data % 16 != 0 ||
-            src1->ne[1] != 1 || src1->ne[2] != 1 || src1->ne[3] != 1 || src1->nb[0] != sizeof(float) || (uintptr_t) src1->data % 16 != 0 ||
-            dst->nb[0] != sizeof(float)) {
+            !mmv_cols_ok(src1, dst)) {
         return false;
     }
     mmv_nodp4a::launch_f(wt, src0->data, (const float *) src1->data, (float *) dst->data, (int) src0->ne[1], (int) src0->ne[0], src0->nb[1],
-                         ctx.stream());
+                         mmv_cols(src1, dst), ctx.stream());
     return true;
 }
 
@@ -1729,8 +1746,7 @@ bool ggml_cuda_mul_mat_vec_q8_0_nodp4a_ok(const ggml_tensor * mm) {
     const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
     if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_DP4A || mm->op != GGML_OP_MUL_MAT || src1->type != GGML_TYPE_F32 ||
             mm->type != GGML_TYPE_F32 || ggml_get_src_scale(mm, 0) || !ggml_is_matrix(src0) || src0->nb[0] != ggml_type_size(src0->type) ||
-            src0->ne[0] > INT_MAX || src1->ne[1] != 1 || src1->ne[2] != 1 || src1->ne[3] != 1 || src1->nb[0] != sizeof(float) ||
-            ((uintptr_t) src1->data % 16) != 0 || mm->nb[0] != sizeof(float)) {
+            src0->ne[0] > INT_MAX || !mmv_cols_ok(src1, mm)) {
         return false;
     }
     if (src0->type == GGML_TYPE_Q8_0) {
@@ -1756,6 +1772,7 @@ void ggml_cuda_mul_mat_vec_q8_0_nodp4a_multi(ggml_backend_cuda_context & ctx, gg
     float * y[mmv_nodp4a::Q8_MULTI];
     int nrows[mmv_nodp4a::Q8_MULTI];
     int64_t row_stride[mmv_nodp4a::Q8_MULTI];
+    int64_t ys[mmv_nodp4a::Q8_MULTI];
     for (int j = 0; j < n; j++) {
         GGML_ASSERT(mm[j]->src[1] == mm[0]->src[1] && mm[j]->src[0]->ne[0] == mm[0]->src[0]->ne[0]);
         W[j] = mm[j]->src[0]->data;
@@ -1764,8 +1781,11 @@ void ggml_cuda_mul_mat_vec_q8_0_nodp4a_multi(ggml_backend_cuda_context & ctx, gg
         y[j] = (float *) mm[j]->data;
         nrows[j] = (int) mm[j]->src[0]->ne[1];
         row_stride[j] = mm[j]->src[0]->nb[1];
+        ys[j] = mm[j]->nb[1] / sizeof(float);
     }
-    mmv_nodp4a::launch_q8_0_multi(n, W, wt, y, nrows, row_stride, (const float *) mm[0]->src[1]->data, (int) mm[0]->src[0]->ne[0], ctx.stream());
+    const ggml_tensor * src1 = mm[0]->src[1];
+    mmv_nodp4a::launch_q8_0_multi(n, W, wt, y, nrows, row_stride, (const float *) src1->data, (int) mm[0]->src[0]->ne[0],
+                                  (int) src1->ne[1], src1->nb[1] / sizeof(float), ys, ctx.stream());
 }
 
 bool ggml_cuda_mul_mat_vec_q8_0_glu_nodp4a(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu) {
@@ -1777,7 +1797,7 @@ bool ggml_cuda_mul_mat_vec_q8_0_glu_nodp4a(ggml_backend_cuda_context & ctx, cons
         return false;
     }
     mmv_nodp4a::launch_q8_0_glu(up->src[0]->data, gate->src[0]->data, (const float *) up->src[1]->data, (float *) glu->data,
-                                (int) up->src[0]->ne[1], (int) up->src[0]->ne[0], up->src[0]->nb[1], ctx.stream());
+                                (int) up->src[0]->ne[1], (int) up->src[0]->ne[0], up->src[0]->nb[1], mmv_cols(up->src[1], glu), ctx.stream());
     return true;
 }
 
@@ -1817,12 +1837,11 @@ void ggml_cuda_mul_mat_vec_q(
             mmv_nodp4a::launch(type_id, src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01, stream);
             return;
         }
-        // single-vector Q8_0: fp32 activations, the q8_1 quantization of src1 is skipped
+        // Q8_0 and at most MAX_N vectors: fp32 activations, the q8_1 quantization of src1 is skipped
         if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && src0->type == GGML_TYPE_Q8_0 && !ids && !fusion &&
-                src1->type == GGML_TYPE_F32 && ne11 == 1 && ne12 == 1 && ne13 == 1 && ne02 == 1 && ne03 == 1 &&
-                ne00 % QK8_0 == 0 && ((uintptr_t) src1_d % 16) == 0 && nb01 % 2 == 0 && ne01 <= INT_MAX && ne00 <= INT_MAX &&
+                src1->type == GGML_TYPE_F32 && ne02 == 1 && ne03 == 1 && mmv_cols_ok(src1, dst) && ne00 % QK8_0 == 0 && nb01 % 2 == 0 && ne01 <= INT_MAX && ne00 <= INT_MAX &&
                 !mmv_q8_0_disabled()) {
-            mmv_nodp4a::launch_q8_0(src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01, stream);
+            mmv_nodp4a::launch_q8_0(src0->data, src1_d, dst_d, (int) ne01, (int) ne00, nb01, mmv_cols(src1, dst), stream);
             return;
         }
         // a few vectors (e.g. a token and its draft tokens): every column bit-identical to the single-vector product

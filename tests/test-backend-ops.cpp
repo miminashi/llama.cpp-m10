@@ -10401,7 +10401,7 @@ struct test_mul_mat_fusion : public test_case {
     }
 };
 
-// MUL_MATs of one vector with n_mats matrices of m[j] rows, nodes next to each other as in a QKV projection.
+// MUL_MATs of n vectors with n_mats matrices of m[j] rows, nodes next to each other as in a QKV projection.
 // The last n_f32 matrices are F32.
 struct test_mul_mat_same_input : public test_case {
     const ggml_type type;
@@ -10409,6 +10409,7 @@ struct test_mul_mat_same_input : public test_case {
     const int n_mats;
     const int64_t k;
     const int n_f32;
+    const int64_t n;
 
     std::string op_desc(ggml_tensor * t) override {
         GGML_UNUSED(t);
@@ -10422,14 +10423,14 @@ struct test_mul_mat_same_input : public test_case {
     }
 
     std::string vars() override {
-        return VARS_TO_STR5(type, m, n_mats, k, n_f32);
+        return VARS_TO_STR6(type, m, n_mats, k, n_f32, n);
     }
 
-    test_mul_mat_same_input(ggml_type type, std::array<int64_t, 4> m, int n_mats, int64_t k, int n_f32 = 0)
-        : type(type), m(m), n_mats(n_mats), k(k), n_f32(n_f32) {}
+    test_mul_mat_same_input(ggml_type type, std::array<int64_t, 4> m, int n_mats, int64_t k, int n_f32 = 0, int64_t n = 1)
+        : type(type), m(m), n_mats(n_mats), k(k), n_f32(n_f32), n(n) {}
 
     ggml_tensor * build_graph(ggml_context * ctx) override {
-        ggml_tensor * b = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, k, 1);
+        ggml_tensor * b = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, k, n);
         ggml_set_name(b, "b");
         ggml_tensor * mm[4];
         for (int j = 0; j < n_mats; j++) {
@@ -16918,6 +16919,8 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     for (int64_t n : {64, 101}) {
         test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_Q8_0, GGML_GLU_OP_SWIGLU, 1, n, 2048,
             false, 16, 8, false, false, true, false, {1, 1}));
+        test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_Q8_0, GGML_GLU_OP_SWIGLU, 3, n, 2048,
+            false, 16, 8, false, false, true, false, {1, 1}));
     }
     for (ggml_type type : {GGML_TYPE_Q8_0, GGML_TYPE_Q4_K}) {
         test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 512, 0, 0}, 2, 2048));
@@ -16925,6 +16928,10 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_mul_mat_same_input(type, {37, 64, 3, 250}, 4, 512));
         test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 512, 4, 4}, 4, 2048, 2));
         test_cases.emplace_back(new test_mul_mat_same_input(type, {4, 64, 0, 0}, 2, 2048, 1));
+        for (int64_t n : {2, 3, 4}) {
+            test_cases.emplace_back(new test_mul_mat_same_input(type, {1024, 128, 128, 0}, 3, 2048, 0, n));
+            test_cases.emplace_back(new test_mul_mat_same_input(type, {37, 64, 3, 250}, 4, 512, 1, n));
+        }
     }
     test_cases.emplace_back(new test_mul_mat_same_input(GGML_TYPE_F32, {32, 4, 1, 0}, 3, 2048));
     // MoE router and shared expert gate (one row)
@@ -16932,6 +16939,7 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         test_cases.emplace_back(new test_mul_mat_same_input(type, {256, 1, 0, 0}, 2, 2048, 1));
         test_cases.emplace_back(new test_mul_mat_same_input(type, {1, 255, 0, 0}, 2, 1024, 1));
         test_cases.emplace_back(new test_mul_mat_same_input(type, {128, 64, 3, 0}, 3, 4096));
+        test_cases.emplace_back(new test_mul_mat_same_input(type, {256, 32, 3, 0}, 3, 2048, 0, 3));
     }
 
     // Fused row-pair coverage: minimum rows, an even pair, and an odd tail.
