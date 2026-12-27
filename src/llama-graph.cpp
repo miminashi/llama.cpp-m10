@@ -4751,6 +4751,17 @@ void llm_graph_context::build_layer_inp_dev() const {
     res->add_input(std::move(inp));
 }
 
+void llm_graph_context::build_h_nextn_masked() const {
+    ggml_tensor * src = res->t_h_nextn;
+    if (src == nullptr || !cparams.embeddings_nextn || !cparams.embeddings_nextn_masked || n_outputs == 0 || n_outputs == n_tokens ||
+            ggml_nrows(src) != n_tokens) {
+        return;
+    }
+
+    res->t_h_nextn = ggml_get_rows(ctx0, ggml_reshape_2d(ctx0, src, src->ne[0], n_tokens), build_inp_out_ids());
+    ggml_build_forward_expand(gf, res->t_h_nextn);
+}
+
 void llm_graph_context::build_h_nextn_dev() const {
     ggml_tensor * src = res->t_h_nextn;
     if (h_nextn_dev == nullptr || src == nullptr) {

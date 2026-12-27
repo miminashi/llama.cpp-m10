@@ -1625,6 +1625,9 @@ struct llm_graph_context {
     // write the unmasked h_nextn rows into h_nextn_dev at their batch rows
     void build_h_nextn_dev() const;
 
+    // crop t_h_nextn to the output rows when the graph has a row per token but the masked extraction reads n_outputs rows
+    void build_h_nextn_masked() const;
+
     //
     // dense (out)
     //
