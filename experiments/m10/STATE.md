@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-27 「プロンプト処理のゴール」達成、電源 Off)
+- status: running (2026-12-27 再開、「実使用の速さのゴール」)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること: 「実使用の速さのゴール」(PROTOCOL.md)。ユーザの /goal と「再開してください」を待つ。再開したら、基準の値 (MTP の生成とプロンプト全体、文脈なし / 32k / 64k) と MTP の 1 周の内訳を測る
