@@ -3,7 +3,8 @@
 - status: paused (2026-12-27 「プロンプト処理のゴール」達成、電源 Off)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
-- 次にやること: なし (ユーザの指示待ち)。プロンプト処理のゴールは達成 (pp512 が文脈なし 553.9、32k 352.7、64k 261.1 t/s、実稼働 3.39 h)。レポート: report/2026-12-27_014827_m10_prompt_processing.md。残る候補: expert の行列積とその列の偏り、Q8_0 dense の逆量子化と SGEMM、AllReduce 0.19 秒
+- 次にやること: 「実使用の速さのゴール」(PROTOCOL.md)。ユーザの /goal と「再開してください」を待つ。再開したら、基準の値 (MTP の生成とプロンプト全体、文脈なし / 32k / 64k) と MTP の 1 周の内訳を測る
+- 前のゴール: プロンプト処理のゴールは達成 (pp512 が文脈なし 553.9、32k 352.7、64k 261.1 t/s、実稼働 3.39 h)。レポート: report/2026-12-27_014827_m10_prompt_processing.md。残る候補: expert の行列積とその列の偏り、Q8_0 dense の逆量子化と SGEMM、AllReduce 0.19 秒
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 2026-12-23 KLD (wikitext、40 chunks): v2 mean 0.0430、99% 0.360、max 8.10、top1 一致 90.5%、PPL 比 1.0081 (v1 の 7 倍、品質低下は明確。output.weight の Q8_0->Q4_K が主因と見て v2o で切り分ける)
 - 2026-12-23 KLD 曲線 (wikitext 40 chunks、base 比。mean KLD / 99% / top1 / PPL 比): v1 0.0061/0.028/95.3%/1.0056、v2 0.0430/0.360/90.5%/1.0081、v2i (imatrix) 0.0267/0.192/92.0%/1.0114、v2ir 0.0265/0.199/92.4%/1.0111、v2o (v2i+output Q8_0) 0.0206/0.181/93.9%/1.0064、vmo 0.0150/0.151/94.8%/1.0067、v5o (密層 Q5_K) 0.0092/0.088/95.8%/1.0033、v6o (密層 Q6_K) 0.0067/0.062/96.8%/1.0010。imatrix と output Q8_0 がそれぞれ効く。router F16 は差なし。tg A/B (~/v2/run2.sh、ab2/) を先に回し、59 (kld3.sh) は後 (採用判断には tg が先に要るため順番を変えた)
