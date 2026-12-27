@@ -581,8 +581,7 @@ static inline void launch(int type_id, const void * W, const float * x, float * 
 
 // MUL_MAT_ID: for token t < ntok and expert slot c < nchannels y_tc = W[ids_t[c] - ir.off] x_t(c % nx), with x_t = x + t*ts.x,
 // y_t = y + t*ts.y, ids_t = ids + t*ts.ids; y_tc is zero if ids_t[c] < 0 or ids_t[c] - ir.off is not in [0, ir.n). Same requirements as
-// launch(); x and y strides in floats (x strides multiples of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it,
-// and for Q5_K with several tokens.
+// launch(); x and y strides in floats (x strides multiples of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it.
 constexpr int MAX_TOKENS = 8;
 
 template <int GS, bool MT>
@@ -612,7 +611,7 @@ static inline bool launch_ids_mt(int type_id, const uint8_t * w, const float * x
         }
         return true;
     }
-    if (type_id == 2 || (MT && type_id == 1) || (size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
+    if (type_id == 2 || (size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
         return false;
     }
     if (nb >= 4) {
