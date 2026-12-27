@@ -1689,9 +1689,7 @@ static void * ggml_backend_cuda_comm_init(ggml_backend_t * backends, size_t n_ba
 #ifdef GGML_USE_NCCL
             // with 2 GPUs NCCL is as fast, the flat path wins from 3 GPUs
             const size_t min_devices = ggml_cuda_ar_env_size("GGML_CUDA_AR_FLAT_MIN_DEVICES", 3);
-            // each GPU reads n parts over PCIe, so the size where NCCL is faster drops with n
-            const size_t max_bytes   = ggml_cuda_ar_env_size("GGML_CUDA_AR_FLAT_MAX_BYTES",
-                std::min<size_t>(64*1024, 1024*1024 / (n_backends*n_backends)));
+            const size_t max_bytes   = ggml_cuda_ar_env_size("GGML_CUDA_AR_FLAT_MAX_BYTES", 64*1024);
             if (ret->try_allreduce == ggml_backend_cuda_comm_try_allreduce_nccl && n_backends >= min_devices) {
                 ret->ar_flat = ggml_cuda_ar_flat_init(ret->dev_ids.data(), n_backends, max_bytes);
                 if (ret->ar_flat) {
