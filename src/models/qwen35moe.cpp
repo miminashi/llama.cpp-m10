@@ -592,8 +592,8 @@ llama_model_qwen35moe::graph_mtp::graph_mtp(const llm_graph_params & params)
 
     ggml_tensor * inp_pos     = build_inp_pos();
 
-    // without output rows (prompt processing) the block only stores K and V
-    const bool kv_only = n_outputs == 0 && (!cparams.embeddings_nextn || cparams.embeddings_nextn_masked);
+    // a draft context without output rows (prompt processing) only stores K and V
+    const bool kv_only = n_outputs == 0 && cparams.embeddings_nextn && cparams.embeddings_nextn_masked;
     ggml_tensor * inp_out_ids = kv_only ? nullptr : build_inp_out_ids();
 
     auto * inp_attn = build_attn_inp_kv();

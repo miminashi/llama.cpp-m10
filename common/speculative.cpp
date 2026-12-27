@@ -2122,15 +2122,18 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
         backend_chains.clear();
     }
 
-    // move the waiting tokens of seq_id to the batch
+    // add the waiting tokens of seq_id to the batch, the caller drops them after the decode
     void add_catch_up(llama_seq_id seq_id) {
         auto & cu = catch_ups[seq_id];
         for (int32_t k = 0; k < cu.n_valid; ++k) {
             const int32_t idx = batch.add(cu.ids[k], cu.pos0 + k, seq_id, false);
             batch.set_embd_state(idx, { cu.h.data() + (size_t) k * n_embd, 1, (size_t) n_embd });
         }
-        cu.ids.clear();
-        cu.n_valid = -1;
+    }
+
+    void drop_catch_up(llama_seq_id seq_id) {
+        catch_ups[seq_id].ids.clear();
+        catch_ups[seq_id].n_valid = -1;
     }
 
     void flush(llama_seq_id seq_id) override {
@@ -2143,6 +2146,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
         }
         batch.clear();
         add_catch_up(seq_id);
+        drop_catch_up(seq_id);
         const int32_t rc = llama_process(params.ctx_dft, LLAMA_PROCESS_TYPE_DECODE, batch.get());
         if (rc != 0) {
             SPC_ERR("llama_process(ctx_dft) failed rc=%d\n", (int) rc);
@@ -2218,8 +2222,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
                 if (catch_ups[seq_id].n_valid > 0) {
                     flush(seq_id);
                 }
-                catch_ups[seq_id].ids.clear();
-                catch_ups[seq_id].n_valid = -1;
+                drop_catch_up(seq_id);
             }
         }
 
@@ -2367,6 +2370,19 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
     void draft(common_speculative_draft_params_vec & dparams) override {
         auto & ctx_dft = params.ctx_dft;
 
+        // the waiting tokens and the first tokens of the drafts must fit in one batch
+        size_t n_first = 0;
+        for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
+            if (dparams[seq_id].drafting) {
+                n_first += 1 + std::max(catch_ups[seq_id].n_valid, 0);
+            }
+        }
+        if (n_first > llama_n_batch(ctx_dft)) {
+            for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
+                flush(seq_id);
+            }
+        }
+
         batch.clear();
 
         // keep track of which sequences are still drafting
@@ -2431,6 +2447,20 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
             int ret = llama_process(ctx_dft, LLAMA_PROCESS_TYPE_DECODE, batch.get());
             if (ret != 0) {
                 SPC_ERR("llama_process[%d] returned %d\n", i, ret);
+            }
+            if (i == 0) {
+                for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
+                    if (!drafting[seq_id]) {
+                        continue;
+                    }
+                    if (ret != 0) {
+                        // there is no draft, but the accepted tokens must reach the draft context
+                        flush(seq_id);
+                    }
+                    drop_catch_up(seq_id);
+                }
+            }
+            if (ret != 0) {
                 break;
             }
 
