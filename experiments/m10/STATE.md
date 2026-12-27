@@ -1,9 +1,18 @@
 # M10 最適化実験の状態
 
-- status: running (2026-12-27 再開、「実使用の速さのゴール」)
+- status: paused (2026-12-28 00:15 JST ユーザ指示で中断。「実使用の速さのゴール」の途中、実稼働 3.80 h / 24 h)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
-- 次にやること: 「実使用の速さのゴール」(PROTOCOL.md)。ユーザの /goal と「再開してください」を待つ。再開したら、基準の値 (MTP の生成とプロンプト全体、文脈なし / 32k / 64k) と MTP の 1 周の内訳を測る
+- 次にやること (実使用の速さのゴール、branch m10/real-use、最終ビルド 88ef6bfc0 = サーバの ~/llama.cpp-m10-ru/build-nccl。コードを直したら判定用の計測は全部やり直し):
+  1. tg128 の 3 巡目の 64k (base と new)。スクリプトは results/real-use/final.sh の tg (全部で約 40 分)。2 巡目までの結果は final/tg_part1.txt
+  2. 全 op テスト: `cd ~/ru && bash final.sh ops`。判定は FAIL が SIGMOID_BACK の 1 件だけ、OK 18370 前後 (n=2,3,4 のケースを足したので増える)
+  3. 採択率: `cd ~/ru && for d in 32 64 0; do bash acc.sh acc $d; done` (48 問、約 45 分)。2 問の計測では 32k だけ 0.856 -> 0.807 と下がった (文脈なし 0.710 -> 0.781、64k 0.828 -> 0.820)。本当の低下なら原因を調べる
+  4. 冷却: 今は iLO を OptimalCooling にしてある (12-27 にエアフィルタ交換、ユーザ依頼の試験)。同じ負荷を MaximumCooling でも測り、連続生成の温度も比べて報告する。ここまでの最高は 64 C
+  5. MTP の 1 周の内訳を最終ビルドで取り直し (prof.patch、終わったら外して touch してビルドし直す)、図 r1_round を作る (figs.py)
+  6. m10/real-use を m10-opt に merge、レポート (図 3 枚)、docs の仕上げ (下書きは branch にある。REPORTNAME と r1_round を直す)、commit、push、worktime.sh stop、push の許可が終わったことを memory に記録
+  7. 最後に GPU 8-11 の 4 枚同時の負荷テスト (ユーザ許可済み): `bash ~/ru/board3x4.sh 900 ~/ru/board3x4`
+- 途中の結果 (交互 3 巡、results/real-use/final): MTP の生成 45.66 -> 58.01 / 45.64 -> 52.65 / 40.66 -> 47.14 t/s (文脈なし / 32k / 64k)、プロンプト全体 387.6 -> 484.1 / 322.2 -> 396.1 t/s (32k / 64k)。KLD 0.00304 / 0.00141、few 0.00451 -> 0.00213。tg128 42.10 -> 42.72 / 40.59 -> 41.23 (3 巡)、64k 37.58 -> 38.37 (2 巡)。new の設定は -ub 1344 -b 2688、NCCL_PROTO=Simple、K=2
+- GPU 8-11 (2026-12-27): 1 枚ずつ 10 分の負荷 (Qwen3-4B Q8_0) は 4 枚とも正常。GPU 9 は pp512 124.7 -> 124.0、最高 60 C。前回の故障は 4 枚同時の負荷で出たので、使用禁止はまだ解かない。results/real-use/board3
 - 前のゴール: プロンプト処理のゴールは達成 (pp512 が文脈なし 553.9、32k 352.7、64k 261.1 t/s、実稼働 3.39 h)。レポート: report/2026-12-27_014827_m10_prompt_processing.md。残る候補: expert の行列積とその列の偏り、Q8_0 dense の逆量子化と SGEMM、AllReduce 0.19 秒
 - 中断時の途中経過 (2026-12-21): PPL (N=8、40 chunks) base 5.8363、v2 5.8804 (+0.76%)、v2i (unsloth imatrix) 5.8998 (+1.09%)、誤差 +/-0.14。KLD v1: mean 0.00607、99% 0.0283、top1 一致 95.3%、PPL 比 1.0056。量子化済み: ~/models/requant/35B-A3B-v2i.gguf、35B-A3B-MTP-v2i.gguf、35B-A3B-v2ir.gguf (v2i + router F16、patched quantize: branch m10/router-f16、~/llama.cpp-m10-r/build-cpu)。スクリプト ~/v2/{run,ppl,kld,wdp,quant,mkrule}
 - 2026-12-23 KLD (wikitext、40 chunks): v2 mean 0.0430、99% 0.360、max 8.10、top1 一致 90.5%、PPL 比 1.0081 (v1 の 7 倍、品質低下は明確。output.weight の Q8_0->Q4_K が主因と見て v2o で切り分ける)
@@ -81,6 +90,12 @@
 | 71 | meta-async-input | tensor 分割で、host の入力 (mask など) を全 GPU へ同時に送る (fast_async_host_input を meta backend で有効化)。41 は文脈なしの計測で差なしだったが、長い文脈では mask が数十 MB になる | 長い文脈の pp | keep | 32k で転送 46.6 -> 10.1 ms、pp512 283.0 -> 288.9 (各 1 走行) |
 | 72 | moe-batch (PP1) | MUL_MAT_ID のバッチ (Q4_K / Q5_K、9 token 以上) を、GPU 上で作るタイル表で全 expert 1 回の起動にする (mmid-nodp4a.cu)。up、gate、SWIGLU、down、加重和を 1 組で処理。18 の作り直しで、1 ブロック 512 行にして入力の読み直しをなくした | pp | keep | pp512 408.8 -> 481.7 (1 巡)。計算の律速 1108 -> 892 ms。results/prompt-pp |
 | 73 | expert-replicas (PP2) | 各 GPU に隣の GPU の expert も持たせ、バッチごとに分担を決め直す (LLAMA_SPLIT_EXPERT_REPLICAS=1)。72 の後は GPU 間の偏り (最大 1021 列、平均 512) が律速だったため | pp | keep | pp512 481.4 -> 553.6 (1 巡)、計算の律速 892 -> 756 ms。VRAM は GPU あたり +2.0 GiB。72 と合わせた最終 A/B 3 巡: 408.6 -> 553.9、32k 288.4 -> 352.7、64k 223.1 -> 261.1、tg 99.6〜100.4%。KLD 0.0028 / 0.0014 |
+| 74 | RU1 few-token kernels | Q8_0 / F16 / 同じ入力の積を 2-4 token でも fp32 のまま計算、Q5_K の expert も複数 token で自前カーネル | MTP の検証 | 計測中 | pp3 の 1 回 38.7 -> 36.3 ms、Q5_K の分で 34.3 -> 33.1 ms |
+| 75 | RU2 top-k candidates | サンプリングで top-k に残りうる候補だけを作る | CPU | 計測中 | 0.72 -> 0.14 ms/回 |
+| 76 | RU3 catch-up merge | MTP の追いつきを次の下書きの 1 回目とまとめる。同時に、masked の h_nextn が出力行とずれる不具合を直した (直す前は採択率 0.58) | MTP | 計測中 | RU1-3 で 1 周 52.5 -> 47.0 ms |
+| 77 | RU4 two-phase flat | flat 集計を 2 段にし、上限を 64 KB に | tg、MTP | 計測中 | 24 KB 65.8 -> 43 us、pp3 36.4 -> 34.3 ms、1 周 43.7 ms (Q5_K と合わせて) |
+| 78 | RU5 K/V only | プロンプト中、MTP の層は K と V だけ | pp | 計測中 | 約 +2.5% |
+| 79 | RU6 settings | -ub 1344、NCCL_PROTO=Simple (LL は flat のない頃の設定) | pp | 計測中 | -ub で約 +8%、Simple で pp2048 581 -> 640 (+10%) |
 | 63 | two-n4 | 8 GPU を N=4 x 2 インスタンスにした場合の合計 t/s (約 63 推定) と N=8 (35) を用途別に比較 | 運用の推奨 | done | N=4 x2: tg 32.9+32.9=65.9 (N=8 36.0)、pp 259x2 (N=8 337)。2 人以上なら N=4 x2 が 1 人あたりも合計も上 (N=8 -np 2 は 27.5x2=55)。N=4 は MTP 付きだと 64k 文脈まで、MTP なしなら 131k (-ub 1024 で 6.6 GB/GPU)。results/two-n4/ |
 | 64 | kquant-mmvq-maxwell | Q5_K / Q6_K の mmvq が Maxwell で遅い (Q6_K は Q8_0 より 14% 遅い、55)。dp4a なしの内積経路を見直し、Q5_K を Q4_K 並みにできれば品質 (KLD 0.009) と速度を両取りできる | tg (v5o) t8 34.8 -> 37 以上 | keep | 2026-12-23 merge。1 GPU で q4_K 52->63、q5_K 47->61、q6_K 43->62 GB/s。e2e tg: base t4 +5.8% t8 +4.8%、v5o +8.6%/+7.9%、v6o +16.6%/+15.0% (results/kquant-mmvq)。v5o+kq は t8 37.2 で旧 base 34.5 より速く KLD 0.009 |
 | 65 | kquant-mvgn | mvg (n=1 の新カーネル) を n=2-4 列 (dense MUL_MAT) と複数トークンの MUL_MAT_ID に広げる。12-24 op perf (GPU 12、m=4096 k=14336): n=3 の時間は q8_0 1.17 ms に対し q4_K 1.34、q5_K 1.50、q6_K 1.46 ms (n=1 比 2.6/2.3/1.9 倍)。MTP K=2 の検証 (n=3) で K 型が q8_0 より遅く、v5o+MTP が伸びない原因 (47)。旧 mvn は 12-13 に MMVQ より遅く外した (766a7ca6f) | n=3 で q5_K <= q8_0 の時間、v5o MTP K=2 tg | keep | branch m10/kquant-mvgn (72662e8ec テスト、943920c07 カーネル)、subagent。op (GPU 12、us): dense 4096x14336 n=3 q4_K 1353->844、q5_K 1506->941、q6_K 1467->1329 (q8_0 1171)。slice 256/512x2048 も q4_K/q5_K は n=3 で q8_0 以下、q6_K は n>=3 で q8_0 より 5-30% 遅い。各列は n=1 と bit 一致。MUL_MAT_ID 512x2048 n=3 q4_K 327->228、q5_K 387->272。test-backend-ops eval は base と同じ (MUL_MAT 484 OK、MUL_MAT_ID 1674 OK)。e2e MTP は ~/llama.cpp-m10-mvgn/build-nccl で計測予定。2026-12-24 merge (ea51905d7)。e2e MTP K=2 (N=8、temp 0/0.6): base 42.0/42.9 -> 43.5/44.5、v5o 38.1/38.7 -> 43.1/43.0、v2o 39.3/39.3 -> 42.6/44.4。K=0 は不変 (results/mtp-requant) |
