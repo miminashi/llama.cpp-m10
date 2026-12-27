@@ -691,6 +691,8 @@ struct server_slot {
 
             t_last_used = ggml_time_us();
 
+            common_speculative_flush(spec, id);
+
             state = SLOT_STATE_IDLE;
 
             // do not keep context of the child slots - the parent's context is enough
@@ -3824,6 +3826,8 @@ private:
 
                 // ref: https://github.com/ggml-org/llama.cpp/pull/24786
                 n_discard = std::clamp(n_discard, 0, std::max(0, n_left - 1));
+
+                common_speculative_flush(spec.get(), slot.id);
 
                 SLT_WRN(slot, "slot context shift, n_keep = %d, n_left = %d, n_discard = %d\n", n_keep, n_left, n_discard);
 
