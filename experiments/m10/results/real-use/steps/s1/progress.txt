@@ -1,0 +1,13 @@
+new r=1 code 0 n 51 pp 23.3 gen 512 48.57 acc 0.6509 limit
+   max 55C
+new r=1 prose 0 n 43 pp 71.2 gen 512 43.45 acc 0.5 limit
+   max 56C
+new r=1 mem 7083 MiB
+BENCH_DONE
+new r=1 code 32 n 32451 pp 378.0 gen 512 41.99 acc 0.6157 limit
+   max 60C
+new r=1 mem 7136 MiB
+ub1024 r=1 code 32 n 32451 pp 416.2 gen 512 43.13 acc 0.6406 limit
+   max 60C
+ub1024 r=1 mem 7586 MiB
+BENCH_DONE

@@ -1,0 +1,67 @@
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index 93513c95c..ca065bbb8 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -2334,7 +2334,12 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+                 llama_set_nextn_layer_offset(ctx_dft, i);
+             }
+ 
++            static int64_t pt[3], pn = 0;
++            const int64_t p0 = ggml_time_us();
+             int ret = llama_process(ctx_dft, LLAMA_PROCESS_TYPE_DECODE, batch.get());
++            const int64_t p1 = ggml_time_us();
++            llama_synchronize(ctx_dft);
++            const int64_t p2 = ggml_time_us();
+             if (ret != 0) {
+                 SPC_ERR("llama_process[%d] returned %d\n", i, ret);
+                 break;
+@@ -2354,6 +2359,11 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+ 
+                 const llama_token id_sampled = common_sampler_sample(smpl, ctx_dft, i_last[seq_id], true);
+                 const float * h_row = llama_get_embeddings_nextn_ith(ctx_dft, i_last[seq_id]);
++                pt[0] += p1 - p0; pt[1] += p2 - p1; pt[2] += ggml_time_us() - p2;
++                if (getenv("MTP_PROF") && ++pn % 200 == 0) {
++                    fprintf(stderr, "PROF_DFT per step: issue %.2f wait %.2f sample %.2f ms\n", pt[0] / 2e5, pt[1] / 2e5, pt[2] / 2e5);
++                    memset(pt, 0, sizeof(pt));
++                }
+ 
+                 const auto * cur_p = common_sampler_get_candidates(smpl, true);
+ 
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 5fddbbf48..180c5de91 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -4692,6 +4692,10 @@ private:
+         // yield to the queue, so we can still handle metrics tasks while decoding
+         // note: the sync is done here too, so that the wait is also covered by the yield
+         int ret = 0;
++        static const int prof = getenv("MTP_PROF") ? atoi(getenv("MTP_PROF")) : 0;
++        static int64_t prof_t[6], prof_n = 0, prof_last = 0;
++        const bool prof_on = prof && batch.view.size() <= 8;
++        const int64_t prof0 = ggml_time_us();
+         queue_tasks.yield_to_queue([&]() {
+             ret = llama_process(ctx_tgt, LLAMA_PROCESS_TYPE_DECODE, batch.view.get());
+             if (ret == 0 && has_output) {
+@@ -4758,7 +4762,22 @@ private:
+         if (spec) {
+             bool ok = true;
+             queue_tasks.yield_to_queue([&]() {
++                prof_t[0] += prof_on ? ggml_time_us() - prof0 : 0;
++                const int64_t t1 = ggml_time_us();
+                 ok = common_speculative_process(spec.get(), batch.view);
++                prof_t[1] += prof_on ? ggml_time_us() - t1 : 0;
++                if (prof_on && prof > 1) {
++                    llama_synchronize(ctx_dft);
++                    prof_t[2] += ggml_time_us() - t1;
++                }
++                if (prof_on) {
++                    prof_t[3] += prof_last ? prof0 - prof_last : 0;
++                    prof_last = ggml_time_us();
++                    if (++prof_n % 100 == 0) {
++                        fprintf(stderr, "PROF_SRV n=%d target %.2f catchup %.2f catchup_sync %.2f rest(sample+draft) %.2f ms\n", (int) prof_n, prof_t[0] / 1e5, prof_t[1] / 1e5, prof_t[2] / 1e5, prof_t[3] / 1e5);
++                        memset(prof_t, 0, sizeof(prof_t));
++                    }
++                } else { prof_last = 0; }
+             });
+ 
+             if (!ok) {

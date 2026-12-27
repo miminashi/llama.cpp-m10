@@ -1,0 +1,4 @@
+new short Mean PPL(Q) : 5.831844 ± 0.138711 Mean PPL(base) : 5.831533 ± 0.138536 Mean PPL(Q)/PPL(base) : 1.000053 ± 0.000957 Mean PPL(Q)-PPL(base) : 0.000311 ± 0.005579 Mean KLD: 0.003036 ± 0.000245 Maximum KLD: 1.793547 
+new deep Mean PPL(Q) : 4.712676 ± 0.115480 Mean PPL(base) : 4.710306 ± 0.115310 Mean PPL(Q)/PPL(base) : 1.000503 ± 0.000670 Mean PPL(Q)-PPL(base) : 0.002370 ± 0.003156 Mean KLD: 0.001414 ± 0.000047 Maximum KLD: 0.139746 
+base few Mean PPL(Q) : 5.368644 ± 0.158858 Mean PPL(base) : 5.351328 ± 0.157969 Mean PPL(Q)/PPL(base) : 1.003236 ± 0.001465 Mean PPL(Q)-PPL(base) : 0.017316 ± 0.007869 Mean KLD: 0.004512 ± 0.000487 Maximum KLD: 1.935092 
+new few Mean PPL(Q) : 5.352740 ± 0.158250 Mean PPL(base) : 5.351328 ± 0.157969 Mean PPL(Q)/PPL(base) : 1.000264 ± 0.001021 Mean PPL(Q)-PPL(base) : 0.001412 ± 0.005467 Mean KLD: 0.002132 ± 0.000238 Maximum KLD: 1.080308 

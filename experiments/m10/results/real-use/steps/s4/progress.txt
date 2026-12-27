@@ -1,0 +1,6 @@
+ub1344 r=1 code 32 n 32451 pp 435.8 gen 512 51.6 acc 0.8036 limit
+   max 51C
+ub1344 r=1 code 64 n 65251 pp 367.9 gen 512 48.43 acc 0.8519 limit
+   max 58C
+ub1344 r=1 mem 7804 MiB
+BENCH_DONE

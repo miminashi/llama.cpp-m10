@@ -1,0 +1,6 @@
+model /home/llm/models/bench/Qwen3-4B-Q8_0.gguf
+GPU 8: pp n=22 first 124.3 last 123.0 min 123.0 tg n=22 first 14.5 last 14.5 min 14.5 max 51 C, max 57 W, 285 samples
+GPU 10: pp n=23 first 125.1 last 124.4 min 124.2 tg n=23 first 14.5 last 14.5 min 14.5 max 48 C, max 56 W, 285 samples
+GPU 11: pp n=23 first 123.9 last 123.3 min 123.3 tg n=23 first 14.5 last 14.5 min 14.5 max 52 C, max 56 W, 285 samples
+GPU 9: pp n=23 first 124.7 last 124.0 min 123.8 tg n=23 first 14.5 last 14.5 min 14.5 max 60 C, max 56 W, 286 samples
+BOARD3_DONE

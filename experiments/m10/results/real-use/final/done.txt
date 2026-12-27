@@ -1,0 +1,3 @@
+kld DONE 13:16:55
+bench DONE 14:32:10
+tg part1 (3 rounds at 0 and 32k, 2 at 64k)
