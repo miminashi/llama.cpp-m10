@@ -574,7 +574,10 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llm_graph_params & params)
     res->add_input(std::move(inp));
 
     ggml_tensor * inp_pos     = build_inp_pos();
-    ggml_tensor * inp_out_ids = build_inp_out_ids();
+
+    // without output rows (prompt processing) the block only stores K and V
+    const bool kv_only = n_outputs == 0 && (!cparams.embeddings_nextn || cparams.embeddings_nextn_masked);
+    ggml_tensor * inp_out_ids = kv_only ? nullptr : build_inp_out_ids();
 
     auto * inp_attn = build_attn_inp_kv();
 
@@ -625,8 +628,14 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llm_graph_params & params)
     Vcur = ggml_reshape_3d(ctx0, Vcur, n_embd_head, n_head_kv, n_tokens);
     cb(Vcur, "mtp_Vcur", il);
 
-    Qcur = build_rope(Qcur, inp_pos, il);
     Kcur = build_rope(Kcur, inp_pos, il);
+
+    if (kv_only) {
+        build_attn_store_kv(inp_attn, Kcur, Vcur, il);
+        return;
+    }
+
+    Qcur = build_rope(Qcur, inp_pos, il);
 
     const float kq_scale = hparams.f_attention_scale == 0.0f
             ? 1.0f / sqrtf(float(n_embd_head)) : hparams.f_attention_scale;
