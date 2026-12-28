@@ -56,14 +56,14 @@ def prefill(L):
 def mtp_round(L,before,after):
     # (draft 1, draft 2, verify, catch-up) in ms
     e=L=='en'; s=S(840,300,'One MTP round' if e else 'MTP の 1 周'); k=780/before[-1]
-    names=['draft 1','draft 2','verify 3 tokens','catch-up'] if e else ['下書き 1','下書き 2','3 token の検証','追いつき']
+    names=['draft 1','draft 2','verify 3 tokens and sample','catch-up'] if e else ['下書き 1','下書き 2','3 token の検証とサンプリング','追いつき']
     for y,v,w in ((58,before,False),(170,after,True)):
         s.t(20,y-14,('After' if e else '変更後') if w else ('Before' if e else '変更前'),16,b=True)
         s.t(88,y-14,f'{v[-1]:.1f} ms',13,G); x=20
         for n,d,c in zip(names,v[:-1],('#e6eef7','#e6eef7','#fbeee3','#f3d9d9')):
             if d<=0: continue
             s.r(x,y,d*k,44,c,OR if c=='#fbeee3' else B); 
-            s.t(x+d*k/2,y+(26 if d*k>60 else 62),n if d*k>60 else n,12 if d*k>60 else 11,a='middle')
+            s.t(x+d*k/2,y+(26 if d*k>60 else 62),n if d*k>60 else f'{n} ({d:.1f})',12 if d*k>60 else 11,a='middle')
             if d*k>60: s.t(x+d*k/2,y+41,f'{d:.1f} ms',11,G,'middle')
             x+=d*k
     s.save('r1_round'+('_en' if e else ''))

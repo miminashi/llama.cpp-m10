@@ -1,0 +1,23 @@
+optimal code n 32451 pp 475.1 gen 512 52.4 acc 0.8036 limit
+optimal prose n 32446 pp 484.2 gen 512 52.95 acc 0.8103 limit
+optimal code n 32451 pp 483.4 gen 512 52.68 acc 0.8036 limit
+optimal prose n 32446 pp 484.2 gen 512 52.94 acc 0.8103 limit
+optimal code n 32451 pp 483.2 gen 512 52.48 acc 0.8036 limit
+optimal prose n 32446 pp 484.1 gen 512 52.83 acc 0.8103 limit
+optimal code n 32451 pp 482.6 gen 512 52.45 acc 0.8036 limit
+Traceback (most recent call last):
+  File "/home/llm/ru/req.py", line 4, in <module>
+    r = json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8099/completion', json.dumps(req).encode(), {'Content-Type': 'application/json'}), timeout=1800))
+  File "/usr/lib/python3.10/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File "/usr/lib/python3.10/urllib/request.py", line 525, in open
+    response = meth(req, response)
+  File "/usr/lib/python3.10/urllib/request.py", line 634, in http_response
+    response = self.parent.error(
+  File "/usr/lib/python3.10/urllib/request.py", line 563, in error
+    return self._call_chain(*args)
+  File "/usr/lib/python3.10/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+  File "/usr/lib/python3.10/urllib/request.py", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 503: Service Unavailable

@@ -1,0 +1,3 @@
+optimal time is up seconds 598 max 67 mean of the last 2 min 64.3 per GPU max [67, 46, 59, 54, 44, 61, 56, 45] at 1..10 min [56, 56, 56, 59, 61, 62, 63, 65, 67, 66]
+COOL_DONE
+maximum time is up seconds 599 max 51 mean of the last 2 min 49.0 per GPU max [51, 39, 46, 43, 38, 48, 46, 40] at 1..10 min [49, 49, 49, 50, 50, 50, 51, 51, 51, 51]

@@ -18,8 +18,8 @@ for p in "$@"; do case $p in
       cool; echo "$n $d $(NCCL_PROTO=$q CUDA_VISIBLE_DEVICES=$G $b/bin/llama-bench -m $M -ngl 99 -sm tensor -fa 1 -p 0 -n 128 -d $d $u -r 2 -o jsonl 2>/dev/null | grep -o '"avg_ts": [0-9.]*')" >> $W/tg.txt; done; done; done ;;
   ops) B=$N/bin/test-backend-ops; O=$W/ops; rm -f $O/sum.txt
     { echo MUL_MAT_nonvfp4; CUDA_VISIBLE_DEVICES=2 $B --list-ops 2>/dev/null | grep -E "^ *[A-Z_0-9]+$" | tr -d " "; } > $O/list
-    one() { op=$1; g=(1 2 6 12 14 4); i=$(($2 - 1)); a=(-o $op); [ $op = MUL_MAT_nonvfp4 ] && a=(-o MUL_MAT -p '^(?!.*nvfp4)')
+    one() { op=$1; g=(${OPS_GPUS:-1 2 6 12 14 4}); i=$(($2 - 1)); a=(-o $op); [ $op = MUL_MAT_nonvfp4 ] && a=(-o MUL_MAT -p '^(?!.*nvfp4)')
       CUDA_VISIBLE_DEVICES=${g[$i]} timeout 1800 $B test -b CUDA0 "${a[@]}" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > $O/$op.txt
       echo "$op ok=$(grep -c 'OK$' $O/$op.txt) fail=$(grep -c 'FAIL$' $O/$op.txt)" >> $O/sum.txt; }
-    export -f one; export B O; xargs -P 6 --process-slot-var=SLOT -I{} bash -c 'one {} $((SLOT+1))' < $O/list ;;
+    export -f one; export B O; xargs -P ${OPS_JOBS:-6} --process-slot-var=SLOT -I{} bash -c 'one {} $((SLOT+1))' < $O/list ;;
 esac; echo "$p DONE $(date +%T)" >> $W/done.txt; done

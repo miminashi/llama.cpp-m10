@@ -1,0 +1,19 @@
+prof r=1 code 0 n 51 pp 22.1 gen 512 45.22 acc 0.7518 limit
+   max 37C
+prof r=1 prose 0 n 43 pp 70.8 gen 512 44.54 acc 0.6682 limit
+   max 39C
+prof r=1 mem 7092 MiB
+BENCH_DONE
+base r=1 code 0 n 51 pp 23.5 gen 512 45.43 acc 0.7518 limit
+   max 55C
+base r=1 prose 0 n 43 pp 71.1 gen 512 44.82 acc 0.6682 limit
+   max 55C
+base r=1 mem 7092 MiB
+BENCH_DONE
+new r=1 code 0 n 51 pp 32.2 gen 512 61.41 acc 0.8859 limit
+   max 55C
+new r=1 prose 0 n 43 pp 74.4 gen 512 54.39 acc 0.6751 limit
+   max 56C
+new r=1 mem 7685 MiB
+BENCH_DONE
+PROF_DONE

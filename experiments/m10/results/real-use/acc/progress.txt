@@ -1,0 +1,10 @@
+base 32 max 61C
+new 32 max 71C
+depth 32k n 48 acc base 0.7746 new 0.7940 paired diff +1.86 +- 0.74 pt; gen t/s 42.53 -> 49.89; cached prompt_n 514 1346
+base 64 max 74C
+new 64 max 74C
+depth 64k n 48 acc base 0.7796 new 0.7789 paired diff -0.03 +- 0.76 pt; gen t/s 35.68 -> 44.19; cached prompt_n 514 1346
+base 0 max 65C
+new 0 max 64C
+depth 0k n 48 acc base 0.8002 new 0.7903 paired diff -0.89 +- 0.57 pt; gen t/s 49.92 -> 57.25; cached prompt_n 69 69
+ACC_DONE
