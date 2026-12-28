@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-28 00:07 JST ユーザ指示で中断。「実使用の速さのゴール」の途中、実稼働 3.80 h / 24 h。ユーザ指示で 12-28 11:00 JST に再開する予定)
+- status: running (2026-12-28 11:02 JST 再開、「実使用の速さのゴール」)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 次にやること (実使用の速さのゴール、branch m10/real-use、最終ビルド 88ef6bfc0 = サーバの ~/llama.cpp-m10-ru/build-nccl。コードを直したら判定用の計測は全部やり直し):
