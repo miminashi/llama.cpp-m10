@@ -1,0 +1,23 @@
+mtp2 r=1 code 0 n 51 pp 20.6 gen 512 32.87 acc 0.7711 limit
+   max 42C
+mtp2 r=1 prose 0 n 43 pp 45.8 gen 512 29.08 acc 0.6026 limit
+   max 44C
+mtp2 r=1 mem 6388 MiB
+mtp3 r=1 code 0 n 51 pp 20.6 gen 512 33.07 acc 0.6641 limit
+   max 45C
+mtp3 r=1 prose 0 n 43 pp 47.6 gen 512 26.96 acc 0.4537 limit
+   max 47C
+mtp3 r=1 mem 6388 MiB
+BENCH_DONE
+mtp2b(--spec-type none was ignored, MTP was on) r=1 code 0 n 51 pp 20.7 gen 512 33.02 acc 0.7711 limit
+   max 48C
+mtp2b(--spec-type none was ignored, MTP was on) r=1 code 32 n 32451 pp 155.4 gen 512 20.7 acc 0.6122 limit
+   max 57C
+mtp2b(--spec-type none was ignored, MTP was on) r=1 mem 6504 MiB
+BENCH_DONE
+mtp2l r=1 code 32 n 32451 pp 154.2 gen 512 20.74 acc 0.6171 limit
+   max 60C
+mtp2l r=1 code 64 n 65251 pp 114.6 gen 512 18.23 acc 0.7525 limit
+   max 67C
+mtp2l r=1 mem 6499 MiB
+BENCH_DONE

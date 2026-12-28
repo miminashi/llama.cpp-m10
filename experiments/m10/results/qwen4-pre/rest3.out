@@ -1,0 +1,31 @@
+/home/llm/q4/q4rest.sh: line 9: 18003 Aborted                 "$@" > $W/$n.log 2>&1
+odd_14w9_1 rc=134 max 48C gpu_power 589W 15:49:42
+
+
+CUDA error: an illegal instruction was encountered
+odd_13no9_1 rc=0 max 50C gpu_power 581W 15:50:20
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 231.893192 stddev_ts: 4.741664 
+  prompt 0 gen: 64 depth: 0 avg_ts: 22.144996 stddev_ts: 2.958262
+
+odd_15_1 rc=0 max 52C gpu_power 670W 15:51:02
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 230.743521 stddev_ts: 32.338044 
+  prompt 0 gen: 64 depth: 0 avg_ts: 20.726421 stddev_ts: 2.993139
+
+odd_14w9_2 rc=0 max 53C gpu_power 600W 15:51:40
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 262.218293 stddev_ts: 6.580260 
+  prompt 0 gen: 64 depth: 0 avg_ts: 21.431201 stddev_ts: 2.385570
+
+odd_13no9_2 rc=0 max 53C gpu_power 556W 15:52:18
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 232.445682 stddev_ts: 4.522166 
+  prompt 0 gen: 64 depth: 0 avg_ts: 22.371271 stddev_ts: 2.701690
+
+/home/llm/q4/q4rest.sh: line 9: 20576 Aborted                 "$@" > $W/$n.log 2>&1
+odd_15_2 rc=134 max 50C gpu_power 308W 15:53:39
+
+
+CUDA error: an illegal memory access was encountered
+PART_DONE 20576

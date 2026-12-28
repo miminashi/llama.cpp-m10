@@ -1,0 +1,16 @@
+heads 7
+wall 2031.0 busy 1930.9
+ 770.122 ms  432.0  sgemm_128x128x8_NT_vec
+ 304.567 ms   79.0  ncclDevKernel_AllReduce_bf16_RING
+ 185.181 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+ 138.229 ms   46.0  void mmid_nodp4a::mm<mmid_nodp4a::q5_K>
+  97.459 ms  377.0  void dequantize_block<int=32, int=1, __operator_&__
+  81.987 ms   48.0  void mmid_nodp4a::mm<mmid_nodp4a::q4_K>
+  45.349 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  40.942 ms   80.0  void dsv4_hc_pre<bool=1, float>
+  35.361 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+  23.569 ms   43.7  void k_get_rows_float_vec<float>
+  19.729 ms  108.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB
+  19.411 ms  129.0  sgemm_32x32x32_NT_vec
+  18.076 ms   72.0  void unary_gated_op_kernel<__operator_&__
+  13.197 ms   24.0  moe_weighted_reduction_f32

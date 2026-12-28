@@ -1,0 +1,146 @@
+kldbase rc=0 max 57C gpu_power 304W 15:37:54
+kld rc=0 max 60C gpu_power 464W 15:39:11
+2.04.231.130 I Final estimate: PPL = 7.3988 +/- 0.27519
+Mean PPL(Q)                   :   7.395369 ±   0.275103
+Mean PPL(base)                :   7.391984 ±   0.274382
+Mean ln(PPL(Q)/PPL(base))     :   0.000458 ±   0.002848
+Mean PPL(Q)/PPL(base)         :   1.000458 ±   0.002849
+Mean PPL(Q)-PPL(base)         :   0.003385 ±   0.021062
+Mean    KLD:   0.013089 ±   0.000594
+Maximum KLD:   1.890566
+Mean    Δp: -0.026 ± 0.040 %
+Maximum Δp: 33.132%
+PART_DONE 15757
+== p1 1 20
+| ------------------------------ | ---------: | ---------: | ---------- | --: | -----: | --: | --------------: | -------------------: |
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 | tensor |   1 |             pp1 |          7.19 ± 0.10 |
+
+build: unknown (0)
+marker void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>(unsigned char con device Tesla M10 (0) wall/decode ms 138.20 busy 59.55 launches 2121
+ 24.879 ms   80.0  ggml_cuda_ar_flat_kernel
+ 10.912 ms  162.0  void mmv_nodp4a::mvq8s<int=32, int=8, int=4, int=1>
+  4.255 ms  136.0  void mmv_nodp4a::mvq8<int=2, int=4, int=1>
+  3.445 ms   24.0  void mul_mat_vec_q<ggml_type=14, int=1, bool=0, bool=1, bool=0>
+  1.866 ms   40.0  void mmv_nodp4a::mvq8_glu<int=2, int=4, int=1>
+  1.603 ms   80.0  void mmv_nodp4a::mvf<int=0, int=2, int=4, int=1>
+  1.249 ms   64.0  void k_get_rows_float<float, float>
+  1.002 ms   22.0  void mmv_nodp4a::mvf<int=2, int=2, int=4, int=1>
+  0.955 ms   48.0  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q4_K, int=2, int=3, bool=0>
+  0.763 ms    1.0  void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>
+  0.736 ms   32.0  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q5_K, int=2, int=3, bool=0>
+  0.732 ms   16.0  void mmv_nodp4a::mv_ids<mmv_nodp4a::q5_K, int=4, int=2, bool=0>
+  0.588 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+  0.494 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+  0.492 ms   40.0  void topk_moe_cuda<int=256, bool=0>
+  0.456 ms   80.0  void dsv4_hc_pre<bool=1, float>
+  0.415 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  0.389 ms  105.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  0.381 ms   34.0  void cpy_scalar<__operator_&__
+  0.380 ms   83.0  [CUDA memcpy DtoD]
+  0.367 ms   81.0  void fill_kernel<float>
+  0.330 ms   41.0  void concat_cont<unsigned int, int=0>
+  0.325 ms  104.0  void unary_gated_op_kernel<__operator_&__
+  0.286 ms  156.0  void unary_op_kernel<__operator_&__
+  0.238 ms   93.0  void scale_f32<float>
+  0.199 ms   48.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  0.185 ms   35.0  moe_weighted_reduction_f32
+  0.167 ms   10.0  void k_argsort_f32_i32<ggml_sort_order=1>
+  0.158 ms   10.0  void lightning_indexer_kernel_vec<int=8, int=64, long=128, long=4, ggml_type=0>
+  0.156 ms   40.0  void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  0.150 ms   60.0  void rms_norm_f32<float, int=32, int=1, bool=1, bool=0, bool=0, bool=1, float>
+  0.118 ms   30.0  void ssm_conv_f32<bool=1, unsigned long=128, unsigned long=4>
+  0.103 ms   10.0  void top_k_mask_kernel<__half>
+  0.097 ms   20.0  void k_get_rows_float<__half, float>
+== p3 3 20
+| ------------------------------ | ---------: | ---------: | ---------- | --: | -----: | --: | --------------: | -------------------: |
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 | tensor |   1 |             pp3 |         20.78 ± 0.32 |
+
+build: unknown (0)
+marker void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>(unsigned char con device Tesla M10 (0) wall/decode ms 144.21 busy 86.92 launches 2177
+ 39.586 ms   80.0  ggml_cuda_ar_flat_kernel
+ 17.257 ms  158.0  void mmv_nodp4a::mvq8s<int=32, int=8, int=4, int=3>
+  5.449 ms  135.0  void mmv_nodp4a::mvq8<int=2, int=4, int=3>
+  3.354 ms   23.0  void mul_mat_vec_q_moe<ggml_type=14, int=4, bool=0>
+  2.295 ms   39.0  void mmv_nodp4a::mvq8_glu<int=2, int=4, int=3>
+  2.078 ms   48.0  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q4_K, int=2, int=3, bool=1>
+  1.828 ms   16.0  void mmv_nodp4a::mv_ids<mmv_nodp4a::q5_K, int=4, int=2, bool=1>
+  1.657 ms   78.0  void mmv_nodp4a::mvf<int=0, int=2, int=4, int=3>
+  1.471 ms   30.0  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q5_K, int=2, int=3, bool=1>
+  1.279 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+  1.137 ms   64.0  void k_get_rows_float<float, float>
+  1.062 ms   22.0  void mmv_nodp4a::mvf<int=2, int=2, int=4, int=3>
+  0.751 ms    1.0  void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>
+  0.661 ms  139.0  void unary_op_kernel_strided<__operator_&__
+  0.566 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+  0.483 ms   80.0  void dsv4_hc_pre<bool=1, float>
+  0.454 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  0.444 ms   40.0  void topk_moe_cuda<int=256, bool=0>
+  0.380 ms  105.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  0.379 ms  104.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  0.355 ms   34.0  void cpy_scalar<__operator_&__
+  0.346 ms   82.0  [CUDA memcpy DtoD]
+  0.334 ms   81.0  void fill_kernel<float>
+  0.255 ms    4.0  void mmv_nodp4a::mvq8s<int=32, int=8, int=4, int=1>
+  0.229 ms   39.0  moe_weighted_reduction_f32
+  0.225 ms   93.0  void scale_f32<float>
+  0.193 ms   44.0  void unary_gated_op_kernel<__operator_&__
+  0.177 ms   31.0  void concat_non_cont_flat<unsigned int, int=0>
+  0.175 ms    3.0  void flash_attn_tile<int=256, int=256, int=4, int=8, bool=0, bool=0, ggml_type=1, ggml_type, bool=0, bool=0>
+  0.154 ms   30.0  void ssm_conv_f32<bool=1, unsigned long=128, unsigned long=4>
+  0.153 ms   10.0  void k_argsort_f32_i32<ggml_sort_order=1>
+  0.151 ms   40.0  void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  0.146 ms   10.0  void lightning_indexer_kernel_vec<int=8, int=64, long=128, long=4, ggml_type=0>
+  0.144 ms   77.0  void unary_op_kernel<__operator_&__
+== p512 512 6
+| ------------------------------ | ---------: | ---------: | ---------- | --: | -----: | --: | --------------: | -------------------: |
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 | tensor |   1 |           pp512 |        252.07 ± 0.35 |
+
+build: unknown (0)
+marker void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>(unsigned char con device Tesla M10 (7) wall/decode ms 2030.98 busy 1839.59 launches 3547
+736.312 ms  429.7  sgemm_128x128x8_NT_vec
+281.765 ms   79.0  ncclDevKernel_AllReduce_bf16_RING
+180.082 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+119.796 ms   46.0  void mmid_nodp4a::mm<mmid_nodp4a::q5_K>
+ 94.512 ms  377.0  void dequantize_block<int=32, int=1, __operator_&__
+ 82.482 ms   48.0  void mmid_nodp4a::mm<mmid_nodp4a::q4_K>
+ 43.699 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+ 40.564 ms   80.0  void dsv4_hc_pre<bool=1, float>
+ 32.936 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+ 22.814 ms   42.3  void k_get_rows_float_vec<float>
+ 19.964 ms  136.3  sgemm_32x32x32_NT_vec
+ 19.179 ms  108.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+ 17.569 ms   72.0  void unary_gated_op_kernel<__operator_&__
+ 13.131 ms   24.0  moe_weighted_reduction_f32
+ 10.095 ms    3.0  void fattn_pp_nodp4a::attend<int=8, int=8, int=16>
+  9.798 ms  105.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  9.347 ms   61.0  mmid_nodp4a::zero_skipped
+  9.337 ms  101.0  void convert_unary_cont_vec4<__nv_bfloat16, float>
+  9.246 ms  139.0  void unary_op_kernel_strided<__operator_&__
+  8.594 ms  128.0  void dequantize_block_q6_K<float>
+  6.728 ms   31.0  void concat_non_cont<unsigned int, int=0>
+  6.181 ms   10.0  void k_argsort_f32_i32<ggml_sort_order=1>
+  5.658 ms   72.0  void convert_unary_cont_vec4<float, __nv_bfloat16>
+  4.743 ms   10.0  void lightning_indexer_kernel_tile<int=8, int=64, long=128, long=4, ggml_type=0>
+  4.551 ms   30.0  void ssm_conv_long_token_f32<bool=1, unsigned long=128, unsigned long=4, long=32>
+  3.618 ms   11.0  mmid_nodp4a::reduce
+  3.128 ms   34.0  void cpy_scalar<__operator_&__
+  2.949 ms   69.0  void mmv_nodp4a::mv_xs<mmv_nodp4a::q6_K, int=4>
+  2.740 ms   39.0  void mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float>
+  2.629 ms    5.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfS2_S2_S2_S2_S2_S2_EEvPKT
+  2.561 ms    1.0  void conv2d_dw_kernel<__half, whcn_layout>
+  2.441 ms   10.0  void top_k_mask_kernel<__half>
+  2.316 ms   93.0  void scale_f32<float>
+  2.220 ms   38.0  [CUDA memcpy HtoD]
+== p1d 1 20 -d 16384
+| ------------------------------ | ---------: | ---------: | ---------- | --: | -----: | --: | --------------: | -------------------: |
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 | tensor |   1 |    pp1 @ d16384 |          5.77 ± 0.53 |
+
+build: unknown (0)
+no marker [('sgemm_128x128x8_NT_vec', 13828), ('void dequantize_block<int=32, int=1, __operator_&__(_INTERNAL_6e26cd50_10_convert_cu_ecf17202::dequantize_q8_0(void const *, long, int, float2&)), float>(void const *, float*, long, long, long, uint3, long, long, long)', 11936), ('[CUDA memcpy HtoD]', 6501), ('_Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_', 5469), ('void scale_f32<float>(float const *, float*, float, float, unsigned int, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int)', 4857), ('void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)', 4404), ('void dsv4_hc_pre<bool=1, float>(float const *, float const *, float*, long, long, long, long, long, long, long, long, long, long, long, float)', 4216), ('_Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_', 4207), ('void dsv4_hc_post<bool=0, bool=1, float>(float const *, float const *, float const *, float const *, float*, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, float, float)', 4192), ('sgemm_32x32x32_NT_vec', 3783), ('void dequantize_block_q6_K<float>(void const *, float*)', 3723), ('void quantize_q8_1<float>(float const *, void*, long, long, long, long, long, unsigned int, uint3)', 3527), ('void mmv_nodp4a::mvq8s<int=32, int=8, int=4, int=1>(unsigned char const *, float const *, float*, int, int, long, long, long)', 3434), ('void convert_unary_cont_vec4<__nv_bfloat16, float>(void const *, float*, long)', 3232), ('void rms_norm_f32<float, int=32, int=1, bool=1, bool=0, bool=0, bool=1, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)', 3180), ('void unary_gated_op_kernel<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_silu(float)), float>(float const *, float const *, float*, long, long, long, long)', 2864), ('void mmv_nodp4a::mvq8<int=2, int=4, int=1>(unsigned char const *, float const *, float*, int, int, long, long, long)', 2822), ('void unary_op_kernel<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_sigmoid(float)), float>(float const *, float*, int)', 2779), ('void unary_op_kernel_strided<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_silu(float)), float>(float const *, float*, int, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)', 2528), ('ncclDevKernel_AllReduce_bf16_RING(ncclDevKernelArgsStorage<unsigned long=4096>)', 2528), ('void convert_unary_cont_vec4<float, __nv_bfloat16>(void const *, __nv_bfloat16*, long)', 2272), ('void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)', 2120), ('void topk_moe_cuda<int=256, bool=0>(float const *, float*, int*, float*, int, int, float, float, topk_moe_config)', 2096), ('void top_k_radix_histogram<int=256, int=8>(float const *, top_k_radix_state const *, int*, int, int, int, int)', 1960), ('void top_k_radix_select<int=256, int=8>(int const *, top_k_radix_state*, int, int)', 1960), ('void unary_op_kernel_strided<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_sigmoid(float)), float>(float const *, float*, int, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)', 1920), ('void mmv_nodp4a::mv_xs<mmv_nodp4a::q6_K, int=4>(unsigned char const *, float const *, float*, int, int, long)', 1840), ('void unary_op_kernel<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_silu(float)), float>(float const *, float*, int)', 1770), ('void cpy_scalar<__operator_&__(void _INTERNAL_ea3f283f_6_cpy_cu_bfba63e2::cpy_1_scalar<float, float>(char const *, char*))>(char const , char const *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long)', 1749), ('void mmv_nodp4a::mvf<int=0, int=2, int=4, int=1>(void const *, float const *, float*, int, int, long, long, long)', 1696), ('ggml_cuda_ar_flat_kernel(float4*, float4*, int*, int*, int*, int, int, int, int, bool)', 1688), ('void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>(float const *, float const *, float const *, float const *, float const *, float const *, float*, float*, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, float, long, int, gdn_replay_args)', 1590), ('moe_weighted_reduction_f32(float const *, float const *, float const *, float*, long, int)', 1584), ('mmid_nodp4a::zero_skipped(char*, long, long, int, int, int const *)', 1568), ('void mmid_nodp4a::mm<mmid_nodp4a::q4_K>(mmid_nodp4a::args, mmid_nodp4a::tile const *)', 1536), ('void mmid_nodp4a::mm<mmid_nodp4a::q5_K>(mmid_nodp4a::args, mmid_nodp4a::tile const *)', 1472), ('mmid_nodp4a::plan(int const *, long, long, int, int, int, int, int*, int*, mmid_nodp4a::tile*)', 1472), ('void k_get_rows_float_vec<float>(float const *, int const *, float*, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)', 1376), ('mmid_local_ids_kernel(int const *, int*, int, int, long, long, int, int)', 1248), ('void mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float>(float const *, float const *, int const *, ggml_cuda_mm_fusion_args_device, float*, int, uint3, int, int, int, uint3, int, int, int, uint3, int, int, int, int)', 1248)]
+== p512d 512 6 -d 16384
+| ------------------------------ | ---------: | ---------: | ---------- | --: | -----: | --: | --------------: | -------------------: |
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 | tensor |   1 |  pp512 @ d16384 |        163.05 ± 1.50 |
+
+build: unknown (0)
+no marker [('sgemm_128x128x8_NT_vec', 16821), ('void dequantize_block<int=32, int=1, __operator_&__(_INTERNAL_6e26cd50_10_convert_cu_ecf17202::dequantize_q8_0(void const *, long, int, float2&)), float>(void const *, float*, long, long, long, uint3, long, long, long)', 14547), ('sgemm_32x32x32_NT_vec', 4536), ('void dequantize_block_q6_K<float>(void const *, float*)', 4431), ('_Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_', 4032), ('_Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uint3SB_SB_SB_SB_jjjjjjjjjjjDpT3_', 3999), ('void convert_unary_cont_vec4<__nv_bfloat16, float>(void const *, float*, long)', 3939), ('void quantize_q8_1<float>(float const *, void*, long, long, long, long, long, unsigned int, uint3)', 3777), ('[CUDA memcpy HtoD]', 3736), ('void scale_f32<float>(float const *, float*, float, float, unsigned int, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int)', 3555), ('void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)', 3228), ('void dsv4_hc_pre<bool=1, float>(float const *, float const *, float*, long, long, long, long, long, long, long, long, long, long, long, float)', 3096), ('void unary_op_kernel_strided<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_silu(float)), float>(float const *, float*, int, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)', 3081), ('ncclDevKernel_AllReduce_bf16_RING(ncclDevKernelArgsStorage<unsigned long=4096>)', 3081), ('void dsv4_hc_post<bool=0, bool=1, float>(float const *, float const *, float const *, float const *, float*, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, float, float)', 3072), ('void convert_unary_cont_vec4<float, __nv_bfloat16>(void const *, __nv_bfloat16*, long)', 2769), ('void unary_gated_op_kernel<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_silu(float)), float>(float const *, float const *, float*, long, long, long, long)', 2472), ('void rms_norm_f32<float, int=32, int=1, bool=1, bool=0, bool=0, bool=1, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)', 2340), ('void unary_op_kernel_strided<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_sigmoid(float)), float>(float const *, float*, int, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)', 2340), ('void mmv_nodp4a::mv_xs<mmv_nodp4a::q6_K, int=4>(unsigned char const *, float const *, float*, int, int, long)', 2181), ('mmid_nodp4a::zero_skipped(char*, long, long, int, int, int const *)', 1911), ('void mmid_nodp4a::mm<mmid_nodp4a::q4_K>(mmid_nodp4a::args, mmid_nodp4a::tile const *)', 1872), ('void mmid_nodp4a::mm<mmid_nodp4a::q5_K>(mmid_nodp4a::args, mmid_nodp4a::tile const *)', 1794), ('mmid_nodp4a::plan(int const *, long, long, int, int, int, int, int*, int*, mmid_nodp4a::tile*)', 1794), ('void k_get_rows_float_vec<float>(float const *, int const *, float*, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)', 1678), ('void unary_op_kernel<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_sigmoid(float)), float>(float const *, float*, int)', 1575), ('void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>(float const *, float*, int, int, int, long, long, long, float, float const *, long, long, long, uint3, uint3, uint3, uint3, float const *, long, long, long, uint3, uint3, uint3, uint3, float)', 1560), ('void topk_moe_cuda<int=256, bool=0>(float const *, float*, int*, float*, int, int, float, float, topk_moe_config)', 1536), ('void mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float>(float const *, float const *, int const *, ggml_cuda_mm_fusion_args_device, float*, int, uint3, int, int, int, uint3, int, int, int, uint3, int, int, int, int)', 1521), ('void top_k_radix_histogram<int=256, int=8>(float const *, top_k_radix_state const *, int*, int, int, int, int)', 1400), ('void top_k_radix_select<int=256, int=8>(int const *, top_k_radix_state*, int, int)', 1400), ('[CUDA memset]', 1303), ('void cpy_scalar<__operator_&__(void _INTERNAL_ea3f283f_6_cpy_cu_bfba63e2::cpy_1_scalar<float, float>(char const *, char*))>(char const , char const *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long)', 1287), ('void concat_non_cont<unsigned int, int=0>(char const *, char const *, char*, long, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long, long, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long, long, long, long, long, unsigned long, unsigned long, unsigned long, unsigned long)', 1209), ('void ssm_conv_long_token_f32<bool=1, unsigned long=128, unsigned long=4, long=32>(float const *, float const *, float const *, int, int, int, int, float*, int, int, int, long)', 1170), ('void unary_op_kernel<__operator_&__(_INTERNAL_8213cc78_8_unary_cu_eb6d5366::op_softplus(float)), float>(float const *, float*, int)', 1170), ('void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>(float const *, float const *, float const *, float const *, float const *, float const *, float*, float*, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, float, long, int, gdn_replay_args)', 1170), ('void mul_mat_vec_q<ggml_type=14, int=2, bool=0, bool=0, bool=0>(void const *, void const *, int const *, ggml_cuda_mm_fusion_args_device, float*, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)', 1140), ('[CUDA memcpy DtoH]', 1096), ('mmid_local_ids_kernel(int const *, int*, int, int, long, long, int, int)', 912)]
+PART_DONE nv

@@ -1,0 +1,16 @@
+heads 15
+wall 3445.5 busy 3028.7
+ 952.456 ms   79.0  ncclDevKernel_AllReduce_bf16_RING
+ 769.533 ms  426.7  sgemm_128x128x8_NT_vec
+ 294.779 ms    3.0  void fattn_pp_nodp4a::attend<int=8, int=8, int=16>
+ 185.159 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+ 131.226 ms   46.0  void mmid_nodp4a::mm<mmid_nodp4a::q5_K>
+ 120.680 ms   10.0  void lightning_indexer_kernel_tile<int=8, int=64, long=128, long=4, ggml_type=0>
+  97.503 ms  377.0  void dequantize_block<int=32, int=1, __operator_&__
+  80.640 ms   48.0  void mmid_nodp4a::mm<mmid_nodp4a::q4_K>
+  45.543 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  41.309 ms   80.0  void dsv4_hc_pre<bool=1, float>
+  36.395 ms  234.0  [CUDA memcpy HtoD]
+  35.697 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+  23.497 ms   42.7  void k_get_rows_float_vec<float>
+  18.577 ms  124.0  sgemm_32x32x32_NT_vec

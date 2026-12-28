@@ -1,0 +1,35 @@
+marker void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>(unsigned char con device Tesla M10 (0) wall/decode ms 144.21 busy 86.92 launches 2177
+ 39.586 ms   80.0  ggml_cuda_ar_flat_kernel
+ 17.257 ms  158.0  void mmv_nodp4a::mvq8s<int=32, int=8, int=4, int=3>
+  5.449 ms  135.0  void mmv_nodp4a::mvq8<int=2, int=4, int=3>
+  3.354 ms   23.0  void mul_mat_vec_q_moe<ggml_type=14, int=4, bool=0>
+  2.295 ms   39.0  void mmv_nodp4a::mvq8_glu<int=2, int=4, int=3>
+  2.078 ms   48.0  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q4_K, int=2, int=3, bool=1>
+  1.828 ms   16.0  void mmv_nodp4a::mv_ids<mmv_nodp4a::q5_K, int=4, int=2, bool=1>
+  1.657 ms   78.0  void mmv_nodp4a::mvf<int=0, int=2, int=4, int=3>
+  1.471 ms   30.0  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q5_K, int=2, int=3, bool=1>
+  1.279 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+  1.137 ms   64.0  void k_get_rows_float<float, float>
+  1.062 ms   22.0  void mmv_nodp4a::mvf<int=2, int=2, int=4, int=3>
+  0.751 ms    1.0  void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>
+  0.661 ms  139.0  void unary_op_kernel_strided<__operator_&__
+  0.566 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+  0.483 ms   80.0  void dsv4_hc_pre<bool=1, float>
+  0.454 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  0.444 ms   40.0  void topk_moe_cuda<int=256, bool=0>
+  0.380 ms  105.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  0.379 ms  104.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  0.355 ms   34.0  void cpy_scalar<__operator_&__
+  0.346 ms   82.0  [CUDA memcpy DtoD]
+  0.334 ms   81.0  void fill_kernel<float>
+  0.255 ms    4.0  void mmv_nodp4a::mvq8s<int=32, int=8, int=4, int=1>
+  0.229 ms   39.0  moe_weighted_reduction_f32
+  0.225 ms   93.0  void scale_f32<float>
+  0.193 ms   44.0  void unary_gated_op_kernel<__operator_&__
+  0.177 ms   31.0  void concat_non_cont_flat<unsigned int, int=0>
+  0.175 ms    3.0  void flash_attn_tile<int=256, int=256, int=4, int=8, bool=0, bool=0, ggml_type=1, ggml_type, bool=0, bool=0>
+  0.154 ms   30.0  void ssm_conv_f32<bool=1, unsigned long=128, unsigned long=4>
+  0.153 ms   10.0  void k_argsort_f32_i32<ggml_sort_order=1>
+  0.151 ms   40.0  void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  0.146 ms   10.0  void lightning_indexer_kernel_vec<int=8, int=64, long=128, long=4, ggml_type=0>
+  0.144 ms   77.0  void unary_op_kernel<__operator_&__

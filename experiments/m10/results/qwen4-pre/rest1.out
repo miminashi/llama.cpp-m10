@@ -1,0 +1,39 @@
+tg0 rc=0 max 59C gpu_power 434W 15:26:52
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 264.277119 stddev_ts: 0.528765 
+  prompt 0 gen: 128 depth: 0 avg_ts: 24.405066 stddev_ts: 0.647492
+
+tg32 rc=0 max 60C gpu_power 460W 15:30:57
+
+  prompt 512 gen: 0 depth: 32768 avg_ts: 122.853348 stddev_ts: 0.401550 
+  prompt 0 gen: 64 depth: 32768 avg_ts: 17.794044 stddev_ts: 0.348976
+
+PART_DONE 9755
+ramp8 rc=0 max 58C gpu_power 457W 15:31:48
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 263.844781 stddev_ts: 1.469616 
+  prompt 0 gen: 128 depth: 0 avg_ts: 24.227344 stddev_ts: 0.732051
+
+ramp10 rc=0 max 57C gpu_power 490W 15:32:33
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 261.980695 stddev_ts: 2.806346 
+  prompt 0 gen: 128 depth: 0 avg_ts: 24.210923 stddev_ts: 1.008564
+
+ramp12 rc=0 max 55C gpu_power 532W 15:33:20
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 236.848570 stddev_ts: 2.618962 
+  prompt 0 gen: 128 depth: 0 avg_ts: 24.026878 stddev_ts: 1.380941
+
+ramp14 rc=0 max 56C gpu_power 621W 15:34:07
+
+  prompt 512 gen: 0 depth: 0 avg_ts: 262.234481 stddev_ts: 6.303424 
+  prompt 0 gen: 128 depth: 0 avg_ts: 23.455836 stddev_ts: 1.297082
+
+/home/llm/q4/q4rest.sh: line 9: 13352 Aborted                 "$@" > $W/$n.log 2>&1
+ramp15 rc=134 max 54C gpu_power 610W 15:35:36
+
+
+CUDA error: an illegal memory access was encountered
+/home/llm/llama.cpp-m10-ru/ggml/src/ggml-cuda/ggml-cuda.cu:121: CUDA error
+#2  0x00007f1286e37b22 in ggml_abort () from /home/llm/llama.cpp-m10-ru/build-nccl/bin/libggml-base.so.1
+PART_DONE 13352

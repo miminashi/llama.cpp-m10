@@ -1,0 +1,35 @@
+marker void mmv_nodp4a::mvg<mmv_nodp4a::q6_K, int=2, int=1>(unsigned char con device Tesla M10 (7) wall/decode ms 2030.98 busy 1839.59 launches 3547
+736.312 ms  429.7  sgemm_128x128x8_NT_vec
+281.765 ms   79.0  ncclDevKernel_AllReduce_bf16_RING
+180.082 ms   80.0  void dsv4_hc_post<bool=0, bool=1, float>
+119.796 ms   46.0  void mmid_nodp4a::mm<mmid_nodp4a::q5_K>
+ 94.512 ms  377.0  void dequantize_block<int=32, int=1, __operator_&__
+ 82.482 ms   48.0  void mmid_nodp4a::mm<mmid_nodp4a::q4_K>
+ 43.699 ms   84.0  void rms_norm_f32<float, int=512, int=1, bool=1, bool=1, bool=0, bool=0, float>
+ 40.564 ms   80.0  void dsv4_hc_pre<bool=1, float>
+ 32.936 ms   30.0  void gated_delta_net_cuda<int=128, bool=0, bool=0, bool=0, int=4, bool=0>
+ 22.814 ms   42.3  void k_get_rows_float_vec<float>
+ 19.964 ms  136.3  sgemm_32x32x32_NT_vec
+ 19.179 ms  108.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_mulEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+ 17.569 ms   72.0  void unary_gated_op_kernel<__operator_&__
+ 13.131 ms   24.0  moe_weighted_reduction_f32
+ 10.095 ms    3.0  void fattn_pp_nodp4a::attend<int=8, int=8, int=16>
+  9.798 ms  105.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  9.347 ms   61.0  mmid_nodp4a::zero_skipped
+  9.337 ms  101.0  void convert_unary_cont_vec4<__nv_bfloat16, float>
+  9.246 ms  139.0  void unary_op_kernel_strided<__operator_&__
+  8.594 ms  128.0  void dequantize_block_q6_K<float>
+  6.728 ms   31.0  void concat_non_cont<unsigned int, int=0>
+  6.181 ms   10.0  void k_argsort_f32_i32<ggml_sort_order=1>
+  5.658 ms   72.0  void convert_unary_cont_vec4<float, __nv_bfloat16>
+  4.743 ms   10.0  void lightning_indexer_kernel_tile<int=8, int=64, long=128, long=4, ggml_type=0>
+  4.551 ms   30.0  void ssm_conv_long_token_f32<bool=1, unsigned long=128, unsigned long=4, long=32>
+  3.618 ms   11.0  mmid_nodp4a::reduce
+  3.128 ms   34.0  void cpy_scalar<__operator_&__
+  2.949 ms   69.0  void mmv_nodp4a::mv_xs<mmv_nodp4a::q6_K, int=4>
+  2.740 ms   39.0  void mul_mat_vec_f<float, float, int=1, int=256, bool=0, bool=0, float>
+  2.629 ms    5.0  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_39d150cc_11_binbcast_cu_6840010b6op_addEffEEfffJPKfS2_S2_S2_S2_S2_S2_EEvPKT
+  2.561 ms    1.0  void conv2d_dw_kernel<__half, whcn_layout>
+  2.441 ms   10.0  void top_k_mask_kernel<__half>
+  2.316 ms   93.0  void scale_f32<float>
+  2.220 ms   38.0  [CUDA memcpy HtoD]

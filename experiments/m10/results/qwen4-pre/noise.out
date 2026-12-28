@@ -1,0 +1,6 @@
+k_layer_ub128 rc=0 max 56C gpu_power 309W 15:56:21
+k_layer_ub128 Mean KLD: 0.009891 ± 0.000423 Maximum KLD: 0.823503 
+k_base0_layer rc=0 max 55C gpu_power 266W 15:59:53
+k_base0_layer Mean KLD: 0.010612 ± 0.000462 Maximum KLD: 0.995651 
+k_tensor_noexp rc=0 max 56C gpu_power 416W 16:01:23
+k_tensor_noexp Mean KLD: 0.014230 ± 0.000620 Maximum KLD: 1.321673 
