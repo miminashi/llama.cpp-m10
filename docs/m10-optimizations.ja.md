@@ -53,6 +53,18 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 
 生成の速度は変わりません (99.6〜100.4%)。KLD は 0.0028 です。expert の複製のぶん、128k の文脈での VRAM は GPU あたり 4.4 GiB から 6.4 GiB になります。
 
+### 実際に使うときの速さ (RU1〜RU6)
+
+llama-server を MTP (K=2) 付きで動かしたときの値です。上の PP2 までの状態 (`-ub 512`) と、RU1〜RU6 を足して `-ub 1344` にした状態を、交互に 3 巡計測しました (2026-12-27)。プロンプトの列は、32k または 64k の全体を読む平均の速さです。
+
+| 文脈 | 生成: 前 | 後 | 倍率 | プロンプト全体: 前 | 後 | 倍率 |
+|---|---:|---:|---:|---:|---:|---:|
+| なし | 45.7 t/s | **58.0 t/s** | 1.27 倍 | - | - | - |
+| 32k | 45.6 t/s | **52.7 t/s** | 1.15 倍 | 388 t/s | **484 t/s** | 1.25 倍 |
+| 64k | 40.7 t/s | **47.1 t/s** | 1.16 倍 | 322 t/s | **396 t/s** | 1.23 倍 |
+
+KLD は文脈 512 で 0.0030、文脈 8192 で 0.0014 です。VRAM は 128k の文脈で GPU あたり 7.0 GiB から 7.6 GiB になります (`-ub` を大きくした分)。
+
 ## なぜ遅かったか
 
 | M10 の制約 | 起きていたこと | 対策 |
@@ -80,6 +92,7 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [66](#fig-k5) | 長い文脈の attention で、SM あたり 2 ブロックを動かす | 16k で +11%、32k で +22% | `fattn-dec-nodp4a.cuh`、`fattn.cu` |
 | [LP1](#fig-lp1) | 長い文脈のプロンプト処理で、attention の Q と途中の合計をレジスタに置いたまま計算する | カーネル単体で 1.85 倍。プロンプト処理は LP2 と合わせて 32k で +26%、64k で +40% | `fattn-pp-nodp4a.cuh`、`fattn.cu` |
 | [PP1](#fig-pp1) | プロンプト処理で、MoE の全 expert (up、gate、down、加重和) を CPU の待ちなしで、少ない起動にまとめて計算する | プロンプト処理 +18% | `mmid-nodp4a.cu`、`fusion.cu` |
+| [RU1](#fig-k3) | 62 と 68 のカーネルを 2〜4 token に広げ、Q5_K の expert も複数 token で fp32 のまま計算する | 3 token の検証 38.7 -> 36.3 ms、Q5_K の分でさらに 1.2 ms | `mmv-nodp4a.cuh`、`mmvq.cu` |
 | [5、20](#fig-k4) | 少数の token をまとめて処理するときの設定を調整 | 2〜8 token のプロンプト処理 +13〜28% | `mmvq.cu`、`ggml-cuda.cu` |
 
 ### 2. 起動回数と待ち時間の削減
@@ -89,6 +102,9 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [2](#fig-l1) | CUDA graphs を Maxwell でも既定で使う | +6% | `ggml-cuda.cu` |
 | [36](#fig-l2) | MoE の同期待ちの前に、全 GPU へ計算を発行する | プロンプト処理 +51〜53% | `ggml-backend-meta.cpp` |
 | [49、68](#fig-l3) | 同じ入力を使う行列積を 1 回の起動にまとめる | +2.9% (起動 1481 -> 1189 回/token/GPU) | `fusion.cu`、`mmid.cu`、`qwen35moe.cpp` |
+| RU2 | サンプリングで、top-k に残りうる候補だけを取り出す (語彙は約 25 万) | CPU の時間 0.72 -> 0.14 ms/回 | `common/sampling.cpp` |
+| [RU3](#fig-ru3) | MTP の「追いつき」を、次の下書きの 1 回目とまとめる | MTP の計算が 1 周 3 回から 2 回に | `common/speculative.cpp` |
+| [RU5](#fig-ru5) | プロンプトを読む間、MTP の層は K と V だけを計算する | プロンプト処理 +2.5% | `qwen35moe.cpp`、`llama-graph.cpp` |
 
 ### 3. 複数 GPU での分担
 
@@ -101,6 +117,8 @@ GPU の数も 4 から 8 に増えています。4 GPU のまま比べると、�
 | [LC](#fig-lc) | K/V head の複製を空いている GPU にも置き、attention を全 GPU で分担する | 32k の文脈で +18%、プロンプト処理 +104% | `llama-model.cpp`、`ggml-backend-meta.cpp`、`fattn.cu`、`allreduce.cu` |
 | [LP2](#fig-lp2) | attention の mask などの入力を、全 GPU に同時に送る | 32k で転送が 46.6 -> 10.1 ms、プロンプト処理 +2% | `ggml-backend-meta.cpp`、`ggml-backend.cpp` |
 | [PP2](#fig-pp2) | expert の複製を隣の GPU にも置き、バッチごとに負荷をそろえる | プロンプト処理 +15% (PP1 に上乗せ) | `llama-model.cpp`、`ggml-backend-meta.cpp`、`mmid-nodp4a.cu` |
+| [RU4](#fig-ru4) | flat 集計を 2 段にして、GPU が読む量を 8 枚分から 2 枚分に減らす | 3 token の検証 36.4 -> 34.3 ms | `allreduce.cu` |
+| RU6 | プロンプト処理の設定: `-ub 1344`、`NCCL_PROTO=Simple` (LL は小さい転送向けで、それは flat が受け持つ) | `-ub` で約 +8%、NCCL で +10% | コード変更なし |
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
@@ -184,6 +202,20 @@ CUDA graphs は、カーネルの並びを記録しておき、1 回の呼び出
 
 ![起動をまとめる (49、68)](m10-images/l3_merge.svg)
 
+<a id="fig-ru3"></a>
+
+#### MTP の追いつきをまとめる (RU3)
+
+検証で確定した token は、MTP の側の KV キャッシュにも入れる必要があります。これまではそのためだけに 1 回計算していました。次の下書きの 1 回目と同じバッチに入れれば、起動と待ちが 1 回減ります。
+
+![MTP の 1 周](m10-images/r1_round.svg)
+
+<a id="fig-ru5"></a>
+
+#### プロンプトを読む間は K と V だけ (RU5)
+
+![プロンプトを読む間の MTP の層](m10-images/r3_prefill.svg)
+
 ### 図解: 3. 複数 GPU での分担
 
 <a id="fig-g1"></a>
@@ -201,6 +233,14 @@ CUDA graphs は、カーネルの並びを記録しておき、1 回の呼び出
 生成のときに合計するデータは数 KB しかなく、転送よりも段取りの時間が目立ちます。そこで、全 GPU が読み書きできるホストメモリを使い、1 段で終わらせます。通番は、今回の値がそろったことを確かめるための番号です。
 
 ![flat 集計 (42)](m10-images/g2_flat.svg)
+
+<a id="fig-ru4"></a>
+
+#### 2 段の flat 集計 (RU4)
+
+1 段の flat では、全 GPU が 8 枚分の値を読みます。MTP の検証は 3 token なので量が 3 倍になり、以前は上限を超えて NCCL に回っていました。各 GPU が 1/8 ずつ合計を受け持てば、読む量は GPU の数によらず約 2 枚分で済みます。
+
+![2 段の flat 集計](m10-images/r2_two_phase.svg)
 
 <a id="fig-g3"></a>
 
@@ -296,8 +336,8 @@ cmake -B build -DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCM
 cmake --build build -j 16
 
 # 実行 (8 GPU)
-export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 LLAMA_SPLIT_EXPERT_REPLICAS=1 NCCL_PROTO=LL
-CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1
+export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 LLAMA_SPLIT_EXPERT_REPLICAS=1 NCCL_PROTO=Simple
+CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1 -b 2688 -ub 1344
 ```
 
 | 環境変数 | 意味 | 既定 |
@@ -308,13 +348,14 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 | `LLAMA_SPLIT_EXPERT_REPLICAS=1` | expert の複製を隣の GPU にも置く (PP2)。`LLAMA_SPLIT_EXPERTS=1`、均等な tensor 分割、同じ機種の GPU 3 枚以上、Q4_K / Q5_K の expert が条件。expert の重みのメモリが 2 倍になる | 無効 |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | 62 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_NO_MMV_F=1` | 69 のカーネルを使わない (比較用) | 使う |
+| `GGML_CUDA_NO_MMV_N=1` | RU1 の 2〜4 token のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_FA_PP=0` | LP1 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_MMID_BATCH=0` | PP1 のカーネルを使わない (比較用) | 使う |
 
 ### 用途ごとの選び方
 
-- **1 人で使う:** 8 GPU + MTP (`--spec-type draft-mtp --spec-draft-n-max 2`、MTP 版のモデルが必要)。6 種のプロンプトの平均は 46.1 t/s で、MTP なしは 41.1 t/s
-- **日本語が中心:** MTP なしのほうが速い (41.3 t/s、MTP ありは 36.5 t/s)
+- **1 人で使う:** 8 GPU + MTP (`--spec-type draft-mtp --spec-draft-n-max 2`、MTP 版のモデルが必要)。RU1〜RU6 の前の計測で、6 種のプロンプトの平均は 46.1 t/s、MTP なしは 41.1 t/s
+- **日本語が中心:** RU1〜RU6 の前は MTP なしのほうが速かった (41.3 t/s、MTP ありは 36.5 t/s)。その後は測り直していない
 - **2 人以上が同時に使う:** 4 GPU を 2 インスタンス。MTP は使わない
 
 計測したモデルは主に Qwen3.6-35B-A3B です。46 と 67 は MoE だけに効きます。ほかの GPU での効果は確かめていません。
@@ -325,6 +366,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 - [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md): attention の分担の仕組みと計測結果
 - [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md): LP1 と LP2 の仕組みと計測結果
 - [プロンプト処理のレポート](../report/2026-12-27_014827_m10_prompt_processing.md): PP1 と PP2 の仕組みと計測結果
+- [実使用の速さのレポート](../report/REPORTNAME.md): RU1〜RU6 の仕組みと計測結果
 - [施策表](../experiments/m10/STATE.md): 約 70 施策の結果と判断の記録
 - [施策ごとの計測結果](../experiments/m10/results/)
 - [最適化前の計測と調査](../report/2026-12-13_195652_m10_maxwell_baseline.md)

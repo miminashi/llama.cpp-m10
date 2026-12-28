@@ -1689,9 +1689,7 @@ static void * ggml_backend_cuda_comm_init(ggml_backend_t * backends, size_t n_ba
 #ifdef GGML_USE_NCCL
             // with 2 GPUs NCCL is as fast, the flat path wins from 3 GPUs
             const size_t min_devices = ggml_cuda_ar_env_size("GGML_CUDA_AR_FLAT_MIN_DEVICES", 3);
-            // each GPU reads n parts over PCIe, so the size where NCCL is faster drops with n
-            const size_t max_bytes   = ggml_cuda_ar_env_size("GGML_CUDA_AR_FLAT_MAX_BYTES",
-                std::min<size_t>(64*1024, 1024*1024 / (n_backends*n_backends)));
+            const size_t max_bytes   = ggml_cuda_ar_env_size("GGML_CUDA_AR_FLAT_MAX_BYTES", 64*1024);
             if (ret->try_allreduce == ggml_backend_cuda_comm_try_allreduce_nccl && n_backends >= min_devices) {
                 ret->ar_flat = ggml_cuda_ar_flat_init(ret->dev_ids.data(), n_backends, max_bytes);
                 if (ret->ar_flat) {
@@ -2337,7 +2335,7 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
     // from a per-type number of src1 columns up to 24, few-row MMQ is faster than MMVF (F8_E4M3), MMVQ and MMQ
     const bool use_mmq_few = ggml_cuda_should_use_mmq_few(src0, src1, nullptr, dst, cc);
 
-    if (ne11 == 1 && ggml_cuda_mul_mat_vec_f_nodp4a(ctx, src0, src1, dst)) {
+    if (ggml_cuda_mul_mat_vec_f_nodp4a(ctx, src0, src1, dst)) {
         return false;
     }
     if (!use_mmq_few && ggml_cuda_should_use_mmvf(src0, src1->type, cc, warp_size, ne11, /*mul_mat_id =*/ false, ne12*ne13)) {

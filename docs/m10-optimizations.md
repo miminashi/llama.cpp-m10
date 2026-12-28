@@ -53,6 +53,18 @@ These values add PP1 and PP2 (`LLAMA_SPLIT_EXPERT_REPLICAS=1`) to the last colum
 
 The generation speed does not change (99.6 to 100.4%). The KLD is 0.0028. With the copies of the experts and a 128k context, each GPU uses 6.4 GiB of VRAM instead of 4.4 GiB.
 
+### Speed in real use (RU1 to RU6)
+
+llama-server with MTP (K=2). "Before" is the state with PP2 and `-ub 512`, "after" adds RU1 to RU6 with `-ub 1344`. 3 alternating rounds (2026-12-27). The prompt columns are the mean speed over the whole 32k or 64k prompt.
+
+| Context | Generation: before | After | Factor | Whole prompt: before | After | Factor |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | 45.7 t/s | **58.0 t/s** | 1.27x | - | - | - |
+| 32k | 45.6 t/s | **52.7 t/s** | 1.15x | 388 t/s | **484 t/s** | 1.25x |
+| 64k | 40.7 t/s | **47.1 t/s** | 1.16x | 322 t/s | **396 t/s** | 1.23x |
+
+The KLD is 0.0030 with a context of 512 and 0.0014 with 8192. With a 128k context, each GPU uses 7.6 GiB of VRAM instead of 7.0 GiB, because of the larger `-ub`.
+
 ## Why it was slow
 
 | M10 limit | Effect | Remedy |
@@ -80,6 +92,7 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [66](#fig-k5) | Long-context attention: run 2 blocks per SM | +11% at 16k, +22% at 32k | `fattn-dec-nodp4a.cuh`, `fattn.cu` |
 | [LP1](#fig-lp1) | Prompt processing with a long context: keep Q and the running sums of attention in registers | Kernel alone 1.85x. With LP2, prompt processing +26% at 32k and +40% at 64k | `fattn-pp-nodp4a.cuh`, `fattn.cu` |
 | [PP1](#fig-pp1) | Prompt processing: compute all MoE experts (up, gate, down, weighted sum) in a few launches, with no CPU wait | Prompt processing +18% | `mmid-nodp4a.cu`, `fusion.cu` |
+| [RU1](#fig-k3) | Extend the kernels from 62 and 68 to 2 to 4 tokens, and compute Q5_K experts in fp32 for several tokens too | Verification of 3 tokens 38.7 -> 36.3 ms, 1.2 ms more from Q5_K | `mmv-nodp4a.cuh`, `mmvq.cu` |
 | [5, 20](#fig-k4) | Tune the settings for small token batches | Prompt processing of 2 to 8 tokens +13 to 28% | `mmvq.cu`, `ggml-cuda.cu` |
 
 ### 2. Fewer launches and less waiting
@@ -89,6 +102,9 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [2](#fig-l1) | Enable CUDA graphs on Maxwell by default | +6% | `ggml-cuda.cu` |
 | [36](#fig-l2) | Issue work to all GPUs before the MoE host sync | Prompt processing +51 to 53% | `ggml-backend-meta.cpp` |
 | [49, 68](#fig-l3) | Merge matrix-vector products that share an input into one launch | +2.9% (1481 -> 1189 launches per token per GPU) | `fusion.cu`, `mmid.cu`, `qwen35moe.cpp` |
+| RU2 | When sampling, build only the candidates that top-k can keep (the vocabulary has about 250k tokens) | CPU time 0.72 -> 0.14 ms per call | `common/sampling.cpp` |
+| [RU3](#fig-ru3) | Merge the MTP catch-up with the first step of the next draft | 2 MTP passes per round instead of 3 | `common/speculative.cpp` |
+| [RU5](#fig-ru5) | While reading a prompt, the MTP block computes only K and V | Prompt processing +2.5% | `qwen35moe.cpp`, `llama-graph.cpp` |
 
 ### 3. Sharing work between GPUs
 
@@ -101,6 +117,8 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [LC](#fig-lc) | Keep copies of the K/V heads on the idle GPUs and share the attention work between all GPUs | +18% with a 32k context, prompt processing +104% | `llama-model.cpp`, `ggml-backend-meta.cpp`, `fattn.cu`, `allreduce.cu` |
 | [LP2](#fig-lp2) | Send the attention mask and the other inputs to all GPUs at the same time | Transfer 46.6 -> 10.1 ms at 32k, prompt processing +2% | `ggml-backend-meta.cpp`, `ggml-backend.cpp` |
 | [PP2](#fig-pp2) | Keep a copy of the experts on the neighbour GPU and balance the load for each batch | Prompt processing +15% on top of PP1 | `llama-model.cpp`, `ggml-backend-meta.cpp`, `mmid-nodp4a.cu` |
+| [RU4](#fig-ru4) | Two-phase flat AllReduce: a GPU reads about 2 tensors instead of 8 | Verification of 3 tokens 36.4 -> 34.3 ms | `allreduce.cu` |
+| RU6 | Settings for prompt processing: `-ub 1344` and `NCCL_PROTO=Simple` (LL is for small transfers, which flat handles now) | about +8% from `-ub`, +10% from NCCL | No code change |
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
@@ -184,6 +202,20 @@ In prompt processing, the CPU must read which experts the MoE layer uses, so it 
 
 ![Merge launches (49, 68)](m10-images/l3_merge_en.svg)
 
+<a id="fig-ru3"></a>
+
+#### Merge the MTP catch-up (RU3)
+
+The tokens that pass verification must also enter the KV cache of the MTP block. This used to take a pass of its own. Now they go into the same batch as the first step of the next draft, which saves one launch and one wait.
+
+![One MTP round](m10-images/r1_round_en.svg)
+
+<a id="fig-ru5"></a>
+
+#### Only K and V while reading a prompt (RU5)
+
+![MTP block while reading a prompt](m10-images/r3_prefill_en.svg)
+
 ### How: 3. Sharing work between GPUs
 
 <a id="fig-g1"></a>
@@ -201,6 +233,14 @@ Generation handles one token at a time, so with layer split more GPUs do not mak
 In generation, each sum covers only a few KB, so the coordination takes longer than the transfer. The flat kernel uses host memory that all GPUs can access and finishes in one step. The number in each slot shows that the values belong to the current call.
 
 ![Flat AllReduce (42)](m10-images/g2_flat_en.svg)
+
+<a id="fig-ru4"></a>
+
+#### Two-phase flat AllReduce (RU4)
+
+In the one-step version every GPU reads the values of all 8 GPUs. MTP verifies 3 tokens, so the data is 3 times larger, and it used to exceed the size limit and go to NCCL. When each GPU adds only its own 1/8, a GPU reads about 2 tensors for any number of GPUs.
+
+![Two-phase flat AllReduce](m10-images/r2_two_phase_en.svg)
 
 <a id="fig-g3"></a>
 
@@ -296,8 +336,8 @@ cmake -B build -DGGML_NATIVE=ON -DGGML_CUDA=ON -DGGML_CUDA_FA_ALL_QUANTS=ON -DCM
 cmake --build build -j 16
 
 # run on 8 GPUs
-export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 LLAMA_SPLIT_EXPERT_REPLICAS=1 NCCL_PROTO=LL
-CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1
+export GGML_CUDA_ALLREDUCE=flat LLAMA_SPLIT_EXPERTS=1 LLAMA_SPLIT_ATTN_REPLICAS=1 LLAMA_SPLIT_EXPERT_REPLICAS=1 NCCL_PROTO=Simple
+CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -ngl 99 -sm tensor -fa 1 -b 2688 -ub 1344
 ```
 
 | Environment variable | Meaning | Default |
@@ -308,13 +348,14 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 | `LLAMA_SPLIT_EXPERT_REPLICAS=1` | Keep a copy of the experts on the neighbour GPU (PP2). Needs `LLAMA_SPLIT_EXPERTS=1`, an even tensor split, 3 or more GPUs of the same model, and Q4_K / Q5_K experts. The expert weights take twice the memory | Off |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | Do not use the kernel from 62 (for comparison) | Used |
 | `GGML_CUDA_NO_MMV_F=1` | Do not use the kernel from 69 (for comparison) | Used |
+| `GGML_CUDA_NO_MMV_N=1` | Do not use the 2 to 4 token kernels from RU1 (for comparison) | Used |
 | `GGML_CUDA_FA_PP=0` | Do not use the kernel from LP1 (for comparison) | Used |
 | `GGML_CUDA_MMID_BATCH=0` | Do not use the kernels from PP1 (for comparison) | Used |
 
 ### What to choose
 
-- **One user:** 8 GPUs + MTP (`--spec-type draft-mtp --spec-draft-n-max 2`, needs the MTP version of the model). The mean over 6 prompts is 46.1 t/s, against 41.1 t/s without MTP
-- **Mostly Japanese text:** faster without MTP (41.3 t/s, against 36.5 t/s with MTP)
+- **One user:** 8 GPUs + MTP (`--spec-type draft-mtp --spec-draft-n-max 2`, needs the MTP version of the model). Measured before RU1 to RU6, the mean over 6 prompts was 46.1 t/s, against 41.1 t/s without MTP
+- **Mostly Japanese text:** before RU1 to RU6 it was faster without MTP (41.3 t/s, against 36.5 t/s with MTP). Not measured again since
 - **Two or more users at the same time:** two instances with 4 GPUs each, without MTP
 
 Most measurements use Qwen3.6-35B-A3B. 46 and 67 only help MoE models. The effect on other GPUs has not been tested.
@@ -325,6 +366,7 @@ Most measurements use Qwen3.6-35B-A3B. 46 and 67 only help MoE models. The effec
 - [Long-context report](../report/2026-12-26_003211_m10_long_context.md): how attention is shared, and measurements
 - [Long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md): how LP1 and LP2 work, and the results (Japanese)
 - [Prompt processing report](../report/2026-12-27_014827_m10_prompt_processing.md): how PP1 and PP2 work, and the results
+- [Real-use speed report](../report/REPORTNAME.md): how RU1 to RU6 work, and the results
 - [Log of measures](../experiments/m10/STATE.md): results and decisions for about 70 measures
 - [Results of each measure](../experiments/m10/results/)
 - [Measurements and research before the work](../report/2026-12-13_195652_m10_maxwell_baseline.md)

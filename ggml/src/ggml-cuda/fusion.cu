@@ -2653,7 +2653,7 @@ static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, g
     return idxs[3] - i;
 }
 
-// GPUs without __dp4a: single-vector Q8_0 MUL_MATs with the same src1 in one launch. Only views can be between them,
+// GPUs without __dp4a: Q8_0 MUL_MATs of 1-4 vectors with the same src1 in one launch. Only views can be between them,
 // and a MUL_MAT that starts a gate/up/GLU pair is left to that fusion.
 static int ggml_cuda_try_fuse_q8_0_multi(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
     ggml_tensor * mm[GGML_CUDA_Q8_0_MULTI];
