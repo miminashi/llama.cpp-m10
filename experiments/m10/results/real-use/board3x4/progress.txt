@@ -1,0 +1,2 @@
+ran 900 s, stop reason: time is up
+BOARD3X4_DONE

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 360" width="840" height="360" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>プロンプトを読む間の MTP の層</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="360" fill="#ffffff"/>
+<text x="20" y="26" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">変更前</text>
+<text x="88" y="26" font-size="13" fill="#59626f" text-anchor="start">層を最後まで計算するが、出力は誰も使わない</text>
+<rect x="20" y="50" width="136" height="48" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="88" y="71" font-size="13" fill="#1d2430" text-anchor="middle">token と</text>
+<text x="88" y="87" font-size="13" fill="#1d2430" text-anchor="middle">隠れ状態</text>
+<line x1="158" y1="74" x2="182" y2="74" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="184" y="50" width="136" height="48" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="252" y="79" font-size="13" fill="#1d2430" text-anchor="middle">K と V</text>
+<line x1="322" y1="74" x2="346" y2="74" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="348" y="50" width="136" height="48" rx="4" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="416" y="79" font-size="13" fill="#1d2430" text-anchor="middle">attention</text>
+<line x1="486" y1="74" x2="510" y2="74" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="512" y="50" width="136" height="48" rx="4" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="580" y="79" font-size="13" fill="#1d2430" text-anchor="middle">MoE</text>
+<line x1="650" y1="74" x2="674" y2="74" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="676" y="50" width="136" height="48" rx="4" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="744" y="79" font-size="13" fill="#1d2430" text-anchor="middle">出力</text>
+<line x1="252" y1="100" x2="252" y2="122" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="184" y="126" width="136" height="26" rx="4" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="252" y="144" font-size="13" fill="#ffffff" text-anchor="middle">KV キャッシュ</text>
+<text x="20" y="182" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">変更後</text>
+<text x="88" y="182" font-size="13" fill="#59626f" text-anchor="start">K と V をキャッシュに書いたら終わる (後で使うのはこれだけ)</text>
+<rect x="20" y="206" width="136" height="48" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="88" y="227" font-size="13" fill="#1d2430" text-anchor="middle">token と</text>
+<text x="88" y="243" font-size="13" fill="#1d2430" text-anchor="middle">隠れ状態</text>
+<line x1="158" y1="230" x2="182" y2="230" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="184" y="206" width="136" height="48" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="252" y="235" font-size="13" fill="#1d2430" text-anchor="middle">K と V</text>
+<rect x="348" y="206" width="136" height="48" rx="4" fill="#ffffff" stroke="#b8bec7" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="416" y="235" font-size="13" fill="#9aa1ab" text-anchor="middle">attention</text>
+<rect x="512" y="206" width="136" height="48" rx="4" fill="#ffffff" stroke="#b8bec7" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="580" y="235" font-size="13" fill="#9aa1ab" text-anchor="middle">MoE</text>
+<rect x="676" y="206" width="136" height="48" rx="4" fill="#ffffff" stroke="#b8bec7" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="744" y="235" font-size="13" fill="#9aa1ab" text-anchor="middle">出力</text>
+<line x1="252" y1="256" x2="252" y2="278" stroke="#59626f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="184" y="282" width="136" height="26" rx="4" fill="#2f6fb5" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="252" y="300" font-size="13" fill="#ffffff" text-anchor="middle">KV キャッシュ</text>
+<text x="20" y="340" font-size="13" fill="#59626f" text-anchor="start">プロンプトの途中では出力の行が要らない。下書きのときは、これまでどおり層全体を計算する。</text></svg>

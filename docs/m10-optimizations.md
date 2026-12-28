@@ -366,7 +366,7 @@ Most measurements use Qwen3.6-35B-A3B. 46 and 67 only help MoE models. The effec
 - [Long-context report](../report/2026-12-26_003211_m10_long_context.md): how attention is shared, and measurements
 - [Long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md): how LP1 and LP2 work, and the results (Japanese)
 - [Prompt processing report](../report/2026-12-27_014827_m10_prompt_processing.md): how PP1 and PP2 work, and the results
-- [Real-use speed report](../report/REPORTNAME.md): how RU1 to RU6 work, and the results
+- [Real-use speed report](../report/2026-12-28_132249_m10_real_use_speed.md): how RU1 to RU6 work, and the results
 - [Log of measures](../experiments/m10/STATE.md): results and decisions for about 70 measures
 - [Results of each measure](../experiments/m10/results/)
 - [Measurements and research before the work](../report/2026-12-13_195652_m10_maxwell_baseline.md)

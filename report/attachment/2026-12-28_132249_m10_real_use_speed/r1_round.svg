@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>MTP の 1 周</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/>
+<text x="20" y="44" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">変更前</text>
+<text x="88" y="44" font-size="13" fill="#59626f" text-anchor="start">52.6 ms</text>
+<rect x="20" y="58" width="60.79847908745247" height="44" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="50.39923954372624" y="84" font-size="12" fill="#1d2430" text-anchor="middle">下書き 1</text>
+<text x="50.39923954372624" y="99" font-size="11" fill="#59626f" text-anchor="middle">4.1 ms</text>
+<rect x="80.79847908745248" y="58" width="41.52091254752852" height="44" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="101.55893536121674" y="120" font-size="11" fill="#1d2430" text-anchor="middle">下書き 2 (2.8)</text>
+<rect x="122.319391634981" y="58" width="636.1596958174905" height="44" rx="4" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="440.39923954372625" y="84" font-size="12" fill="#1d2430" text-anchor="middle">3 token の検証とサンプリング</text>
+<text x="440.39923954372625" y="99" font-size="11" fill="#59626f" text-anchor="middle">42.9 ms</text>
+<rect x="758.4790874524715" y="58" width="41.52091254752852" height="44" rx="4" fill="#f3d9d9" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="779.2395437262358" y="120" font-size="11" fill="#1d2430" text-anchor="middle">追いつき (2.8)</text>
+<text x="20" y="156" font-size="16" fill="#1d2430" text-anchor="start" font-weight="700">変更後</text>
+<text x="88" y="156" font-size="13" fill="#59626f" text-anchor="start">43.7 ms</text>
+<rect x="20" y="170" width="62.28136882129278" height="44" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="51.14068441064639" y="196" font-size="12" fill="#1d2430" text-anchor="middle">下書き 1</text>
+<text x="51.14068441064639" y="211" font-size="11" fill="#59626f" text-anchor="middle">4.2 ms</text>
+<rect x="82.28136882129277" y="170" width="48.93536121673004" height="44" rx="4" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.5"/>
+<text x="106.74904942965779" y="232" font-size="11" fill="#1d2430" text-anchor="middle">下書き 2 (3.3)</text>
+<rect x="131.2167300380228" y="170" width="536.8060836501902" height="44" rx="4" fill="#fbeee3" stroke="#c8641b" stroke-width="1.5"/>
+<text x="399.6197718631179" y="196" font-size="12" fill="#1d2430" text-anchor="middle">3 token の検証とサンプリング</text>
+<text x="399.6197718631179" y="211" font-size="11" fill="#59626f" text-anchor="middle">36.2 ms</text></svg>
