@@ -1,0 +1,23 @@
+/home/llm/ru/bench.sh: line 14: 241955 Aborted                 (core dumped) env $e $b/bin/llama-server -m $M -ngl 99 -sm tensor -fa on -c ${CTX:-131072} -np 1 --port 8099 -ub 512 --spec-type draft-mtp --spec-draft-n-max 2 $a > $OUT/${n}_r$r.log 2>&1
+ub1024 r=1 code 32 n 32451 pp 243.8 gen 512 22.74 acc 0.6157 limit
+   max 61C
+ub1024 r=1 mem 7723 MiB
+ub2048 r=1 START_FAILED
+BENCH_DONE
+new r=1 prose 0 n 43 pp 20.0 gen 512 22.32 acc 0.6356 limit
+   max 56C
+new r=1 mem 7254 MiB
+base r=1 prose 0 n 43 pp 16.6 gen 512 23.96 acc 0.6074 limit
+   max 56C
+base r=1 mem 6388 MiB
+BENCH_DONE
+new r=1 code 64 n 65251 pp 192.8 gen 512 23.09 acc 0.7069 limit
+   max 66C
+new r=1 mem 7368 MiB
+base r=1 code 64 n 65251 pp 114.2 gen 512 16.79 acc 0.7649 limit
+   max 70C
+base r=1 mem 6495 MiB
+BENCH_DONE
+b5a/ub2048_r1.log:/home/llm/llama.cpp-m10-q4/ggml/src/ggml-backend-meta.cpp:2159: GGML_ASSERT(meta_buf_ctx->bufs[i]) failed
+b5a/ub2048_r1.log:0.17.527.975 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 64.03 MiB on device 0: cudaMalloc failed: out of memory
+CHAIN_DONE
