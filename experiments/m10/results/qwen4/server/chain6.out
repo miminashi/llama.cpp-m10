@@ -1,0 +1,24 @@
+base r=1 prose 0 n 43 pp 16.1 gen 512 28.53 acc 0.6074 limit
+   max 58C
+base r=1 mem 6388 MiB
+new r=1 prose 0 n 43 pp 22.1 gen 512 32.5 acc 0.6356 limit
+   max 58C
+new r=1 mem 7563 MiB
+base r=2 prose 0 n 43 pp 16.8 gen 512 28.4 acc 0.6074 limit
+   max 56C
+base r=2 mem 6388 MiB
+new r=2 prose 0 n 43 pp 21.2 gen 512 32.51 acc 0.6356 limit
+   max 57C
+new r=2 mem 7563 MiB
+base r=3 prose 0 n 43 pp 16.5 gen 512 28.89 acc 0.6074 limit
+   max 56C
+base r=3 mem 6388 MiB
+new r=3 prose 0 n 43 pp 20.8 gen 512 31.93 acc 0.6356 limit
+   max 57C
+new r=3 mem 7563 MiB
+BENCH_DONE
+new r=1 code 64 n 65251 pp 230.7 gen 512 24.04 acc 0.6956 limit
+   max 66C
+new r=1 mem 7723 MiB
+BENCH_DONE
+CHAIN_DONE
