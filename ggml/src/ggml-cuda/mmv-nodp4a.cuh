@@ -533,6 +533,71 @@ static __global__ void __launch_bounds__(256) mv_ids(const uint8_t * __restrict_
     }
 }
 
+// mv_ids for Q6_K with NB = 1, 2 or 4 super-blocks per row and no gap between the rows: G_CHUNK super-blocks are
+// G_CHUNK/NB whole rows that start at a 16-byte boundary, thus all loads are 16 bytes wide as in mvg.
+// Each 8-lane group computes one such set of rows.
+template <int NB, bool MT>
+static __global__ void __launch_bounds__(128) mv_ids_q6s(const uint8_t * __restrict__ W, const float * __restrict__ x, float * __restrict__ y,
+                                                        const int32_t * __restrict__ ids, int nrows, int64_t expert_stride,
+                                                        int nx, int64_t x_stride, int64_t y_stride, tok_strides ts, id_range ir) {
+    constexpr int R = G_CHUNK/NB;
+    __shared__ __align__(16) float xs[NB*XSB];
+    const int c = blockIdx.y;
+    const int t = MT ? blockIdx.z : 0;
+    const int gid = ids[t*ts.ids + c];
+    const int id = gid - ir.off;
+    x += t*ts.x;
+    y += t*ts.y + (int64_t) c*y_stride;
+    const int tid = threadIdx.y*32 + threadIdx.x, nth = blockDim.x*blockDim.y;
+    if (gid < 0 || id < 0 || id >= ir.n) {
+        // an id outside ir skips the expert, its rows of the result are zero
+        const int rows_per_block = blockDim.y*4*R;
+        for (int k = tid; k < rows_per_block; k += nth) {
+            const int row = blockIdx.x*rows_per_block + k;
+            if (row < nrows) y[row] = 0.f;
+        }
+        return;
+    }
+    x += (int64_t) (c % nx)*x_stride;
+    for (int k = tid*4; k < NB*QK; k += nth*4) {
+        *(float4 *) &xs[(k / QK)*XSB + xpad(k % QK)] = __ldg((const float4 *) (x + k));
+    }
+    __syncthreads();
+    const int lane = threadIdx.x, p = lane & 7;
+    const int set = (blockIdx.x*blockDim.y + threadIdx.y)*4 + (lane >> 3);
+    if (set*R >= nrows) return;
+    const uint8_t * w = W + (int64_t) id*expert_stride + (int64_t) set*(G_CHUNK*q6_K::bytes);
+    int lo, hi; q6_K::xoff(p, lo, hi);
+    float acc[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) acc[r] = 0.f;
+    static_for<0, NB>([&](auto bc) {
+        constexpr int b = decltype(bc)::value;
+        float xl[16], xh[16], sl = 0.f, sh = 0.f;
+#pragma unroll
+        for (int q = 0; q < 4; q++) {
+            const float4 u = ((const float4 *) &xs[b*XSB + xpad(lo)])[q];
+            const float4 v = ((const float4 *) &xs[b*XSB + xpad(hi)])[q];
+            xl[4*q] = u.x; xl[4*q+1] = u.y; xl[4*q+2] = u.z; xl[4*q+3] = u.w;
+            xh[4*q] = v.x; xh[4*q+1] = v.y; xh[4*q+2] = v.z; xh[4*q+3] = v.w;
+        }
+#pragma unroll
+        for (int k = 0; k < 16; k++) { sl += xl[k]; sh += xh[k]; }
+        static_for<0, R>([&](auto rc) {
+            constexpr int i = decltype(rc)::value*NB + b;
+            const typename q6_K::raw v = q6_K::load_m<(q6_K::bytes*i) % 16>(w + i*q6_K::bytes, p);
+            acc[decltype(rc)::value] += dot<q6_K>(v, p, xl, xh, sl, sh);
+        });
+    });
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+        float a = acc[r];
+#pragma unroll
+        for (int o = 4; o > 0; o >>= 1) a += __shfl_xor_sync(0xffffffff, a, o);
+        if (p == 0 && set*R + r < nrows) y[set*R + r] = a;
+    }
+}
+
 constexpr int ROWS_PER_WARP = 4, WARPS_PER_BLOCK = 2;
 
 // mv_xs: rows per warp and warps per block tuned on Qwen3.5-2B matrix shapes
@@ -542,6 +607,7 @@ constexpr size_t XS_MAX_BYTES = 48*1024;  // shared memory of a block without op
 // mvg: rows per group and warps per block measured on M10 at m = 256..4096, k = 2048 and 14336; the register cap
 // (min. blocks per SM) helps Q4_K / Q5_K, not Q6_K
 constexpr int G_RG = 2, G_WARPS = 4;
+constexpr int Q6S_WARPS = 4;
 
 static inline bool mvg_ok(int nb, const void * W, int64_t row_stride) {
     return nb % G_CHUNK == 0 && (uintptr_t) W % 16 == 0 && row_stride % 16 == 0;
@@ -581,7 +647,7 @@ static inline void launch(int type_id, const void * W, const float * x, float * 
 
 // MUL_MAT_ID: for token t < ntok and expert slot c < nchannels y_tc = W[ids_t[c] - ir.off] x_t(c % nx), with x_t = x + t*ts.x,
 // y_t = y + t*ts.y, ids_t = ids + t*ts.ids; y_tc is zero if ids_t[c] < 0 or ids_t[c] - ir.off is not in [0, ir.n). Same requirements as
-// launch(); x and y strides in floats (x strides multiples of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg, mv_ids is slower than MMVQ for it.
+// launch(); x and y strides in floats (x strides multiples of 4), expert_stride in bytes. Returns false if not supported: Q6_K only with mvg or mv_ids_q6s, mv_ids is slower than MMVQ for it.
 constexpr int MAX_TOKENS = 8;
 
 template <int GS, bool MT>
@@ -594,7 +660,6 @@ static inline void launch_ids_impl(int type_id, const uint8_t * w, const float *
     switch (type_id) {
         case 0: mv_ids<q4_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
         case 1: mv_ids<q5_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
-        case 2: mv_ids<q6_K, XS_ROWS_PER_WARP, GS, MT><<<grid, block, xs_bytes, stream>>>(w, x, y, ids, nrows, nb, row_stride, expert_stride, nx, x_stride, y_stride, ts, ir); break;
     }
 }
 
@@ -611,7 +676,21 @@ static inline bool launch_ids_mt(int type_id, const uint8_t * w, const float * x
         }
         return true;
     }
-    if (type_id == 2 || (size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
+    if (type_id == 2) {
+        if ((nb != 1 && nb != 2 && nb != 4) || nrows % (G_CHUNK/nb) != 0 || row_stride != nb*q6_K::bytes ||
+                (uintptr_t) w % 16 != 0 || expert_stride % 16 != 0) {
+            return false;
+        }
+        const int rows_per_block = Q6S_WARPS*4*(G_CHUNK/nb);
+        const dim3 block(32, Q6S_WARPS), grid((nrows + rows_per_block - 1) / rows_per_block, nchannels, ntok);
+        switch (nb) {
+            case 1: mv_ids_q6s<1, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+            case 2: mv_ids_q6s<2, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+            case 4: mv_ids_q6s<4, MT><<<grid, block, 0, stream>>>(w, x, y, ids, nrows, expert_stride, nx, x_stride, y_stride, ts, ir); break;
+        }
+        return true;
+    }
+    if ((size_t) nb*XSB*sizeof(float) > XS_MAX_BYTES) {
         return false;
     }
     if (nb >= 4) {

@@ -15648,6 +15648,16 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
             test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, -2, 2048));
         }
     }
+    // short rows, whole rows of Q6_K start at 16-byte boundaries only every 1024 weights
+    for (ggml_type type_a : {GGML_TYPE_Q5_K, GGML_TYPE_Q6_K}) {
+        for (int64_t k : {256, 512, 768, 1024}) {
+            for (int n : {1, 3}) {
+                test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, 3, k));
+                test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 4, 4, false, 100, n, k));
+                test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 4, 4, false, 2048, n, k));
+            }
+        }
+    }
 
     for (int bs : {1, 4, 512}) {
         for (ggml_type type_a : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_Q4_0, GGML_TYPE_Q4_K}) {
