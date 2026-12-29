@@ -3,6 +3,7 @@
 #include "fattn-common.cuh"
 #include "convert.cuh"
 #include "mma.cuh"
+#include "lightning-indexer-nodp4a.cuh"
 
 // tokens scored per block by the tile kernel
 #define LIGHTNING_INDEXER_TILE_TOKENS 8
@@ -549,6 +550,27 @@ void ggml_cuda_lightning_indexer(ggml_backend_cuda_context & ctx, ggml_tensor * 
 
     const int device = ggml_cuda_get_device();
     const int cc     = ggml_cuda_info().devices[device].cc;
+
+    if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc < GGML_CUDA_CC_DP4A && n_embd == 128 && n_head == lightning_indexer_nodp4a::NH &&
+            n_batch < LIGHTNING_INDEXER_TILE_TOKENS && n_stream == 1 && k->type == GGML_TYPE_F16) {
+        using namespace lightning_indexer_nodp4a;
+        const dim3 block(WARP_SIZE, NW);
+        const int  grid = std::min((n_kv + NW*NK - 1)/(NW*NK), MAX_BLOCKS);
+        for (int t = 0; t < n_batch; t += MAX_TOKENS) {
+            const char * q_t = (const char *) q_d + t*nbq2;
+            const char * w_t = (const char *) w_d + t*nbw1;
+            const char * m_t = (const char *) m_d + t*nbm1;
+            char       * d_t = (char *) dst_d + t*nb1;
+            switch (std::min(n_batch - t, MAX_TOKENS)) {
+                case 1: few<1><<<grid, block, 0, ctx.stream()>>>(q_t, k_d, w_t, m_t, d_t, n_kv, nbq1, nbq2, nbk2, nbw1, nbm1, nb1); break;
+                case 2: few<2><<<grid, block, 0, ctx.stream()>>>(q_t, k_d, w_t, m_t, d_t, n_kv, nbq1, nbq2, nbk2, nbw1, nbm1, nb1); break;
+                case 3: few<3><<<grid, block, 0, ctx.stream()>>>(q_t, k_d, w_t, m_t, d_t, n_kv, nbq1, nbq2, nbk2, nbw1, nbm1, nb1); break;
+                case 4: few<4><<<grid, block, 0, ctx.stream()>>>(q_t, k_d, w_t, m_t, d_t, n_kv, nbq1, nbq2, nbk2, nbw1, nbm1, nb1); break;
+            }
+            CUDA_CHECK(cudaGetLastError());
+        }
+        return;
+    }
 
     if (n_embd == 128 && n_head == 64) {
         if ((turing_mma_available(cc) || amd_mfma_available(cc) || amd_wmma_available(cc)) && k->type != GGML_TYPE_F32 && k->type != GGML_TYPE_BF16) {

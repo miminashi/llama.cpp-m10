@@ -17343,6 +17343,11 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
 
     // lightning_indexer
     // K rows with a step, as in a cache
+    for (int64_t nb : {1, 2, 3, 4, 7}) {
+        for (int64_t kv : {1, 9, 1281, 8192}) {
+            test_cases.emplace_back(new test_lightning_indexer(128, 4, kv, nb, 1, 1, GGML_TYPE_F16, 4));
+        }
+    }
     for (int64_t nb : {1, 3, 512}) {
         test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, nb, 1, 1, GGML_TYPE_F32, 4));
         test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, nb, 1, 1, GGML_TYPE_F16, 4));
@@ -18191,6 +18196,11 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
     test_cases.emplace_back(new test_gated_delta_net_replay(16, 128, 512, 1, 3, false, 4, false));
 
     // lightning_indexer
+    for (int64_t kv : { 256, 8448, 16640 }) {
+        for (int64_t nb : { 1, 3 }) {
+            test_cases.emplace_back(new test_lightning_indexer(128, 4, kv, nb, 1, 1, GGML_TYPE_F16, 4));
+        }
+    }
     for (int kv : { 256, 4096, 65536 }) {
         for (int bs : { 1, 512, 2048 }) {
             for (int nh : { 4, 16, 32, 64 }) {
