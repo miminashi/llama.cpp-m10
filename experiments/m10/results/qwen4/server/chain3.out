@@ -1,0 +1,32 @@
+0
+BUILD rc=0
+base r=1 code 0 n 51 pp 20.4 gen 512 33.22 acc 0.7711 limit
+   max 45C
+base r=1 mem 6388 MiB
+split r=1 code 0 n 51 pp 25.5 gen 512 35.58 acc 0.7562 limit
+   max 48C
+split r=1 mem 7283 MiB
+new r=1 code 0 n 51 pp 25.8 gen 512 35.8 acc 0.7562 limit
+   max 49C
+new r=1 mem 7283 MiB
+base r=2 code 0 n 51 pp 19.2 gen 512 32.86 acc 0.7711 limit
+   max 49C
+base r=2 mem 6388 MiB
+split r=2 code 0 n 51 pp 26.1 gen 512 35.7 acc 0.7562 limit
+   max 52C
+split r=2 mem 7283 MiB
+new r=2 code 0 n 51 pp 25.4 gen 512 35.02 acc 0.7562 limit
+   max 53C
+new r=2 mem 7283 MiB
+BENCH_DONE
+split r=1 code 32 n 32451 pp 219.2 gen 512 22.21 acc 0.6606 limit
+   max 62C
+split r=1 mem 7368 MiB
+base r=1 code 32 n 32451 pp 154.1 gen 512 20.68 acc 0.6171 limit
+   max 62C
+base r=1 mem 6495 MiB
+new r=1 code 32 n 32451 pp 219.0 gen 512 29.53 acc 0.6606 limit
+   max 64C
+new r=1 mem 7368 MiB
+BENCH_DONE
+CHAIN_DONE

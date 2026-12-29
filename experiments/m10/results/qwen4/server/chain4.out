@@ -1,0 +1,16 @@
+node0 0-7,16-23 node1 8-15,24-31
+free r=1 code 0 n 51 pp 25.2 gen 512 35.61 acc 0.7562 limit
+n0 r=1 code 0 n 51 pp 25.3 gen 512 35.75 acc 0.7562 limit
+n1 r=1 code 0 n 51 pp 26.3 gen 512 35.51 acc 0.7562 limit
+free r=1 code 0 n 51 pp 25.7 gen 512 35.69 acc 0.7562 limit
+n0 r=1 code 0 n 51 pp 26.5 gen 512 35.6 acc 0.7562 limit
+n1 r=1 code 0 n 51 pp 26.7 gen 512 35.44 acc 0.7562 limit
+free r=1 code 0 n 51 pp 25.1 gen 512 35.63 acc 0.7562 limit
+n0 r=1 code 0 n 51 pp 26.5 gen 512 35.71 acc 0.7562 limit
+n1 r=1 code 0 n 51 pp 26.0 gen 512 35.55 acc 0.7562 limit
+free r=1 code 0 n 51 pp 26.0 gen 512 35.61 acc 0.7562 limit
+n0 r=1 code 0 n 51 pp 26.1 gen 512 35.61 acc 0.7562 limit
+n1 r=1 code 0 n 51 pp 26.6 gen 512 35.63 acc 0.7562 limit
+ctx 512 rc=0 max 62C Mean PPL(Q) : 6.496950 ± 0.169532 Mean PPL(base) : 6.508997 ± 0.169558 Mean ln(PPL(Q)/PPL(base)) : -0.001853 ± 0.002500 Mean PPL(Q)/PPL(base) : 0.998149 ± 0.002496 Mean PPL(Q)-PPL(base) : -0.012047 ± 0.016258 Mean KLD: 0.017566 ± 0.000574 Maximum KLD: 2.036194 Mean Δp: 0.040 ± 0.038 % Maximum Δp: 62.617%
+ctx 8192 rc=0 max 61C Mean PPL(Q) : 5.265072 ± 0.140991 Mean PPL(base) : 5.238243 ± 0.139753 Mean ln(PPL(Q)/PPL(base)) : 0.005109 ± 0.002109 Mean PPL(Q)/PPL(base) : 1.005122 ± 0.002120 Mean PPL(Q)-PPL(base) : 0.026829 ± 0.011131 Mean KLD: 0.011321 ± 0.000384 Maximum KLD: 1.127198 Mean Δp: -0.064 ± 0.033 % Maximum Δp: 52.533%
+CHAIN_DONE
