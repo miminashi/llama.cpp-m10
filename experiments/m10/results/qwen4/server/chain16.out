@@ -1,0 +1,19 @@
+K=2 pmin=0 code n 51 pp 26.3 gen 512 39.74 acc 0.7904 limit
+K=2 pmin=0 prose n 43 pp 45.4 gen 512 34.24 acc 0.6061 limit
+K=2 pmin=0.3 code n 51 pp 26.1 gen 512 36.82 acc 0.8005 limit
+K=2 pmin=0.3 prose n 43 pp 48.2 gen 512 32.14 acc 0.6092 limit
+K=2 pmin=0.5 code n 51 pp 25.8 gen 512 30.17 acc 0.8201 limit
+K=2 pmin=0.5 prose n 43 pp 47.5 gen 512 20.72 acc 0.6757 limit
+K=2 pmin=0.7 code n 51 pp 26.6 gen 512 21.69 acc 0.8922 limit
+K=2 pmin=0.7 prose n 43 pp 47.2 gen 512 15.18 acc 0.7572 limit
+K=3 pmin=0.5 code n 51 pp 26.0 gen 512 26.13 acc 0.7818 limit
+K=3 pmin=0.5 prose n 43 pp 47.0 gen 512 16.96 acc 0.5615 limit
+K=3 pmin=0.7 code n 51 pp 26.2 gen 512 20.16 acc 0.8321 limit
+K=3 pmin=0.7 prose n 43 pp 46.8 gen 512 14.01 acc 0.687 limit
+K=4 pmin=0.7 code n 51 pp 25.5 gen 512 17.85 acc 0.7875 limit
+K=4 pmin=0.7 prose n 43 pp 41.9 gen 512 10.01 acc 0.6523 limit
+K=4 pmin=0.85 code n 51 pp 25.8 gen 512 13.53 acc 0.908 limit
+K=4 pmin=0.85 prose n 43 pp 45.4 gen 512 11.45 acc 0.7762 limit
+K=2 pmin=0 code n 51 pp 26.1 gen 512 39.75 acc 0.7904 limit
+K=2 pmin=0 prose n 43 pp 45.3 gen 512 34.26 acc 0.6061 limit
+CHAIN_DONE

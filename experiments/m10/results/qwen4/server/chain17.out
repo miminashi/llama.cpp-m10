@@ -1,0 +1,46 @@
+/dev/sda2       1.1T  821G  222G  79% /
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 |     1024 | tensor |   1 |             pp3 |         17.09 ± 6.43 |
+-- 4
+evaluations 6
+wall/eval 152.5 busy 76.3 launches 2216
+dev      kernels  allreduce  (ms/eval)
+all-reduce of the last GPU to arrive (no wait): 3.09 ms/eval
+segments 0 mod 2: sum of the slowest GPU 27.70, of the mean 27.30, gap 0.40 ms/eval; slowest: {'3': 90, '0': 23, '2': 6, '7': 34, '6': 6, '4': 3, '5': 2}
+segments 1 mod 2: sum of the slowest GPU 19.94, of the mean 16.70, gap 3.23 ms/eval; slowest: {'3': 21, '7': 21, '6': 19, '4': 26, '0': 20, '1': 24, '5': 16, '2': 13}
+| qwen4exp 35B.A3B Q4_K - Medium |  33.74 GiB |    56.38 B | CUDA       |  99 |     1024 | tensor |   1 |    pp3 @ d32768 |         13.35 ± 1.58 |
+-- 4
+evaluations 38
+wall/eval 1350.6 busy 275.6 launches 2339
+dev      kernels  allreduce  (ms/eval)
+all-reduce of the last GPU to arrive (no wait): 3.18 ms/eval
+segments 0 mod 2: sum of the slowest GPU 210.82, of the mean 204.78, gap 6.04 ms/eval; slowest: {'0': 4, '2': 8, '3': 89, '4': 6, '7': 34, '6': 19, '1': 4}
+segments 1 mod 2: sum of the slowest GPU 20.19, of the mean 16.17, gap 4.02 ms/eval; slowest: {'3': 21, '6': 31, '2': 21, '0': 21, '5': 12, '7': 24, '4': 14, '1': 16}
+nv/q3_0.csv: evaluations 6 wall/eval 152.5 busy 76.3
+nv/q3_32768.csv: evaluations 38 wall/eval 1350.6 busy 275.6
+    diff        A        B  launches A/B  kernel, ms/eval
++127.385    0.013  127.398    15   225  [CUDA memcpy HtoD]
+ +27.655    0.245   27.900    20    20  void k_get_rows_float<__half, float>
+ +24.315   32.853   57.168    80    80  ggml_cuda_ar_flat_kernel
+  +6.241    0.399    6.640   105   105  _Z11k_bin_bcastIXadL_ZN42_INTERNAL_e6795fd7_11_binbcast_cu_6840010b6op_addEffEEfffJPKfEEvPKT0_PKT1_PT2_jjj5uin
+  +3.969    0.278    4.247    10    10  void lightning_indexer_kernel_vec<int=8, int=64, long=128, long=4, ggml_type=0>
+  +3.649    0.099    3.748    30    30  void k_set_rows<float, long, __half>
+  +3.409    0.048    3.457    10    10  void rope_multi<bool=1, bool=0, float, float>
+  +2.163    0.258    2.421    93   100  void scale_f32<float>
+  +1.306    0.160    1.465    40    40  void rms_norm_f32<float, int=32, int=1, bool=1, bool=1, bool=0, bool=0, float>
+  -1.239    1.254    0.015    64     3  void k_get_rows_float<float, float>
+  +1.030    0.381    1.411    83    12  [CUDA memcpy DtoD]
+  -0.572    9.780    9.209   158   158  void mmv_nodp4a::mvq8<int=1, int=4, int=3>
+  +0.517    0.322    0.839    10    10  void top_k_rows_kernel<__half>
+  +0.512    0.319    0.831    10    10  void top_k_rows_kernel<int>
+  +0.473    0.000    0.473     0    40  void top_k_radix_select<int=256, int=8>
+  -0.449    8.095    7.646   149   149  void mmv_nodp4a::mvq8<int=2, int=4, int=3>
+  -0.334    0.367    0.032    81    20  void fill_kernel<float>
+  -0.270    0.270    0.000    10     0  void k_argsort_f32_i32<ggml_sort_order=1>
+  +0.226    0.000    0.226     0    40  void top_k_radix_histogram<int=256, int=8>
+  -0.220    1.413    1.193    80    73  void dsv4_hc_post<bool=0, bool=1, float>
+  +0.111    0.000    0.111     0     7  void dsv4_hc_post<bool=0, bool=0, float>
+  -0.101    1.872    1.771    16    16  void mmv_nodp4a::mv_ids<mmv_nodp4a::q5_K, int=4, int=2, bool=1>
+  -0.093    1.806    1.713    23    23  void mmv_nodp4a::mv_ids_q6s<int=2, bool=1>
+  -0.090    2.098    2.009    48    48  void mmv_nodp4a::mvg_ids<mmv_nodp4a::q4_K, int=2, int=3, bool=1>
+  -0.086    2.427    2.341    39    39  void mmv_nodp4a::mvq8_glu<int=2, int=4, int=3>
+CHAIN_DONE
