@@ -12203,9 +12203,10 @@ struct test_lightning_indexer : public test_case {
     const int64_t nm; // ne[3] of mask
 
     const ggml_type type_K;
+    const int64_t k_step; // K is every k_step-th row of a larger tensor
 
     std::string vars() override {
-        return VARS_TO_STR7(hsk, nh, kv, nb, ns, nm, type_K);
+        return VARS_TO_STR8(hsk, nh, kv, nb, ns, nm, type_K, k_step);
     }
 
     double max_nmse_err() override {
@@ -12217,17 +12218,21 @@ struct test_lightning_indexer : public test_case {
         return ((2 * hsk + 2) * nh + 1) * kv * nb * ns;
     }
 
-    test_lightning_indexer(int64_t hsk = 128, int64_t nh = 64, int64_t kv = 256, int64_t nb = 128, int64_t ns = 1, int64_t nm = 1, ggml_type type_K = GGML_TYPE_F16)
-        : hsk(hsk), nh(nh), kv(kv), nb(nb), ns(ns), nm(nm), type_K(type_K) {}
+    test_lightning_indexer(int64_t hsk = 128, int64_t nh = 64, int64_t kv = 256, int64_t nb = 128, int64_t ns = 1, int64_t nm = 1, ggml_type type_K = GGML_TYPE_F16, int64_t k_step = 1)
+        : hsk(hsk), nh(nh), kv(kv), nb(nb), ns(ns), nm(nm), type_K(type_K), k_step(k_step) {}
 
     ggml_tensor * build_graph(ggml_context * ctx) override {
         ggml_tensor * q = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, hsk, nh, nb, ns);
         ggml_set_param(q);
         ggml_set_name(q, "q");
 
-        ggml_tensor * k = ggml_new_tensor_4d(ctx, type_K, hsk, 1, kv, ns);
+        ggml_tensor * k = ggml_new_tensor_4d(ctx, type_K, k_step > 1 ? 2*hsk : hsk, 1, kv*k_step, ns);
         ggml_set_param(k);
         ggml_set_name(k, "k");
+        if (k_step > 1) {
+            k = ggml_view_4d(ctx, k, hsk, 1, kv, ns, k->nb[1], k_step*k->nb[2], k->nb[3], (k_step - 1)*k->nb[2] + ggml_row_size(type_K, hsk));
+            ggml_set_name(k, "k_view");
+        }
 
         ggml_tensor * w = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, nh, nb, 1, ns);
         ggml_set_param(w);
@@ -17246,6 +17251,11 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
 #endif
 
     // lightning_indexer
+    // K rows with a step, as in a cache
+    for (int64_t nb : {1, 3, 512}) {
+        test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, nb, 1, 1, GGML_TYPE_F32, 4));
+        test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, nb, 1, 1, GGML_TYPE_F16, 4));
+    }
     for (int kv : { 256 }) {
         for (int bs : { 1, 512 }) {
             for (int nh : { 4, 16, 32, 64 }) {

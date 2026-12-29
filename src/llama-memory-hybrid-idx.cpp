@@ -357,6 +357,7 @@ struct llama_memory_hybrid_idx_context::kpool_state {
     uint32_t n_pool_ub   = 0; // pools of the ubatch's sequences, the only ones the indexer scores
     uint32_t n_new       = 0;
     uint32_t n_new_g     = 1; // graph size of the new pool list, stable across decode steps
+    bool     in_order    = false; // the scored pool i is in cells kpool*i to kpool*i + kpool - 1 of the first stream
 };
 
 namespace {
@@ -609,6 +610,10 @@ ggml_tensor * llama_memory_hybrid_idx_context::kpool_access::gather_pooled(ggml_
     return ggml_get_rows(ctx, pooled, idxs);
 }
 
+ggml_tensor * llama_memory_hybrid_idx_context::kpool_access::view_pooled(int64_t kpool, int64_t n_pool) const {
+    return ggml_view_2d(ctx, pooled, pooled->ne[0], n_pool, kpool*pooled->nb[1], (kpool - 1)*pooled->nb[1]);
+}
+
 llama_memory_hybrid_idx_context::kpool_access llama_memory_hybrid_idx_context::get_kpool_access(
         ggml_context * ctx, int32_t il, int64_t n_embd) const {
     GGML_ASSERT(mem != nullptr && mem->get_mem_idx() != nullptr);
@@ -696,6 +701,16 @@ void llama_memory_hybrid_idx_context::kpool_build_state(const llama_ubatch & uba
         st.n_pool_ub += (uint32_t) lay.seqs[ubatch.seq_id_unq[i]].pools.size();
     }
 
+    // the padded pools must also be inside the cache
+    st.in_order = ubatch.n_seqs_unq == 1 && kpool_pad(st.n_pool_ub)*kpool <= kv_size;
+    if (st.in_order) {
+        const auto & sq = lay.seqs[ubatch.seq_id_unq[0]];
+        st.in_order = sq.strm == 0;
+        for (size_t k = 0; st.in_order && k < sq.pools.size(); ++k) {
+            st.in_order = sq.cells[sq.pools[k] + kpool - 1].second == kpool*k + kpool - 1;
+        }
+    }
+
     // in order mode a token's cell gives its rank, and the rank its pool: positions cannot, as an image shares one
     const bool by_order = mem->get_kpool_by_order();
     const auto *   sinfo = by_order ? &sinfos_kpool[i_cur] : nullptr;
@@ -741,6 +756,10 @@ const llama_memory_hybrid_idx_context::kpool_state & llama_memory_hybrid_idx_con
 
 uint32_t llama_memory_hybrid_idx_context::get_n_kpool() const {
     return kpool_pad(kpool_cur().n_pool_ub);
+}
+
+bool llama_memory_hybrid_idx_context::get_kpool_in_order() const {
+    return kpool_cur().in_order;
 }
 
 uint32_t llama_memory_hybrid_idx_context::get_n_kpool_new() const {
