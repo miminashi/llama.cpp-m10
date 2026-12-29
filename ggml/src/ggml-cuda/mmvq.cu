@@ -1663,7 +1663,7 @@ static bool mmv_q8_0_disabled() {
 // GPUs without __dp4a, MUL_MAT_ID with ne2 tokens: src1 has 1 or n_expert_used columns per token, dst has n_expert_used
 // columns per token. Returns false if the shape is not supported.
 static bool mul_mat_vec_ids_nodp4a(const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
-        const mmv_nodp4a::id_range & ir, cudaStream_t stream) {
+        const int32_t * ids_d, const int64_t ids_stride, const mmv_nodp4a::id_range & ir, cudaStream_t stream) {
     GGML_TENSOR_BINARY_OP_LOCALS;
 
     const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
@@ -1676,9 +1676,9 @@ static bool mul_mat_vec_ids_nodp4a(const ggml_tensor * src0, const ggml_tensor *
             ne01 > INT_MAX) {
         return false;
     }
-    return mmv_nodp4a::launch_ids(type_id, src0->data, src1_d, (float *) dst->data, (const int32_t *) ids->data, (int) ne01, (int) ne00, nb01, nb02, (int) ne1,
+    return mmv_nodp4a::launch_ids(type_id, src0->data, src1_d, (float *) dst->data, ids_d, (int) ne01, (int) ne00, nb01, nb02, (int) ne1,
                                   (int) ne11, nb11 / sizeof(float), nb1 / sizeof(float), (int) ne2,
-                                  { (int64_t) (ids->nb[1] / sizeof(int32_t)), (int64_t) (nb12 / sizeof(float)), (int64_t) (nb2 / sizeof(float)) },
+                                  { ids_stride, (int64_t) (nb12 / sizeof(float)), (int64_t) (nb2 / sizeof(float)) },
                                   ir, stream);
 }
 
@@ -1696,7 +1696,12 @@ bool ggml_cuda_mul_mat_id_vec_nodp4a(ggml_backend_cuda_context & ctx, ggml_tenso
     if (ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) != 0) {
         ir.off = ggml_get_op_params_i32(dst, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET);
     }
-    return mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, ir, ctx.stream());
+    if (ids->nb[0] == sizeof(int32_t)) {
+        if (const int32_t * ring_ids = ggml_cuda_mmid_ring_ids(ctx, dst)) {
+            return mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, ring_ids, ids->ne[0], { 0, (int) src0->ne[2] }, ctx.stream());
+        }
+    }
+    return mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, (const int32_t *) ids->data, ids->nb[1]/sizeof(int32_t), ir, ctx.stream());
 }
 
 // GGML_CUDA_NO_MMV_N=1: a few Q8_0 or float vectors use the generic kernels as before
@@ -1852,7 +1857,7 @@ void ggml_cuda_mul_mat_vec_q(
                                      nb11 / sizeof(float), nb1 / sizeof(float), stream)) {
             return;
         }
-        if (ids && !fusion && mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, { 0, (int) ne02 }, stream)) {
+        if (ids && !fusion && mul_mat_vec_ids_nodp4a(src0, src1, ids, dst, (const int32_t *) ids->data, ids->nb[1]/sizeof(int32_t), { 0, (int) ne02 }, stream)) {
             return;
         }
     }

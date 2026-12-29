@@ -35,6 +35,7 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <random>
 #include <regex>
 #include <set>
@@ -7652,6 +7653,76 @@ struct test_mul_mat_id_expert_split : public test_mul_mat_id {
         ggml_tensor * out = test_mul_mat_id::build_graph(ctx);
         set_mul_mat_id_expert_split(ctx, offset);
         return out;
+    }
+};
+
+// expert split with copies: device j of n_dev holds the experts of group j and the copies of group j + 1 and may compute both
+// only the sum over the devices is defined. param 13 is GGML_MUL_MAT_ID_PARAM_EXPERT_RING in ggml-impl.h
+struct test_mul_mat_id_expert_ring : public test_case {
+    const ggml_type type_a;
+    const int64_t m;
+    const int64_t n;
+    const int64_t k;
+    const int n_used;
+    const int n_ids; // the ids are in [0, n_ids), a small value gives an uneven load
+    static constexpr int n_dev = 8;
+    static constexpr int n_own = 2;
+
+    std::string op_desc(ggml_tensor * t) override {
+        GGML_UNUSED(t);
+        return "MUL_MAT_ID";
+    }
+
+    std::string vars() override {
+        return VARS_TO_STR6(type_a, m, n, k, n_used, n_ids) + ",ring=" + std::to_string(n_dev);
+    }
+
+    double max_nmse_err() override {
+        return 5e-4;
+    }
+
+    test_mul_mat_id_expert_ring(ggml_type type_a, int64_t m, int64_t n, int64_t k, int n_used, int n_ids)
+        : type_a(type_a), m(m), n(n), k(k), n_used(n_used), n_ids(n_ids) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * as  = ggml_new_tensor_3d(ctx, type_a, k, m, n_own*(n_dev + 1));
+        ggml_tensor * ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, n_used, n);
+        ggml_tensor * b   = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, k, 1, n);
+        ggml_set_name(as, "as");
+        ggml_set_name(ids, "ids");
+        ggml_tensor * out = nullptr;
+        for (int j = 0; j < n_dev; j++) {
+            ggml_tensor * as_j = ggml_view_3d(ctx, as, k, m, 2*n_own, as->nb[1], as->nb[2], j*n_own*as->nb[2]);
+            ggml_tensor * cur  = ggml_mul_mat_id(ctx, as_j, b, ids);
+            cur->op_params[13] = n_dev*n_own;
+            cur->op_params[14] = 1;
+            cur->op_params[15] = j*n_own;
+            out = out ? ggml_add(ctx, out, cur) : cur;
+        }
+        ggml_set_name(out, "out");
+        return out;
+    }
+
+    void initialize_tensors(ggml_context * ctx) override {
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
+            if (t->type != GGML_TYPE_I32 && !ggml_is_view_op(t->op)) {
+                init_tensor_uniform(t);
+            }
+        }
+        // the group after the last one is a copy of the first one
+        ggml_tensor * as = ggml_get_tensor(ctx, "as");
+        std::vector<uint8_t> buf(n_own*as->nb[2]);
+        ggml_backend_tensor_get(as, buf.data(), 0, buf.size());
+        ggml_backend_tensor_set(as, buf.data(), n_dev*buf.size(), buf.size());
+
+        ggml_tensor * ids = ggml_get_tensor(ctx, "ids");
+        std::mt19937 rng(42);
+        for (int64_t i = 0; i < n; i++) {
+            std::vector<int32_t> row(n_ids);
+            std::iota(row.begin(), row.end(), 0);
+            std::shuffle(row.begin(), row.end(), rng);
+            ggml_backend_tensor_set(ids, row.data(), i*ids->nb[1], n_used*sizeof(int32_t));
+        }
     }
 };
 
@@ -15646,6 +15717,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         for (int n : {1, 4}) {
             test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, 3, 2048));
             test_cases.emplace_back(new test_mul_mat_id_expert_split(type_a, 8, 4, n, -2, 2048));
+        }
+    }
+    for (ggml_type type_a : {GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, GGML_TYPE_F16}) {
+        for (int n : {1, 2, 3, 8}) {
+            test_cases.emplace_back(new test_mul_mat_id_expert_ring(type_a, 128, n, 512, 8, 16));
+            test_cases.emplace_back(new test_mul_mat_id_expert_ring(type_a, 128, n, 2048, 4, 5));
+            test_cases.emplace_back(new test_mul_mat_id_expert_ring(type_a, 128, n, 512, 2, 2));
         }
     }
     // short rows, whole rows of Q6_K start at 16-byte boundaries only every 1024 weights

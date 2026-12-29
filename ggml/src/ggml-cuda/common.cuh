@@ -1481,6 +1481,11 @@ struct ggml_backend_cuda_context {
 
     cudaStream_t streams[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
     cublasHandle_t cublas_handles[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
+
+    // ggml_cuda_mmid_ring_ids: the result for (ids, offset) is in the buffer of the stream
+    int32_t           * mmid_ring_buf                          = nullptr;
+    const ggml_tensor * mmid_ring_ids[GGML_CUDA_MAX_STREAMS]    = {};
+    int                 mmid_ring_offset[GGML_CUDA_MAX_STREAMS] = {};
     void * cublas_workspaces[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
     size_t cublas_workspace_sizes[GGML_CUDA_MAX_DEVICES] = {};
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 11080
@@ -1666,5 +1671,10 @@ static __inline__ void ggml_cuda_kernel_launch(Kernel kernel, const ggml_cuda_ke
 // MUL_MAT_ID on a device that holds a slice of the experts (see GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT):
 // returns the ids mapped to the local experts in tmp (backed by buf), -1 for the experts of other devices.
 // Otherwise returns mm->src[2].
+// expert copies (GGML_MUL_MAT_ID_PARAM_EXPERT_RING) and a few tokens: the slots shared evenly between the devices, as local expert ids
+// of src0 with its copies, -1 for the slots of the other devices. ne[0] of ids per token, contiguous. nullptr if not applicable.
+// All MUL_MAT_ID with the same ids must use it, the down projection reads the rows that the up and gate projections computed.
+const int32_t * ggml_cuda_mmid_ring_ids(ggml_backend_cuda_context & ctx, const ggml_tensor * mm);
+
 const ggml_tensor * ggml_cuda_mmid_local_ids(
         ggml_backend_cuda_context & ctx, const ggml_tensor * mm, ggml_cuda_pool_alloc<int32_t> & buf, ggml_tensor & tmp);

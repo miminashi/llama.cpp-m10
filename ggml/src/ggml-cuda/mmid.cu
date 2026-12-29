@@ -1,5 +1,6 @@
 #include "common.cuh"
 #include "mmid.cuh"
+#include "mmvq.cuh"
 
 // To reduce shared memory use, store "it" and "iex_used" with 22/10 bits each.
 struct mm_ids_helper_store {
@@ -352,6 +353,105 @@ static __global__ void mmid_local_ids_kernel(
     dst[i] = gid >= 0 && id >= 0 && id < n_local ? id : -1;
 }
 
+static constexpr int RING_MAX_IDS    = 128;
+static constexpr int RING_MAX_GROUPS = 32;
+
+// Device j holds the experts of group j and the copies of group j + 1. The devices get the same ids and do the same computation:
+// device j - 1 computes the last x[j] slots of group j, so that the largest number of slots per device is as small as possible.
+static __global__ void mmid_ring_ids_kernel(
+        const int32_t * __restrict__ ids, int32_t * __restrict__ dst, const int ne0, const int ne1,
+        const int64_t s0, const int64_t s1, const int rank, const int n_dev, const int n_own) {
+    __shared__ int32_t sid[RING_MAX_IDS];
+    const int n = ne0*ne1;
+    for (int i = threadIdx.x; i < n; i += blockDim.x) {
+        sid[i] = ids[(i / ne0)*s1 + (i % ne0)*s0];
+    }
+    __syncthreads();
+    // lane j does the part of group j
+    const int j = threadIdx.x;
+    __shared__ int load[RING_MAX_GROUPS];
+    __shared__ int give[2];
+    int c = 0;
+    for (int i = 0; i < n; i++) {
+        c += sid[i] >= 0 && sid[i] / n_own == j;
+    }
+    load[j] = c;
+    __syncthreads();
+    if (j == 0) {
+        int sum = 0;
+        for (int i = 0; i < n_dev; i++) {
+            sum += load[i];
+        }
+        // x[i] >= load[i] + x[i + 1] - t, x[i] <= load[i] ; two turns around the ring find the smallest x, or that t is too small
+        for (int t = (sum + n_dev - 1)/n_dev; ; t++) {
+            bool ok = true;
+            int  x  = 0;
+            for (int i = 2*n_dev - 1; i >= 0 && ok; i--) {
+                x  = max(0, load[i % n_dev] + x - t);
+                ok = x <= load[i % n_dev];
+            }
+            if (!ok) {
+                continue;
+            }
+            for (int i = 2*n_dev - 1; i >= 0; i--) {
+                x = max(0, load[i % n_dev] + x - t);
+                if (i % n_dev == rank) {
+                    give[0] = x;
+                }
+                if (i % n_dev == (rank + 1) % n_dev) {
+                    give[1] = x;
+                }
+            }
+            break;
+        }
+    }
+    __syncthreads();
+    const int next = (rank + 1) % n_dev;
+    for (int i = j; i < n; i += blockDim.x) {
+        const int e = sid[i];
+        const int h = e >= 0 ? e / n_own : -1;
+        int local = -1;
+        if (h == rank || h == next) {
+            int k = 0; // position of the slot in its group
+            for (int l = 0; l < i; l++) {
+                k += sid[l] >= 0 && sid[l] / n_own == h;
+            }
+            const bool given = k >= load[h] - give[h == rank ? 0 : 1];
+            if (given == (h == next)) {
+                local = e - h*n_own + (h == next ? n_own : 0);
+            }
+        }
+        dst[i] = local;
+    }
+}
+
+const int32_t * ggml_cuda_mmid_ring_ids(ggml_backend_cuda_context & ctx, const ggml_tensor * mm) {
+    static const bool enabled = getenv("GGML_CUDA_MMID_RING") == nullptr || atoi(getenv("GGML_CUDA_MMID_RING")) != 0;
+    const ggml_tensor * ids = mm->src[2];
+    const int n_all = ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_RING);
+    const int n_own = ggml_mul_mat_id_n_own_experts(mm);
+    if (!enabled || ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT) == 0 || n_all == 0 || ids->ne[1] > MMVQ_MAX_BATCH_SIZE ||
+            ids->ne[0]*ids->ne[1] > RING_MAX_IDS || ids->ne[2] != 1 || ids->ne[3] != 1 || n_all % n_own != 0 ||
+            n_all/n_own < 3 || n_all/n_own > RING_MAX_GROUPS) {
+        return nullptr;
+    }
+    const int s      = ctx.curr_stream_no;
+    const int offset = ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET);
+    if (ctx.mmid_ring_buf == nullptr) {
+        CUDA_CHECK(cudaMalloc(&ctx.mmid_ring_buf, GGML_CUDA_MAX_STREAMS*RING_MAX_IDS*sizeof(int32_t)));
+    }
+    int32_t * dst = ctx.mmid_ring_buf + s*RING_MAX_IDS;
+    if (ctx.mmid_ring_ids[s] != ids || ctx.mmid_ring_offset[s] != offset) {
+        mmid_ring_ids_kernel<<<1, RING_MAX_GROUPS, 0, ctx.stream()>>>(
+            (const int32_t *) ids->data, dst, ids->ne[0], ids->ne[1], ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t),
+            offset/n_own, n_all/n_own, n_own);
+        CUDA_CHECK(cudaGetLastError());
+        ctx.mmid_ring_ids[s]    = ids;
+        ctx.mmid_ring_offset[s] = offset;
+    }
+    return dst;
+}
+
 const ggml_tensor * ggml_cuda_mmid_local_ids(
         ggml_backend_cuda_context & ctx, const ggml_tensor * mm, ggml_cuda_pool_alloc<int32_t> & buf, ggml_tensor & tmp) {
     const ggml_tensor * ids = mm->src[2];
@@ -362,16 +462,19 @@ const ggml_tensor * ggml_cuda_mmid_local_ids(
     const int ne0 = ids->ne[0];
     const int ne1 = ids->ne[1];
 
-    buf.alloc(ctx.pool(), ne0*ne1);
-    const int block_size = 256;
-    const int n_blocks   = (ne0*ne1 + block_size - 1) / block_size;
-    mmid_local_ids_kernel<<<n_blocks, block_size, 0, ctx.stream()>>>(
-        (const int32_t *) ids->data, buf.ptr, ne0, ne1, ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t),
-        ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET), ggml_mul_mat_id_n_own_experts(mm));
-    CUDA_CHECK(cudaGetLastError());
+    const int32_t * ring_ids = ggml_cuda_mmid_ring_ids(ctx, mm);
+    if (ring_ids == nullptr) {
+        buf.alloc(ctx.pool(), ne0*ne1);
+        const int block_size = 256;
+        const int n_blocks   = (ne0*ne1 + block_size - 1) / block_size;
+        mmid_local_ids_kernel<<<n_blocks, block_size, 0, ctx.stream()>>>(
+            (const int32_t *) ids->data, buf.ptr, ne0, ne1, ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t),
+            ggml_get_op_params_i32(mm, GGML_MUL_MAT_ID_PARAM_EXPERT_OFFSET), ggml_mul_mat_id_n_own_experts(mm));
+        CUDA_CHECK(cudaGetLastError());
+    }
 
     tmp          = *ids;
-    tmp.data     = buf.ptr;
+    tmp.data     = ring_ids ? const_cast<int32_t *>(ring_ids) : buf.ptr;
     tmp.view_src = nullptr;
     tmp.nb[0]    = sizeof(int32_t);
     tmp.nb[1]    = ne0*tmp.nb[0];
