@@ -1,0 +1,19 @@
+code_32.txt K 1 prompt_n 4 gen 29.01 draft 293 acc 0.7440 rounds 294 ms/round 59.9
+code_32.txt K 1 prompt_n 4 gen 31.90 draft 293 acc 0.7440 rounds 294 ms/round 54.5
+== code_32.txt K1 30.46
+prose_32.txt K 1 prompt_n 4 gen 33.66 draft 274 acc 0.8613 rounds 276 ms/round 55.0
+prose_32.txt K 1 prompt_n 4 gen 33.83 draft 274 acc 0.8613 rounds 276 ms/round 54.7
+== prose_32.txt K1 33.75
+code_64.txt K 1 prompt_n 4 gen 29.74 draft 286 acc 0.7832 rounds 288 ms/round 59.7
+code_64.txt K 1 prompt_n 4 gen 29.93 draft 286 acc 0.7832 rounds 288 ms/round 59.3
+== code_64.txt K1 29.84
+prose_64.txt K 1 prompt_n 4 gen 31.41 draft 268 acc 0.9030 rounds 270 ms/round 60.3
+prose_64.txt K 1 prompt_n 4 gen 32.04 draft 268 acc 0.9030 rounds 270 ms/round 59.1
+== prose_64.txt K1 31.72
+code_64.txt K 2 prompt_n 4 gen 29.28 draft 436 acc 0.6697 rounds 220 ms/round 79.3
+code_64.txt K 2 prompt_n 4 gen 29.52 draft 436 acc 0.6697 rounds 220 ms/round 78.7
+== code_64.txt K2 29.40
+prose_64.txt K 2 prompt_n 4 gen 33.83 draft 382 acc 0.8377 rounds 192 ms/round 78.7
+prose_64.txt K 2 prompt_n 4 gen 33.83 draft 382 acc 0.8377 rounds 192 ms/round 78.7
+== prose_64.txt K2 33.83
+CHAIN_DONE

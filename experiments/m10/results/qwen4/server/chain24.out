@@ -1,0 +1,19 @@
+BUILD rc=0
+  LIGHTNING_INDEXER(hsk=128,nh=4,kv=256,nb=1,ns=1,nm=1,type_K=f16,k_step=4):                  270171 runs -     3.71 us/run - 264.45 kFLOP/run - [1;34m 71.28 GFLOPS[0m
+  LIGHTNING_INDEXER(hsk=128,nh=4,kv=256,nb=3,ns=1,nm=1,type_K=f16,k_step=4):                  171927 runs -     5.90 us/run - 793.34 kFLOP/run - [1;34m134.47 GFLOPS[0m
+  LIGHTNING_INDEXER(hsk=128,nh=4,kv=8448,nb=1,ns=1,nm=1,type_K=f16,k_step=4):                  40935 runs -    29.79 us/run -   8.73 MFLOP/run - [1;34m292.97 GFLOPS[0m
+  LIGHTNING_INDEXER(hsk=128,nh=4,kv=8448,nb=3,ns=1,nm=1,type_K=f16,k_step=4):                  15280 runs -    68.39 us/run -  26.18 MFLOP/run - [1;34m382.82 GFLOPS[0m
+  LIGHTNING_INDEXER(hsk=128,nh=4,kv=16640,nb=1,ns=1,nm=1,type_K=f16,k_step=4):                 17454 runs -    64.38 us/run -  17.19 MFLOP/run - [1;34m267.01 GFLOPS[0m
+  LIGHTNING_INDEXER(hsk=128,nh=4,kv=16640,nb=3,ns=1,nm=1,type_K=f16,k_step=4):                  7760 runs -   131.82 us/run -  51.57 MFLOP/run - [1;34m391.21 GFLOPS[0m
+op test: [1;32mOK[0m FAIL 0 OK 292
+### new
+code_32.txt K 2 prompt_n 4 gen 31.45 draft 480 acc 0.5646 rounds 241 ms/round 67.4
+code_32.txt K 2 prompt_n 4 gen 31.31 draft 480 acc 0.5646 rounds 241 ms/round 67.7
+code_32.txt K 2 prompt_n 4 gen 31.10 draft 480 acc 0.5646 rounds 241 ms/round 68.2
+== code_32.txt K2 31.29
+### old
+code_32.txt K 2 prompt_n 4 gen 29.47 draft 480 acc 0.5646 rounds 241 ms/round 71.9
+code_32.txt K 2 prompt_n 4 gen 29.41 draft 480 acc 0.5646 rounds 241 ms/round 72.1
+code_32.txt K 2 prompt_n 4 gen 29.39 draft 480 acc 0.5646 rounds 241 ms/round 72.1
+== code_32.txt K2 29.42
+CHAIN_DONE
