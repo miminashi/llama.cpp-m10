@@ -7677,6 +7677,9 @@ struct test_mul_mat_id_expert_ring : public test_case {
         return VARS_TO_STR6(type_a, m, n, k, n_used, n_ids) + ",ring=" + std::to_string(n_dev);
     }
 
+    // the share of each device is up to the backend
+    bool run_whole_graph() override { return true; }
+
     double max_nmse_err() override {
         return 5e-4;
     }
