@@ -1,0 +1,27 @@
+BUILD rc=0
+[100%] Building CXX object tests/CMakeFiles/test-backend-ops.dir/test-backend-ops.cpp.o
+[100%] Linking CXX executable ../bin/test-backend-ops
+[100%] Built target test-backend-ops
+MMID [1;32mOK[0m FAIL 0 q6 61
+OLD
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=1,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              5961 runs -   329.16 us/run -  16.78 MFLOP/run - [1;34m 50.97 GFLOPS[0m
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=2,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              5962 runs -   305.39 us/run -  33.55 MFLOP/run - [1;34m109.88 GFLOPS[0m
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=3,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              3974 runs -   470.70 us/run -  50.33 MFLOP/run - [1;34m106.93 GFLOPS[0m
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=4,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              2982 runs -   612.54 us/run -  67.11 MFLOP/run - [1;34m109.56 GFLOPS[0m
+NEW
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=1,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):             11922 runs -   125.45 us/run -  16.78 MFLOP/run - [1;34m133.74 GFLOPS[0m
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=2,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              5962 runs -   226.23 us/run -  33.55 MFLOP/run - [1;34m148.32 GFLOPS[0m
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=3,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              3974 runs -   333.83 us/run -  50.33 MFLOP/run - [1;34m150.77 GFLOPS[0m
+  MUL_MAT_ID(type_a=q6_K,type_b=f32,n_mats=256,n_used=8,b=0,m=2048,n=4,k=512,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0):              2982 runs -   440.50 us/run -  67.11 MFLOP/run - [1;34m152.35 GFLOPS[0m
+new r=1 code 0 n 51 pp 25.5 gen 512 31.28 acc 0.7904 limit
+   max 44C
+new r=1 prose 0 n 43 pp 43.2 gen 512 27.04 acc 0.6013 limit
+   max 46C
+new r=1 mem 7593 MiB
+new r=2 code 0 n 51 pp 25.9 gen 512 39.35 acc 0.7904 limit
+   max 47C
+new r=2 prose 0 n 43 pp 45.5 gen 512 33.74 acc 0.6013 limit
+   max 49C
+new r=2 mem 7593 MiB
+BENCH_DONE
+CHAIN_DONE

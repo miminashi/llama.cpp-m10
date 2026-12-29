@@ -1,0 +1,28 @@
+start 1 gen 256 35.72 acc 0.7415 limit
+== FAST
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 294805 llm       20   0  616.8g   3.1g   1.5g R  97.5   2.5   0:28.14 llama-s+
+ 295023 llm       20   0  616.8g   3.1g   1.5g S   1.0   2.5   0:00.02 llama-s+
+ 294811 llm       20   0  616.8g   3.1g   1.5g S   0.0   2.5   0:00.00 llama-s+
+ 294812 llm       20   0  616.8g   3.1g   1.5g S   0.0   2.5   0:00.00 llama-s+
+ 294813 llm       20   0  616.8g   3.1g   1.5g S   0.0   2.5   0:00.00 cuda000+
+cpu1 2836 MHz; cpu15 800 MHz; cpu3 800 MHz; cpu1 2946 MHz; cpu15 800 MHz; cpu3 800 MHz; cpu1 2966 MHz; cpu3 800 MHz; cpu13 800 MHz; 
+gen 256 36.87 acc 0.7295 limit
+faults min,maj before: 1131543 0 after: 1189974 5
+vmstat before numa_hint_faults 37023397 numa_pages_migrated 5652404 
+vmstat after  numa_hint_faults 37042603 numa_pages_migrated 5652405 
+N0 2647 MiB
+N1 532 MiB
+      8 1032 MHz, 2600 MHz, P0, 3, 8, 0x0000000000000002
+start 2 gen 256 35.73 acc 0.7415 limit
+start 3 gen 256 35.83 acc 0.7415 limit
+start 4 gen 256 35.65 acc 0.7415 limit
+start 5 gen 256 35.19 acc 0.7415 limit
+start 6 gen 256 35.69 acc 0.7415 limit
+start 7 gen 256 35.17 acc 0.7415 limit
+start 8 gen 256 35.56 acc 0.7415 limit
+start 9 gen 256 35.73 acc 0.7415 limit
+start 10 gen 256 35.81 acc 0.7415 limit
+start 11 gen 256 35.8 acc 0.7415 limit
+start 12 gen 256 35.59 acc 0.7415 limit
+CATCH_DONE
