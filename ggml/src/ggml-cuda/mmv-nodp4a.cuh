@@ -1006,9 +1006,14 @@ static inline void launch_q8_0(const void * W, const float * x, float * y, int n
     const int nb = ncols / Q8_QK;
     const uint8_t * w = (const uint8_t *) W;
     const bool staged = (nrows >= Q8S_MIN_ROWS || nb >= Q8S_MIN_NB) && nb % Q8S_C == 0 && (uintptr_t) W % 16 == 0 && row_stride % 16 == 0;
+    // hyper-connection shapes: 8192 x 256 has too few blocks per row for two warps, 260 x 8192 too few rows for the tiles
+    const bool narrow = nrows >= Q8S_MIN_ROWS && nb <= 8;
+    const bool flat   = nrows <= 512 && nb >= Q8S_MIN_NB;
     dispatch_n(cs.n, [&](auto nc) {
         constexpr int N = decltype(nc)::value;
-        if (staged) {
+        if (narrow || flat) {
+            mvq8<1, Q8_R, N><<<(nrows + Q8_R - 1) / Q8_R, dim3(32, 1), 0, stream>>>(w, x, y, nrows, nb, row_stride, cs.x, cs.y);
+        } else if (staged) {
             mvq8s<Q8S_RT, Q8S_C, Q8S_R, N><<<(nrows + Q8S_RT - 1) / Q8S_RT, Q8S_C*Q8S_RT/Q8S_R, 0, stream>>>(w, x, y, nrows, nb, row_stride, cs.x, cs.y);
         } else {
             mvq8<Q8_NW, Q8_R, N><<<(nrows + Q8_R - 1) / Q8_R, dim3(32, Q8_NW), 0, stream>>>(w, x, y, nrows, nb, row_stride, cs.x, cs.y);
