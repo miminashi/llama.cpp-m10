@@ -2,7 +2,7 @@
 # Active time of the current goal. usage: worktime.sh start|stop|show ; time between stop and start (paused) is not counted
 set -eu
 F=$(cd "$(dirname "$0")" && pwd)/worktime.log
-LIMIT_H=${LIMIT_H:-24}
+LIMIT_H=${LIMIT_H:-72}
 touch "$F"
 last=$(tail -n 1 "$F" | cut -d' ' -f1)
 case "${1:-show}" in
