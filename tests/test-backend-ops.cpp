@@ -18196,6 +18196,11 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
     test_cases.emplace_back(new test_gated_delta_net_replay(16, 128, 512, 1, 3, false, 4, false));
 
     // lightning_indexer
+    for (ggml_type type : {GGML_TYPE_I32, GGML_TYPE_F16}) {
+        for (int64_t nb : { 1, 3 }) {
+            test_cases.emplace_back(new test_top_k_rows(type, 32768, 4, 8192, 512, 3, true, nb, 1, 253, true));
+        }
+    }
     for (int64_t kv : { 256, 8448, 16640 }) {
         for (int64_t nb : { 1, 3 }) {
             test_cases.emplace_back(new test_lightning_indexer(128, 4, kv, nb, 1, 1, GGML_TYPE_F16, 4));
