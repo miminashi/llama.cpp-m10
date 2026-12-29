@@ -129,7 +129,8 @@ static __device__ __forceinline__ float reduce_transpose(float (&x)[32], int lan
 // z = K/V head * sequence. Block: NW warps. Every column repeats the arithmetic of a single query (a few columns, e.g.
 // a token and its draft tokens, get the results of single-token steps when the K/V split does not depend on the
 // number of columns: launch_fattn column_invariant).
-template <int D, int G, int NW, kv_type TK, kv_type TV>
+// ROWS: read the K/V rows listed in KV_rows, one list of ne11 entries per sequence, -1 is padding.
+template <int D, int G, int NW, kv_type TK, kv_type TV, bool ROWS>
 __launch_bounds__(NW*32, 1)
 static __global__ void attend(
         const float2 * Q_f2, const char * K, const char * V, const half * mask_h, const float * sinks,
@@ -149,7 +150,7 @@ static __global__ void attend(
     const char * mask = (const char *) mask_h;
     const int64_t nb01 = (int64_t) s01*sizeof(float2), nb02 = (int64_t) s02*sizeof(float2), nb03 = (int64_t) s03*sizeof(float2);
     const int64_t nb31 = (int64_t) s31*sizeof(half), nb33 = s33*sizeof(half);
-    (void) sinks; (void) s32; (void) bias;
+    (void) sinks; (void) KV_rows; (void) s32; (void) bias;
     constexpr int E = D/32;  // dims per lane
     constexpr int P = 32/G;  // rows per warp step
     constexpr int T = NW*P;  // rows per block step
@@ -200,16 +201,33 @@ static __global__ void attend(
     const char * Vp = V + (int64_t) nb21*k_first;
     const int64_t K_step = (int64_t) nb11*(gridDim.y*T);
     const int64_t V_step = (int64_t) nb21*(gridDim.y*T);
+    const int * rows = ROWS ? KV_rows + (int64_t) sequence*ne11 : nullptr;
     for (int k0 = k_first; k0 < k_end; k0 += gridDim.y*T, Kp += K_step, Vp += V_step) {
         row_part<TK, E> kr[P];
         row_part<TV, E> vr[P];
+        if constexpr (ROWS) {
+            int row[P];
 #pragma unroll
-        for (int p = 0; p < P; ++p) {
-            kr[p].load(Kp + p*nb11, LK);
-        }
+            for (int p = 0; p < P; ++p) {
+                row[p] = max(__ldg(rows + k0 + p), 0);
+            }
 #pragma unroll
-        for (int p = 0; p < P; ++p) {
-            vr[p].load(Vp + p*nb21, LV);
+            for (int p = 0; p < P; ++p) {
+                kr[p].load(K + (int64_t) nb11*row[p], LK);
+            }
+#pragma unroll
+            for (int p = 0; p < P; ++p) {
+                vr[p].load(V + (int64_t) nb21*row[p], LV);
+            }
+        } else {
+#pragma unroll
+            for (int p = 0; p < P; ++p) {
+                kr[p].load(Kp + p*nb11, LK);
+            }
+#pragma unroll
+            for (int p = 0; p < P; ++p) {
+                vr[p].load(Vp + p*nb21, LV);
+            }
         }
 
         // partial dot products of this lane, value index p*G + g

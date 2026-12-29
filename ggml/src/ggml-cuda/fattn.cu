@@ -604,7 +604,7 @@ template <int D, int G, fattn_dec_nodp4a::kv_type TKV>
 static void ggml_cuda_flash_attn_ext_dec_nodp4a_case(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     constexpr int NW = 4;
     constexpr int T  = NW*(32/G); // rows per block step
-    fattn_kernel_t kernel = fattn_dec_nodp4a::attend<D, G, NW, TKV, TKV>;
+    fattn_kernel_t kernel = dst->src[5] ? fattn_dec_nodp4a::attend<D, G, NW, TKV, TKV, true> : fattn_dec_nodp4a::attend<D, G, NW, TKV, TKV, false>;
     launch_fattn<D, 1, G, char, char>(ctx, dst, kernel, NW, 0, T, false, false, false, false, WARP_SIZE, false, /*column_invariant =*/ true);
 }
 
@@ -636,13 +636,14 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a_covered(const int cc, const ggml
     };
     // f16 K/V: faster than the tile kernel on Maxwell only, and only above about 1.5k K/V rows (the tile kernel has a
     // lower fixed cost per launch)
+    // the tile kernel does not read K/V through kv_rows
     const bool kv_types = (K->type == GGML_TYPE_Q8_0 && V->type == GGML_TYPE_Q8_0) ||
-        (K->type == GGML_TYPE_F16 && V->type == GGML_TYPE_F16 && cc < GGML_CUDA_CC_PASCAL && K->ne[1] > 1024);
+        (K->type == GGML_TYPE_F16 && V->type == GGML_TYPE_F16 && cc < GGML_CUDA_CC_PASCAL && (K->ne[1] > 1024 || dst->src[5]));
     return Q->ne[1] <= 4 && kv_types &&
         (D == 128 || D == 256) && K->ne[0] == D && V->ne[0] == D && Q->ne[2] % K->ne[2] == 0 &&
         (gqa_ratio == 4 || gqa_ratio == 8) && max_bias == 0.0f && logit_softcap == 0.0f &&
-        dst->src[4] == nullptr && dst->src[5] == nullptr && !ggml_flash_attn_ext_bias_is_indexed(dst) && (!mask || mask->ne[2] == 1) &&
-        K->ne[1] % 32 == 0 && aligned4(K) && aligned4(V) && Q->nb[0] == sizeof(float);
+        dst->src[4] == nullptr && (!dst->src[5] || mask) && !ggml_flash_attn_ext_bias_is_indexed(dst) && (!mask || mask->ne[2] == 1) &&
+        (dst->src[5] ? dst->src[5]->ne[0] : K->ne[1]) % 32 == 0 && aligned4(K) && aligned4(V) && Q->nb[0] == sizeof(float);
 }
 
 // Returns false if the case is not covered.
@@ -666,42 +667,57 @@ static bool ggml_cuda_flash_attn_ext_dec_nodp4a(ggml_backend_cuda_context & ctx,
 }
 
 // Maxwell: attention of many query tokens over an f16 K/V cache with few shared memory loads per FMA (fattn-pp-nodp4a.cuh).
-// GGML_CUDA_FA_PP=0: use the tile kernel. Returns false if the case is not covered.
-static bool ggml_cuda_flash_attn_ext_pp_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
-    const ggml_tensor * Q    = dst->src[0];
-    const ggml_tensor * K    = dst->src[1];
-    const ggml_tensor * V    = dst->src[2];
-    const ggml_tensor * mask = dst->src[3];
+// GGML_CUDA_FA_PP=0: use the tile kernel.
+static bool ggml_cuda_flash_attn_ext_pp_nodp4a_covered(const int cc, const ggml_tensor * dst) {
+    const ggml_tensor * Q       = dst->src[0];
+    const ggml_tensor * K       = dst->src[1];
+    const ggml_tensor * V       = dst->src[2];
+    const ggml_tensor * mask    = dst->src[3];
+    const ggml_tensor * kv_rows = dst->src[5];
 
     static const bool enabled = [] {
         const char * env = getenv("GGML_CUDA_FA_PP");
         return !env || atoi(env) != 0;
     }();
 
-    const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
     if (!enabled || !GGML_CUDA_CC_IS_NVIDIA(cc) || cc >= GGML_CUDA_CC_PASCAL) {
         return false;
     }
     float max_bias = 0.0f, logit_softcap = 0.0f;
     memcpy(&max_bias,      (const float *) dst->op_params + 1, sizeof(float));
     memcpy(&logit_softcap, (const float *) dst->op_params + 2, sizeof(float));
-    if (max_bias != 0.0f || logit_softcap != 0.0f || dst->src[4] || dst->src[5] || ggml_flash_attn_ext_has_bias(dst)) {
+    if (max_bias != 0.0f || logit_softcap != 0.0f || dst->src[4] || ggml_flash_attn_ext_has_bias(dst)) {
         return false;
     }
     const auto aligned16 = [](const ggml_tensor * t) {
         return (uintptr_t) t->data % 16 == 0 && t->nb[1] % 16 == 0 && t->nb[2] % 16 == 0 && t->nb[3] % 16 == 0;
     };
-    // below 64 queries a block has unused columns
-    if (Q->ne[1] < 64 || K->ne[1] % 32 != 0 || K->type != GGML_TYPE_F16 || V->type != GGML_TYPE_F16 ||
+    if (K->type != GGML_TYPE_F16 || V->type != GGML_TYPE_F16 ||
             Q->ne[0] != fattn_pp_nodp4a::D || K->ne[0] != Q->ne[0] || V->ne[0] != Q->ne[0] ||
             !mask || mask->ne[2] != 1 || !aligned16(Q) || !aligned16(K) || !aligned16(V)) {
+        return false;
+    }
+    if (kv_rows) {
+        // a block has the 8 heads of a K/V head and 8 queries
+        return kv_rows->ne[0] % 32 == 0 && Q->ne[2] == 8*K->ne[2];
+    }
+    // below 64 queries a block has unused columns
+    return Q->ne[1] >= 64 && K->ne[1] % 32 == 0;
+}
+
+// Returns false if the case is not covered.
+static bool ggml_cuda_flash_attn_ext_pp_nodp4a(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    if (!ggml_cuda_flash_attn_ext_pp_nodp4a_covered(ggml_cuda_info().devices[ggml_cuda_get_device()].cc, dst)) {
         return false;
     }
     constexpr int C  = 8;  // query columns per warp
     constexpr int NW = 8;  // warps per block
     constexpr int NT = 16; // K/V rows per shared memory tile
-    fattn_kernel_t kernel = fattn_pp_nodp4a::attend<C, NW, NT>;
-    launch_fattn<fattn_pp_nodp4a::D, NW*C, 1, char, char>(ctx, dst, kernel, NW, 0, NT, false, false, false, false);
+    if (dst->src[5]) {
+        launch_fattn<fattn_pp_nodp4a::D, C, NW, char, char>(ctx, dst, fattn_pp_nodp4a::attend<C, NW, NT, true>, NW, 0, NT, false, false, false, false);
+    } else {
+        launch_fattn<fattn_pp_nodp4a::D, NW*C, 1, char, char>(ctx, dst, fattn_pp_nodp4a::attend<C, NW, NT, false>, NW, 0, NT, false, false, false, false);
+    }
     return true;
 }
 
@@ -878,8 +894,14 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
         }
     }
 
-    // without a bias only the MMA and vec kernels read K/V through kv_rows
+    // without a bias only the MMA, vec and Maxwell kernels read K/V through kv_rows
     if (kv_rows) {
+        if (ggml_cuda_flash_attn_ext_dec_nodp4a_covered(cc, dst)) {
+            return BEST_FATTN_KERNEL_VEC;
+        }
+        if (ggml_cuda_flash_attn_ext_pp_nodp4a_covered(cc, dst)) {
+            return BEST_FATTN_KERNEL_TILE;
+        }
         if (!(GGML_CUDA_CC_IS_NVIDIA(cc) && turing_mma_available(cc) && mask)) {
             return BEST_FATTN_KERNEL_NONE;
         }
@@ -1062,7 +1084,8 @@ static bool ggml_cuda_flash_attn_ext_kv_part(ggml_backend_cuda_context & ctx, gg
     const ggml_tensor * K    = dst->src[1];
     const ggml_tensor * V    = dst->src[2];
     const ggml_tensor * mask = dst->src[3];
-    if (ctx.ar_flat == nullptr || mask == nullptr || K->ne[3] != 1 || K->ne[1] % (32*n_replicas) != 0 || K->ne[1] < 64*n_replicas ||
+    // the kernel reads whole lists only
+    if (dst->src[5] || ctx.ar_flat == nullptr || mask == nullptr || K->ne[3] != 1 || K->ne[1] % (32*n_replicas) != 0 || K->ne[1] < 64*n_replicas ||
             ggml_nrows(dst) > GGML_CUDA_AR_FATTN_MAX_ROWS) {
         return false;
     }
@@ -1090,6 +1113,33 @@ static bool ggml_cuda_flash_attn_ext_kv_part(ggml_backend_cuda_context & ctx, gg
     return ggml_cuda_flash_attn_ext_dec_nodp4a(ctx, &dst_part);
 }
 
+// Row lists: each replica computes a part of the sequences (groups of queries with one list), dst is zero for the others.
+static void ggml_cuda_flash_attn_ext_rows_part(ggml_backend_cuda_context & ctx, ggml_tensor * dst, const int replica, const int n_replicas) {
+    const int64_t n_seq = dst->ne[3];
+    const int64_t s0    = n_seq*replica/n_replicas;
+    const int64_t s1    = n_seq*(replica + 1)/n_replicas;
+
+    CUDA_CHECK(cudaMemsetAsync(dst->data, 0, ggml_nbytes(dst), ctx.stream()));
+    if (s0 == s1) {
+        return;
+    }
+    ggml_tensor Q_part    = *dst->src[0];
+    ggml_tensor mask_part = *dst->src[3];
+    ggml_tensor rows_part = *dst->src[5];
+    ggml_tensor dst_part  = *dst;
+    for (ggml_tensor * t : {&Q_part, &mask_part, &dst_part}) {
+        t->ne[3] = s1 - s0;
+        t->data  = (char *) t->data + s0*t->nb[3];
+    }
+    rows_part.ne[1] = s1 - s0;
+    rows_part.data  = (char *) rows_part.data + s0*rows_part.nb[1];
+    dst_part.src[0] = &Q_part;
+    dst_part.src[3] = &mask_part;
+    dst_part.src[5] = &rows_part;
+    ggml_set_op_params_i32(&dst_part, GGML_FLASH_ATTN_EXT_PARAM_N_REPLICAS, 1);
+    ggml_cuda_flash_attn_ext(ctx, &dst_part);
+}
+
 // Replicas hold the same heads. Few queries: each replica reads a part of K/V, or one replica does all the work for a short K/V.
 // Else each replica computes a part of the Q heads. Returns false if dst has no replicas or if this replica does all the work.
 static bool ggml_cuda_flash_attn_ext_replica(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
@@ -1102,6 +1152,11 @@ static bool ggml_cuda_flash_attn_ext_replica(ggml_backend_cuda_context & ctx, gg
     const ggml_tensor * Q = dst->src[0];
     const ggml_tensor * K = dst->src[1];
     GGML_ASSERT(ggml_is_contiguous(dst));
+    // f16 K/V: no conversion buffer behind dst
+    if (dst->src[5] && dst->src[4] == nullptr && dst->src[6] == nullptr && K->type == GGML_TYPE_F16 && dst->src[3] && dst->src[3]->ne[3] == dst->ne[3]) {
+        ggml_cuda_flash_attn_ext_rows_part(ctx, dst, replica, n_replicas);
+        return true;
+    }
     const bool plain = dst->src[4] == nullptr && dst->src[5] == nullptr && dst->src[6] == nullptr;
 
     const int64_t n_head = Q->ne[2];

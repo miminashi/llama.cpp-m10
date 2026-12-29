@@ -94,8 +94,10 @@ struct row_scores<C, 1> {
 };
 
 // NT: K/V rows per shared memory tile. C columns per warp. Grid: x = tile of NW*C queries, y = parallel blocks over K/V, z = Q head.
+// ROWS: read the K/V rows listed in KV_rows, one list of ne11 entries per sequence, -1 is padding. A block then has the C queries
+// that share a list for the NW heads that share a K/V head: warp = head. Grid: x = tile of C queries, z = K/V head.
 // Signature of fattn_kernel_t, K/V strides in bytes.
-template <int C, int NW, int NT>
+template <int C, int NW, int NT, bool ROWS>
 __launch_bounds__(NW*32, 1)
 static __global__ void attend(
         const float2 * Q_f2, const char * K, const char * V, const half * mask, const float * sinks,
@@ -110,12 +112,12 @@ static __global__ void attend(
                             const int32_t ne31, const int32_t ne32, const int32_t ne33,
                             const int32_t s31, const int64_t s32, const int64_t s33,
         const fattn_bias_indexed bias) {
-    (void) sinks; (void) KV_rows; (void) max_bias; (void) m0; (void) m1; (void) n_head_log2; (void) logit_softcap;
+    (void) sinks; (void) max_bias; (void) m0; (void) m1; (void) n_head_log2; (void) logit_softcap;
     (void) ne00; (void) ne03; (void) ne10; (void) ne13; (void) ne31; (void) ne32; (void) s32; (void) bias;
 
     constexpr int R  = 32/C;    // rows per warp step, one score per lane
     constexpr int RL = NT/NW;   // rows of a tile that a warp loads
-    constexpr int NQ = NW*C;  // queries per block
+    constexpr int NQ = ROWS ? C : NW*C; // queries per block
     static_assert((C == 4 || C == 8) && NT % R == 0 && RL*NW == NT, "bad shape");
 
     __shared__ float4 sm_k_f4[NT*D/4];
@@ -131,18 +133,19 @@ static __global__ void attend(
     const int r_own = lane / C;
 
     const int n_q       = ne01.z;
-    const int sequence  = blockIdx.z / ne02;
-    const int head      = blockIdx.z - sequence*ne02;
+    const int nz        = ROWS ? ne12 : ne02;
+    const int sequence  = blockIdx.z / nz;
+    const int head      = ROWS ? (blockIdx.z - sequence*nz)*NW + warp : blockIdx.z - sequence*nz;
     const int kv_head   = head / (ne02/ne12);
-    const int query0    = blockIdx.x*NQ;
+    const int query0    = blockIdx.x*NQ + (ROWS ? 0 : warp*C);
 
     K += nb13*sequence + (int64_t) nb12*kv_head;
     V += nb23*sequence + (int64_t) nb22*kv_head;
 
     // columns past the last query repeat query 0 of the tile, they are not written
     const auto query_of = [&](const int c) {
-        const int query = query0 + warp*C + c;
-        return query < n_q ? query : query0;
+        const int query = query0 + c;
+        return query < n_q ? query : (int) blockIdx.x*NQ;
     };
 
     float q[C][E]; // relative columns: q[c] is column c_own ^ c
@@ -165,8 +168,9 @@ static __global__ void attend(
     const int     k_end  = KV_max ? KV_max[sequence*gridDim.x + blockIdx.x] : ne11;
     const int     k_step = gridDim.y*NT;
     int           k0     = blockIdx.y*NT;
-    const char *  Kp     = K + (int64_t) nb11*(k0 + warp*RL) + lane*sizeof(half8);
-    const char *  Vp     = V + (int64_t) nb21*(k0 + warp*RL) + lane*sizeof(half8);
+    const char *  Kp     = K + (ROWS ? 0 : (int64_t) nb11*(k0 + warp*RL)) + lane*sizeof(half8);
+    const char *  Vp     = V + (ROWS ? 0 : (int64_t) nb21*(k0 + warp*RL)) + lane*sizeof(half8);
+    const int *   rows   = ROWS ? KV_rows + (int64_t) sequence*ne11 + warp*RL : nullptr;
     const int64_t K_step = (int64_t) nb11*k_step;
     const int64_t V_step = (int64_t) nb21*k_step;
 
@@ -175,8 +179,9 @@ static __global__ void attend(
     const auto fetch = [&]() {
 #pragma unroll
         for (int i = 0; i < RL; ++i) {
-            k_next[i] = load_half8(Kp + (int64_t) i*nb11);
-            v_next[i] = load_half8(Vp + (int64_t) i*nb21);
+            const int64_t row = ROWS ? max(__ldg(rows + k0 + i), 0) : i;
+            k_next[i] = load_half8(Kp + row*nb11);
+            v_next[i] = load_half8(Vp + row*nb21);
         }
     };
 
@@ -194,8 +199,10 @@ static __global__ void attend(
 
         const int k_cur = k0;
         k0 += k_step;
-        Kp += K_step;
-        Vp += V_step;
+        if constexpr (!ROWS) {
+            Kp += K_step;
+            Vp += V_step;
+        }
         if (k0 < k_end) {
             fetch();
         }
@@ -273,7 +280,7 @@ static __global__ void attend(
     for (int c = 0; c < C; ++c) {
         const float den = __shfl_sync(0xFFFFFFFFu, l_own, c);
         const float mc  = __shfl_sync(0xFFFFFFFFu, m_own, c);
-        const int query = query0 + warp*C + c;
+        const int query = query0 + c;
         if (query >= n_q) {
             continue;
         }

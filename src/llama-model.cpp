@@ -1146,7 +1146,7 @@ struct ggml_backend_meta_split_state llama_meta_device_get_split_state(const str
             const char * env = getenv("LLAMA_SPLIT_ATTN_REPLICAS");
             return env != nullptr && atoi(env) != 0;
         }();
-        if (!enabled || (ud->model->arch != LLM_ARCH_QWEN35MOE && ud->model->arch != LLM_ARCH_QWEN35) || hparams.is_recr(il)) {
+        if (!enabled || (ud->model->arch != LLM_ARCH_QWEN35MOE && ud->model->arch != LLM_ARCH_QWEN35 && ud->model->arch != LLM_ARCH_QWEN4EXP) || hparams.is_recr(il)) {
             return false;
         }
         if (!std::regex_match(tensor_name, pattern_q_weight)   && !std::regex_match(tensor_name, pattern_q_bias)   &&
