@@ -12,6 +12,9 @@
 #include <stdexcept>
 #include <type_traits>
 
+// step of the number of k-pools in a graph
+static constexpr uint32_t KPOOL_PAD = 256;
+
 //
 // llama_memory_hybrid_idx
 //
@@ -69,7 +72,13 @@ llama_memory_hybrid_idx::llama_memory_hybrid_idx(
             model, no_alloc, hparams_idx, type_k, type_v, v_trans, offload, unified,
             kv_size, n_seq_max, n_swa, swa_type,
             nullptr, filter_idx, nullptr, nullptr, "idx_");
-    }()) {}
+    }()) {
+    if (mem_idx && get_kpool() > 0) {
+        // attention reads only the selected cells, so a larger n_kv is cheap and the graphs are rebuilt less often
+        get_mem_attn()->set_n_kv_pad(KPOOL_PAD*get_kpool());
+        mem_idx->set_n_kv_pad(KPOOL_PAD*get_kpool());
+    }
+}
 
 llama_memory_context_ptr llama_memory_hybrid_idx::init_batch(llama_batch_allocr & balloc, uint32_t n_ubatch, bool embd_all) {
     // note: repeats llama_memory_hybrid::init_batch, as the indexer needs the attention slot infos that the base context hides
@@ -364,7 +373,7 @@ namespace {
 
 // The last padded pool is always unused.
 uint32_t kpool_pad(uint32_t n_pool) {
-    return std::max<uint32_t>(64u, GGML_PAD(n_pool + 1, 64u));
+    return std::max<uint32_t>(KPOOL_PAD, GGML_PAD(n_pool + 1, KPOOL_PAD));
 }
 
 // Rank of (pos, cell) in a sequence's cells sorted by position then cell, or -1 when absent.

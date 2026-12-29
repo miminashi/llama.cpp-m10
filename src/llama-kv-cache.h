@@ -194,6 +194,9 @@ public:
 
     uint32_t get_n_kv(const slot_info & sinfo) const;
 
+    // the graphs change each time n_kv grows by n_pad cells
+    void set_n_kv_pad(uint32_t n_pad) { n_kv_pad = n_pad; }
+
     // attention over the cells of each sequence of the ubatch instead of the whole cache (see ggml_flash_attn_ext_rows)
     // the ubatch splits into n_slices groups of tokens with one sequence each
     // if it cannot (f.ex. interleaved or coupled sequences), it is a single slice over the cells of all its sequences
@@ -299,6 +302,8 @@ private:
     bool v_trans = true;  // the value tensor is transposed
 
     const uint32_t n_seq_max = 1;
+
+    uint32_t n_kv_pad = 256; // see set_n_kv_pad
     const uint32_t n_stream  = 1;
 
     // SWA
