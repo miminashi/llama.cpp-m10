@@ -1,0 +1,19 @@
+BUILD rc=0
+MMID [1;32mOK[0m FAIL 0 ring 60
+none r=1 nvtop=1 n 51 pp 25.6 gen 256 36.05 acc 0.7415 limit
+smi2 r=1 nvtop=1 n 51 pp 55.4 gen 256 37.42 acc 0.7295 limit
+smi0 r=1 nvtop=1 n 51 pp 54.9 gen 256 36.93 acc 0.7295 limit
+none r=2 nvtop=1 n 51 pp 55.5 gen 256 37.47 acc 0.7295 limit
+smi2 r=2 nvtop=1 n 51 pp 55.2 gen 256 37.5 acc 0.7295 limit
+smi0 r=2 nvtop=1 n 51 pp 55.3 gen 256 37.48 acc 0.7295 limit
+none r=3 nvtop=1 n 51 pp 55.7 gen 256 37.52 acc 0.7295 limit
+smi2 r=3 nvtop=1 n 51 pp 55.2 gen 256 37.47 acc 0.7295 limit
+smi0 r=3 nvtop=1 n 51 pp 55.5 gen 256 37.17 acc 0.7295 limit
+none r=4 nvtop=1 n 51 pp 54.5 gen 256 37.38 acc 0.7295 limit
+smi2 r=4 nvtop=1 n 51 pp 55.7 gen 256 37.47 acc 0.7295 limit
+smi0 r=4 nvtop=1 n 51 pp 55.7 gen 256 37.43 acc 0.7295 limit
+
+real	0m0.099s
+user	0m0.004s
+sys	0m0.054s
+CHAIN_DONE

@@ -1,0 +1,18 @@
+ctx 512 rc=0 max 61C Mean PPL(Q) : 6.488069 ± 0.169248 Mean PPL(base) : 6.508997 ± 0.169558 Mean ln(PPL(Q)/PPL(base)) : -0.003220 ± 0.002460 Mean PPL(Q)/PPL(base) : 0.996785 ± 0.002452 Mean PPL(Q)-PPL(base) : -0.020928 ± 0.015986 Mean KLD: 0.017516 ± 0.000635 Maximum KLD: 2.318052 Mean Δp: 0.019 ± 0.038 % Maximum Δp: 61.921%
+ctx 8192 rc=0 max 61C Mean PPL(Q) : 5.265072 ± 0.140991 Mean PPL(base) : 5.238243 ± 0.139753 Mean ln(PPL(Q)/PPL(base)) : 0.005109 ± 0.002109 Mean PPL(Q)/PPL(base) : 1.005122 ± 0.002120 Mean PPL(Q)-PPL(base) : 0.026829 ± 0.011131 Mean KLD: 0.011321 ± 0.000384 Maximum KLD: 1.127198 Mean Δp: -0.064 ± 0.033 % Maximum Δp: 52.533%
+new r=1 code 0 n 51 pp 25.9 gen 512 39.38 acc 0.7904 limit
+   max 57C
+new r=1 prose 0 n 43 pp 44.9 gen 512 33.76 acc 0.6013 limit
+   max 57C
+new r=1 code 32 n 32451 pp 246.0 gen 512 23.93 acc 0.5602 limit
+   max 63C
+new r=1 prose 32 n 32446 pp 207.8 gen 512 24.74 acc 0.7518 limit
+   max 63C
+new r=1 code 64 n 65251 pp 232.2 gen 512 25.12 acc 0.6751 limit
+   max 66C
+new r=1 prose 64 n 65246 pp 189.7 gen 512 28.07 acc 0.8564 limit
+   max 65C
+new r=1 mem 7726 MiB
+BENCH_DONE
+main thread clock mean 2456 below 2.5 GHz 122 of 515
+CHAIN_DONE
