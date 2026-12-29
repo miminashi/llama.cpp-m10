@@ -506,18 +506,29 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
             ggml_reshape_3d(ctx0, inpL, n_embd, 1, n_tokens),
             n_embd, hc, n_tokens, 1);
     cb(res_hc, "hc_init", -1);
+
+    // the hyper-connections work on single tokens: with many tokens each device can do a part of them
+    static const bool split_hc = [] {
+        const char * env = getenv("LLAMA_SPLIT_HC");
+        return env != nullptr && atoi(env) != 0;
+    }();
+    bool split = split_hc && model.split_mode() == LLAMA_SPLIT_MODE_TENSOR && model.n_devices() > 1 && n_tokens >= 128 && n_tokens % model.n_devices() == 0;
+    const auto hc_split = [&](ggml_tensor * t) { return split ? ggml_cont_split(ctx0, t) : t; };
+    const auto hc_join  = [&](ggml_tensor * t) { return split ? ggml_cont_join (ctx0, t) : t; };
+    res_hc = hc_split(res_hc);
+
     // make sure hc_init is in the same graph split as the first layer (-sm tensor)
     ggml_build_forward_expand(gf, res_hc);
 
     for (int il = 0; il < n_layer; ++il) {
         if ((size_t) il < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[il]) {
-            res->t_layer_inp[il] = hc_stream_mean(ctx0, res_hc);
+            res->t_layer_inp[il] = hc_stream_mean(ctx0, hc_join(res_hc));
             cb(res->t_layer_inp[il], "layer_inp", il);
             ggml_build_forward_expand(gf, res->t_layer_inp[il]);
         }
 
         if (hparams.is_ple(il)) {
-            res_hc = build_ple(inp->get_recr(), ple_emb, res_hc, il);
+            res_hc = hc_split(build_ple(inp->get_recr(), ple_emb, hc_join(res_hc), il));
         }
 
         hc_mix attn_mix = build_hc_mix(res_hc,
@@ -527,7 +538,7 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
                 model.layers[il].hc_attn_inject,
                 model.layers[il].hc_attn_down_inject,
                 il);
-        ggml_tensor * cur = attn_mix.cur;
+        ggml_tensor * cur = hc_join(attn_mix.cur);
 
         ggml_build_forward_expand(gf, cur);
 
@@ -539,6 +550,9 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
 
         if (il == n_layer - 1 && crop_before_nextn(inp_out_ids)) {
             // everything below is per token, so drop the rows that produce no output
+            attn_mix.inject = hc_join(ggml_cont(ctx0, attn_mix.inject));
+            res_hc = hc_join(res_hc);
+            split  = false;
             cur = ggml_get_rows(ctx0, cur, inp_out_ids);
             attn_mix.inject = ggml_get_rows(ctx0, attn_mix.inject, inp_out_ids);
 
@@ -547,7 +561,7 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
             res_hc = ggml_reshape_3d(ctx0, res_hc, n_embd, hc, res_hc->ne[1]);
         }
 
-        res_hc = build_hc_combine(res_hc, cur, attn_mix.inject, il);
+        res_hc = build_hc_combine(res_hc, hc_split(cur), attn_mix.inject, il);
 
         hc_mix ffn_mix = build_hc_mix(res_hc,
                 model.layers[il].hc_ffn_norm,
@@ -556,16 +570,17 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
                 model.layers[il].hc_ffn_inject,
                 model.layers[il].hc_ffn_down_inject,
                 il);
-        cur = ffn_mix.cur;
+        cur = hc_join(ffn_mix.cur);
 
         cur = build_layer_ffn(cur, il);
         cb(cur, "ffn_out", il);
 
-        res_hc = build_hc_combine(res_hc, cur, ffn_mix.inject, il);
+        res_hc = build_hc_combine(res_hc, hc_split(cur), ffn_mix.inject, il);
 
         res_hc = build_cvec(res_hc, il);
         cb(res_hc, "l_last", il);
     }
+    res_hc = hc_join(res_hc);
 
     // the MTP head reads the hc-wide residual, before the final mixer
     res->t_h_nextn = ggml_reshape_2d(ctx0, res_hc, n_embd*hc, res_hc->ne[2]);

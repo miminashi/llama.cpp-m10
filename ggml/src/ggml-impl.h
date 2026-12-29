@@ -130,6 +130,24 @@ static inline bool ggml_flash_attn_ext_bias_is_indexed(const struct ggml_tensor 
     return a->src[7] != NULL;
 }
 
+// see ggml_cont_split and ggml_cont_join
+enum ggml_cont_mode {
+    GGML_CONT_MODE_NONE  = 0,
+    GGML_CONT_MODE_SPLIT = 1,
+    GGML_CONT_MODE_JOIN  = 2,
+};
+
+// N_PARTS and PART are set by the meta backend on the tensors of each device. N_PARTS = 0: a plain copy
+enum ggml_cont_param {
+    GGML_CONT_PARAM_MODE    = 0,
+    GGML_CONT_PARAM_N_PARTS = 1,
+    GGML_CONT_PARAM_PART    = 2,
+};
+
+static inline bool ggml_cont_is_part(const struct ggml_tensor * t, enum ggml_cont_mode mode) {
+    return t->op == GGML_OP_CONT && t->op_params[GGML_CONT_PARAM_MODE] == mode && t->op_params[GGML_CONT_PARAM_N_PARTS] > 1;
+}
+
 // set by the meta backend if several devices hold the same Q/K/V heads:
 // each replica computes a part of the attention, the sum of the results over the replicas is the full result
 enum ggml_flash_attn_ext_param {

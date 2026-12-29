@@ -499,6 +499,7 @@ extern "C" {
         GGML_TENSOR_FLAG_PARAM   =  4, // ...contains trainable parameters
         GGML_TENSOR_FLAG_LOSS    =  8, // ...defines loss for numerical optimization (multiple loss tensors add up)
         GGML_TENSOR_FLAG_COMPUTE = 16, // ...must be computed
+        GGML_TENSOR_FLAG_SCATTER = 32, // ...set by the meta backend: after the reduction each device needs only its part of the last dimension
     };
 
     enum ggml_tri_type {
@@ -1457,6 +1458,16 @@ extern "C" {
 
     // make contiguous
     GGML_API struct ggml_tensor * ggml_cont(
+            struct ggml_context * ctx,
+            struct ggml_tensor  * a);
+
+    // copies of a that tell the meta backend to divide the last dimension equally between its devices, and to join the parts
+    // plain copies for one device, or if the last dimension is not a multiple of the number of devices
+    GGML_API struct ggml_tensor * ggml_cont_split(
+            struct ggml_context * ctx,
+            struct ggml_tensor  * a);
+
+    GGML_API struct ggml_tensor * ggml_cont_join(
             struct ggml_context * ctx,
             struct ggml_tensor  * a);
 

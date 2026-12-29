@@ -1428,6 +1428,50 @@ struct ggml_backend_cuda_comm_context {
 };
 
 #ifdef GGML_USE_NCCL
+// ReduceScatter (join = false) or AllGather over equal parts of the tensors, as BF16
+static bool ggml_backend_cuda_comm_part_nccl(ggml_backend_cuda_comm_context * comm_ctx, struct ggml_tensor ** tensors, const bool join) {
+    const size_t  n  = comm_ctx->backends.size();
+    const int64_t ne = ggml_nelements(tensors[0]);
+    const int64_t np = ne/n;
+
+    to_bf16_cuda_t to_bf16 = ggml_get_to_bf16_cuda(GGML_TYPE_F32);
+    to_fp32_cuda_t to_fp32 = ggml_get_to_fp32_cuda(GGML_TYPE_BF16);
+
+    ggml_cuda_pool_alloc<nv_bfloat16> tmp[GGML_CUDA_MAX_DEVICES];
+    for (size_t i = 0; i < n; ++i) {
+        ggml_backend_cuda_context * cuda_ctx = (ggml_backend_cuda_context *) comm_ctx->backends[i]->context;
+        ggml_cuda_set_device(cuda_ctx->device);
+        tmp[i].pool = &cuda_ctx->pool();
+        tmp[i].alloc(ne);
+        if (join) {
+            to_bf16((const float *) tensors[i]->data + i*np, tmp[i].get() + i*np, np, cuda_ctx->stream());
+        } else if (tensors[i]->flags & GGML_TENSOR_FLAG_COMPUTE) {
+            to_bf16(tensors[i]->data, tmp[i].get(), ne, cuda_ctx->stream());
+        } else {
+            CUDA_CHECK(cudaMemsetAsync(tmp[i].get(), 0, ne*sizeof(nv_bfloat16), cuda_ctx->stream()));
+        }
+    }
+    // in place: the part of rank i is at i*np
+    NCCL_CHECK(ncclGroupStart());
+    for (size_t i = 0; i < n; ++i) {
+        ggml_backend_cuda_context * cuda_ctx = (ggml_backend_cuda_context *) comm_ctx->backends[i]->context;
+        if (join) {
+            NCCL_CHECK(ncclAllGather(tmp[i].get() + i*np, tmp[i].get(), np, ncclBfloat16, comm_ctx->comms[i], cuda_ctx->stream()));
+        } else {
+            NCCL_CHECK(ncclReduceScatter(tmp[i].get(), tmp[i].get() + i*np, np, ncclBfloat16, ncclSum, comm_ctx->comms[i], cuda_ctx->stream()));
+        }
+    }
+    NCCL_CHECK(ncclGroupEnd());
+    for (size_t i = 0; i < n; ++i) {
+        ggml_backend_cuda_context * cuda_ctx = (ggml_backend_cuda_context *) comm_ctx->backends[i]->context;
+        ggml_cuda_set_device(cuda_ctx->device);
+        const int64_t i0 = join ? 0 : i*np;
+        to_fp32(tmp[i].get() + i0, (float *) tensors[i]->data + i0, join ? ne : np, cuda_ctx->stream());
+        CUDA_CHECK(cudaGetLastError());
+    }
+    return true;
+}
+
 // AllReduce via NCCL. Reduces as FP32 for small tensors and BF16 for large
 // tensors (bandwidth-bound), then converts back to FP32.
 static bool ggml_backend_cuda_comm_allreduce_nccl(
@@ -1465,6 +1509,13 @@ static bool ggml_backend_cuda_comm_allreduce_nccl(
         }
         NCCL_CHECK(ncclGroupEnd());
         return true;
+    }
+
+    // each device needs only its part of the sum, or gives its part of the result
+    const bool scatter = tensors[0]->flags & GGML_TENSOR_FLAG_SCATTER;
+    const bool join    = ggml_cont_is_part(tensors[0], GGML_CONT_MODE_JOIN);
+    if ((scatter || join) && n_ranks == n_backends && ne % n_ranks == 0) {
+        return ggml_backend_cuda_comm_part_nccl(comm_ctx, tensors, join);
     }
 
     // For large tensors it's faster to compress them to BF16 for the reduction:
@@ -2720,6 +2771,21 @@ static void ggml_cuda_op_mul_mat_scale(ggml_backend_cuda_context & ctx, ggml_ten
     CUDA_CHECK(cudaGetLastError());
 }
 
+// split: copy the part of this device out of src, join: copy src to the part of this device in dst, zero for the other parts
+static void ggml_cuda_cont_part(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const ggml_tensor * src  = dst->src[0];
+    const bool          join = ggml_cont_is_part(dst, GGML_CONT_MODE_JOIN);
+    const size_t        size = ggml_nbytes(join ? src : dst);
+    const size_t        offs = size*ggml_get_op_params_i32(dst, GGML_CONT_PARAM_PART);
+    GGML_ASSERT(ggml_is_contiguous(src) && ggml_is_contiguous(dst) && src->type == dst->type);
+
+    if (join) {
+        CUDA_CHECK(cudaMemsetAsync(dst->data, 0, ggml_nbytes(dst), ctx.stream()));
+    }
+    CUDA_CHECK(cudaMemcpyAsync((char *) dst->data + (join ? offs : 0), (const char *) src->data + (join ? 0 : offs), size,
+            cudaMemcpyDeviceToDevice, ctx.stream()));
+}
+
 static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct ggml_tensor * dst) {
     switch (dst->op) {
         case GGML_OP_ARGMAX:
@@ -2753,6 +2819,10 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
             ggml_cuda_cpy(ctx, dst->src[0], dst->src[1]);
             break;
         case GGML_OP_CONT:
+            if (ggml_cont_is_part(dst, GGML_CONT_MODE_SPLIT) || ggml_cont_is_part(dst, GGML_CONT_MODE_JOIN)) {
+                ggml_cuda_cont_part(ctx, dst);
+                break;
+            }
             ggml_cuda_dup(ctx, dst);
             break;
         case GGML_OP_ADD:
