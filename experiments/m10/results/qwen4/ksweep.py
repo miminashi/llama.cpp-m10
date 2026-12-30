@@ -6,7 +6,7 @@ def q(p,k,n):
     r=json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8099/completion",json.dumps(d).encode(),{"Content-Type":"application/json"}),timeout=1800)); return r["timings"]
 ks=[int(x) for x in sys.argv[2].split(",")]
 for f in sys.argv[3:]:
-    p=open(f).read(); q(p,2,16); R={k:[] for k in ks}
+    p=open(f).read(); t=q(p,2,16); print(f.split("/")[-1],"first prompt_n",t["prompt_n"],"prompt %.1f t/s"%t["prompt_per_second"],flush=True); R={k:[] for k in ks}
     for r in range(int(sys.argv[1])):
         for k in (ks if r%2==0 else ks[::-1]):
             t=q(p,k,512); R[k].append(t); dn=t.get("draft_n",0); da=t.get("draft_n_accepted",0)

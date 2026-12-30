@@ -1,6 +1,6 @@
 # M10 最適化実験の状態
 
-- status: paused (2026-12-30 ユーザの指示で中断、「Qwen4 のゴール」の途中。上限は実稼働 72 h)
+- status: running (2026-12-30 16:00 にユーザの指示で再開、「Qwen4 のゴール」の途中。上限は実稼働 72 h)
 - current_base: mmv-nodp4a-ids (m10-opt)
 - 基準ビルド: ~/llama.cpp-m10-base0/build-nccl (483dccd92、同じビルドオプション、12-24 作成)。全 op eval: ~/tbo/run.sh (final=GPU 12、base=GPU 13)
 - 再開後の次の作業 (2026-12-30、branch m10/q4-indexer-few、m10-opt には未マージ): (1) results/qwen4/server/chain26.sh をサーバの ~/q4/g に置いて流す (行リストの順位計算 1 回化の commit のビルド、op テスト、単体の速度、KLD、32k と 64k の生成)。ソースは同期済み、未ビルド。chain24.out が残っていることが条件 (2) 32k と 64k の文章の基準を測る (3) 文脈なしの生成 1.20 -> 1.25 倍。候補は HC の行列積 (1 周で約 17 ms)、下書き (約 13 ms) (4) 効果のない LLAMA_SPLIT_HC を外して m10-opt にマージ (5) 最終計測とレポート
