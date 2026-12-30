@@ -3768,22 +3768,6 @@ struct ggml_tensor * ggml_cont(
     return ggml_cont_impl(ctx, a);
 }
 
-struct ggml_tensor * ggml_cont_split(
-        struct ggml_context * ctx,
-        struct ggml_tensor * a) {
-    struct ggml_tensor * result = ggml_cont_impl(ctx, a);
-    ggml_set_op_params_i32(result, GGML_CONT_PARAM_MODE, GGML_CONT_MODE_SPLIT);
-    return result;
-}
-
-struct ggml_tensor * ggml_cont_join(
-        struct ggml_context * ctx,
-        struct ggml_tensor * a) {
-    struct ggml_tensor * result = ggml_cont_impl(ctx, a);
-    ggml_set_op_params_i32(result, GGML_CONT_PARAM_MODE, GGML_CONT_MODE_JOIN);
-    return result;
-}
-
 // make contiguous, with new shape
 GGML_API struct ggml_tensor * ggml_cont_1d(
         struct ggml_context * ctx,

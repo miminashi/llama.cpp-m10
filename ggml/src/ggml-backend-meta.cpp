@@ -1104,25 +1104,6 @@ static struct ggml_backend_meta_split_state ggml_backend_meta_get_split_state(
             return single_dev_ss;
         }
 
-        if (tensor->op == GGML_OP_CONT) {
-            const int32_t mode = ggml_get_op_params_i32(tensor, GGML_CONT_PARAM_MODE);
-            const int     axis = ggml_n_dims(tensor) - 1;
-            if (mode == GGML_CONT_MODE_SPLIT && src_ss[0].axis == GGML_BACKEND_SPLIT_AXIS_MIRRORED && axis > 0 && tensor->ne[axis] % n_bufs == 0) {
-                ggml_backend_meta_split_state ret = {ggml_backend_meta_split_axis(axis), {0}, {1}, 1};
-                for (size_t j = 0; j < n_bufs; j++) {
-                    ret.ne[j] = tensor->ne[axis]/n_bufs;
-                }
-                return ret;
-            }
-            if (mode == GGML_CONT_MODE_JOIN && src_ss[0].axis >= 0 && src_ss[0].axis < GGML_MAX_DIMS) {
-                GGML_ASSERT(src_ss[0].axis == axis && src_ss[0].n_segments == 1 && src_ss[0].nr[0] == 1);
-                for (size_t j = 0; j < n_bufs; j++) {
-                    GGML_ASSERT(src_ss[0].ne[j]*(int64_t) n_bufs == tensor->ne[axis]);
-                }
-                return {assume_sync ? GGML_BACKEND_SPLIT_AXIS_MIRRORED : GGML_BACKEND_SPLIT_AXIS_PARTIAL, {0}, {1}, 1};
-            }
-        }
-
         ggml_backend_meta_split_state split_state;
         switch (tensor->op) {
             case GGML_OP_NONE: {
@@ -1597,22 +1578,6 @@ static enum ggml_status ggml_backend_meta_buffer_init_tensor_impl(ggml_backend_m
         for (size_t j = 0; j < n_simple_bufs; j++) {
             if (split_state.ne[j] == 0) {
                 simple_tensors[j]->flags &= ~GGML_TENSOR_FLAG_COMPUTE;
-            }
-        }
-    }
-
-    if (tensor->op == GGML_OP_CONT && ggml_get_op_params_i32(tensor, GGML_CONT_PARAM_MODE) != GGML_CONT_MODE_NONE) {
-        const bool split = ggml_get_op_params_i32(tensor, GGML_CONT_PARAM_MODE) == GGML_CONT_MODE_SPLIT;
-        const int  axis  = split ? split_state.axis : ggml_backend_meta_get_split_state(tensor->src[0], /*assume_sync =*/ true).axis;
-        if (axis >= 0 && axis < GGML_MAX_DIMS) {
-            for (size_t j = 0; j < n_simple_bufs; j++) {
-                const ggml_backend_dev_t dev = simple_tensors[j]->buffer ? ggml_backend_buft_get_device(ggml_backend_buffer_get_type(simple_tensors[j]->buffer)) : nullptr;
-                const std::string reg_name = dev ? ggml_backend_reg_name(ggml_backend_dev_backend_reg(dev)) : "";
-                if (dev && reg_name != "CUDA" && reg_name != "ROCm" && reg_name != "MUSA") {
-                    GGML_ABORT("%s: ggml_cont_split is not supported by backend %s", __func__, reg_name.c_str());
-                }
-                ggml_set_op_params_i32(simple_tensors[j], GGML_CONT_PARAM_N_PARTS, int32_t(n_simple_bufs));
-                ggml_set_op_params_i32(simple_tensors[j], GGML_CONT_PARAM_PART,    int32_t(j));
             }
         }
     }
@@ -2786,20 +2751,6 @@ static enum ggml_status ggml_backend_meta_graph_compute(ggml_backend_t backend, 
                 }
 
                 i = i_delayed;
-
-                // the only user takes its part of the sum: each device needs only this part
-                if (ggml_node_get_use_count(cgraph, i) == 1 && (cgraph->nodes[i]->flags & GGML_TENSOR_FLAG_OUTPUT) == 0) {
-                    for (int k = i + 1; k < std::min(i + 16, cgraph->n_nodes); k++) {
-                        const ggml_tensor * next = cgraph->nodes[k];
-                        if (next->src[0] == cgraph->nodes[i] && ggml_backend_buffer_is_meta(next->buffer) &&
-                                ggml_cont_is_part(ggml_backend_meta_buffer_simple_tensor(next, 0), GGML_CONT_MODE_SPLIT)) {
-                            for (size_t j = 0; j < n_backends; j++) {
-                                backend_ctx->backend_configs[j].nodes[i]->flags |= GGML_TENSOR_FLAG_SCATTER;
-                            }
-                            break;
-                        }
-                    }
-                }
 
                 for (size_t j = 0; j < n_backends; j++) {
                     auto & bcj = backend_ctx->backend_configs[j];
