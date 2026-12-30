@@ -667,6 +667,8 @@ llama_context::~llama_context() {
     // wait for any pending asynchronous copies into the output buffers before they are freed
     synchronize();
 
+    graph_slots_clear();
+
     // the MoE cache reads its counters from the devices
     moe_cache.reset();
 
@@ -842,8 +844,7 @@ void llama_context::sched_reserve() {
 
     gf_res_prev_active = nullptr;
 
-    graph_slot_reset();
-    graph_slots.clear();
+    graph_slots_clear();
 
     gf_res_reserve->set_max_nodes(max_nodes);
     gf_res_reserve->reset();
@@ -1888,6 +1889,14 @@ void llama_context::graph_slot_reset() {
     std::swap(gf_res_prev_active, graph_slot_cur->gf_res_prev_active);
     graph_slot_cur = nullptr;
     ggml_backend_meta_graph_slot_select(0);
+}
+
+void llama_context::graph_slots_clear() {
+    graph_slot_reset();
+    for (auto & [_, slot] : graph_slots) {
+        ggml_backend_meta_graph_slot_free(slot.id);
+    }
+    graph_slots.clear();
 }
 
 void llama_context::graph_slot_select(uint32_t n_tokens, bool has_outputs) {

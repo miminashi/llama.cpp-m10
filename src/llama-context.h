@@ -295,6 +295,7 @@ private:
     // make the scheduler and the previous graphs of the slot for this batch shape current, or the main ones if it has no slot
     void graph_slot_select(uint32_t n_tokens, bool has_outputs);
     void graph_slot_reset();
+    void graph_slots_clear();
 
     llm_graph_params graph_params(
                         llm_graph_result * res,

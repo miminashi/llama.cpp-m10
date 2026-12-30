@@ -6,7 +6,6 @@
 #include "ggml-cpp.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -14,6 +13,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <tuple>
@@ -422,9 +422,23 @@ struct ggml_backend_meta_simple_tensor_container {
 
 static thread_local int ggml_backend_meta_graph_slot = 0;
 
+static std::mutex       ggml_backend_meta_graph_slot_mutex;
+static std::vector<int> ggml_backend_meta_graph_slots_free;
+static int              ggml_backend_meta_graph_slot_max = 0;
+
 int ggml_backend_meta_graph_slot_new(void) {
-    static std::atomic<int> n_slots = 0;
-    return ++n_slots;
+    std::lock_guard<std::mutex> lock(ggml_backend_meta_graph_slot_mutex);
+    if (ggml_backend_meta_graph_slots_free.empty()) {
+        return ++ggml_backend_meta_graph_slot_max;
+    }
+    const int slot = ggml_backend_meta_graph_slots_free.back();
+    ggml_backend_meta_graph_slots_free.pop_back();
+    return slot;
+}
+
+void ggml_backend_meta_graph_slot_free(int slot) {
+    std::lock_guard<std::mutex> lock(ggml_backend_meta_graph_slot_mutex);
+    ggml_backend_meta_graph_slots_free.push_back(slot);
 }
 
 void ggml_backend_meta_graph_slot_select(int slot) {

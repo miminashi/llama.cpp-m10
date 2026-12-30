@@ -1668,13 +1668,13 @@ static __inline__ void ggml_cuda_kernel_launch(Kernel kernel, const ggml_cuda_ke
     CUDA_CHECK(cudaGetLastError());
 }
 
-// MUL_MAT_ID on a device that holds a slice of the experts (see GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT):
-// returns the ids mapped to the local experts in tmp (backed by buf), -1 for the experts of other devices.
-// Otherwise returns mm->src[2].
 // expert copies (GGML_MUL_MAT_ID_PARAM_EXPERT_RING) and a few tokens: the slots shared evenly between the devices, as local expert ids
 // of src0 with its copies, -1 for the slots of the other devices. ne[0] of ids per token, contiguous. nullptr if not applicable.
 // All MUL_MAT_ID with the same ids must use it, the down projection reads the rows that the up and gate projections computed.
 const int32_t * ggml_cuda_mmid_ring_ids(ggml_backend_cuda_context & ctx, const ggml_tensor * mm);
 
+// MUL_MAT_ID on a device that holds a slice of the experts (see GGML_MUL_MAT_ID_PARAM_EXPERT_SPLIT):
+// returns the ids mapped to the local experts in tmp (backed by buf), -1 for the experts of other devices.
+// Otherwise returns mm->src[2].
 const ggml_tensor * ggml_cuda_mmid_local_ids(
         ggml_backend_cuda_context & ctx, const ggml_tensor * mm, ggml_cuda_pool_alloc<int32_t> & buf, ggml_tensor & tmp);
