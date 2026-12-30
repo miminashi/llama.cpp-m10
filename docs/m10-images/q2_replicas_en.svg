@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans','Segoe UI',Arial,sans-serif" role="img"><title>K/V replicas and shared row lists</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/>
+<text x="20" y="30" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">Before: there are 2 K/V heads, so only 2 GPUs work on attention</text>
+<text x="20" y="150" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">After: 4 GPUs hold a copy of each head and share the work</text>
+<rect x="20" y="46" width="92" height="58" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="66" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 0</text>
+<text x="66" y="84" font-size="12" fill="#1d2430" text-anchor="middle">head 0</text>
+<rect x="20" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="66" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 0</text>
+<text x="66" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 0</text>
+<text x="66" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 1 of 4</text>
+<rect x="121" y="46" width="92" height="58" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="167" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1</text>
+<text x="167" y="84" font-size="12" fill="#1d2430" text-anchor="middle">head 1</text>
+<rect x="121" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="167" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1</text>
+<text x="167" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 1</text>
+<text x="167" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 1 of 4</text>
+<rect x="222" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="268" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2</text>
+<text x="268" y="84" font-size="12" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="222" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="268" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2</text>
+<text x="268" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 0</text>
+<text x="268" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 2 of 4</text>
+<rect x="323" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="369" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3</text>
+<text x="369" y="84" font-size="12" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="323" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="369" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3</text>
+<text x="369" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 1</text>
+<text x="369" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 2 of 4</text>
+<rect x="424" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="470" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4</text>
+<text x="470" y="84" font-size="12" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="424" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="470" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4</text>
+<text x="470" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 0</text>
+<text x="470" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 3 of 4</text>
+<rect x="525" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="571" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5</text>
+<text x="571" y="84" font-size="12" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="525" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="571" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5</text>
+<text x="571" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 1</text>
+<text x="571" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 3 of 4</text>
+<rect x="626" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="672" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6</text>
+<text x="672" y="84" font-size="12" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="626" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="672" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6</text>
+<text x="672" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 0</text>
+<text x="672" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 4 of 4</text>
+<rect x="727" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="773" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7</text>
+<text x="773" y="84" font-size="12" fill="#59626f" text-anchor="middle">idle</text>
+<rect x="727" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="773" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7</text>
+<text x="773" y="204" font-size="11" fill="#1d2430" text-anchor="middle">copy of head 1</text>
+<text x="773" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">part 4 of 4</text>
+<text x="20" y="124" font-size="12" fill="#59626f" text-anchor="start">The other GPUs only wait for the result</text>
+<text x="20" y="262" font-size="12" fill="#59626f" text-anchor="start">Tokens of a prompt form groups of 8, and each copy computes a quarter of the groups.</text>
+<text x="20" y="282" font-size="12" fill="#59626f" text-anchor="start">Rows of other parts are zero and the sum over the GPUs gives the result. GPU numbers are positions in the set of 8</text></svg>
