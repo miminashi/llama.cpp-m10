@@ -1,0 +1,31 @@
+code_0.txt first prompt_n 51 prompt 22.0 t/s
+code_0.txt K 6 prompt_n 4 gen 19.08 draft 952 acc 0.3697 rounds 160 ms/round 167.4
+== code_0.txt K6 19.08
+== A=0
+draft 2: n 163 median 5.21 p10 4.97 p90 5.44 ms
+draft 3: n 163 median 3.07 p10 3.03 p90 3.14 ms
+draft 4: n 163 median 3.02 p10 2.99 p90 3.07 ms
+draft 5: n 163 median 3.01 p10 2.98 p90 3.06 ms
+draft 6: n 163 median 3.01 p10 2.98 p90 3.04 ms
+2934
+code_0.txt first prompt_n 51 prompt 25.3 t/s
+code_0.txt K 6 prompt_n 4 gen 18.36 draft 952 acc 0.3697 rounds 160 ms/round 174.0
+== code_0.txt K6 18.36
+== LLAMA_GRAPH_REUSE_DISABLE=1
+draft 2: n 163 median 5.08 p10 4.99 p90 5.24 ms
+draft 3: n 163 median 6.09 p10 6.02 p90 6.35 ms
+draft 4: n 163 median 4.23 p10 4.20 p90 4.38 ms
+draft 5: n 163 median 5.33 p10 5.27 p90 5.52 ms
+draft 6: n 163 median 4.18 p10 4.15 p90 4.28 ms
+2934
+code_0.txt first prompt_n 51 prompt 25.8 t/s
+code_0.txt K 6 prompt_n 4 gen 23.32 draft 952 acc 0.3697 rounds 160 ms/round 136.9
+== code_0.txt K6 23.32
+== GGML_CUDA_DISABLE_GRAPHS=1
+draft 2: n 163 median 6.25 p10 6.18 p90 6.47 ms
+draft 3: n 163 median 4.38 p10 4.33 p90 4.48 ms
+draft 4: n 163 median 4.34 p10 4.30 p90 4.44 ms
+draft 5: n 163 median 4.33 p10 4.28 p90 4.40 ms
+draft 6: n 163 median 4.33 p10 4.28 p90 4.43 ms
+2934
+CHAIN_DONE

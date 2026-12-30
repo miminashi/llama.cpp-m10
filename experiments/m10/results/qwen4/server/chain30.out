@@ -1,0 +1,15 @@
+old r=1 code 32 n 32451 pp 243.2 gen 512 30.52 acc 0.5646 limit
+   max 61C
+old r=1 mem 7725 MiB
+new r=1 code 32 n 32451 pp 242.7 gen 512 31.17 acc 0.5646 limit
+   max 62C
+new r=1 mem 7725 MiB
+old r=2 code 32 n 32451 pp 243.0 gen 512 30.63 acc 0.5646 limit
+   max 63C
+old r=2 mem 7725 MiB
+new r=2 code 32 n 32451 pp 242.6 gen 512 31.17 acc 0.5646 limit
+   max 63C
+new r=2 mem 7725 MiB
+BENCH_DONE
+CHAIN_DONE
+Terminated
