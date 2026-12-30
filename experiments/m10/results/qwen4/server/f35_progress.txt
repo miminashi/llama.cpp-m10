@@ -1,0 +1,75 @@
+base r=1 code 0 n 51 pp 20.4 gen 512 26.51 acc 0.7711 limit
+   max 56C
+base r=1 prose 0 n 43 pp 44.7 gen 512 23.03 acc 0.6026 limit
+   max 56C
+base r=1 code 32 n 32451 pp 155.3 gen 512 20.59 acc 0.6074 limit
+   max 62C
+base r=1 prose 32 n 32446 pp 156.2 gen 512 22.87 acc 0.7167 limit
+   max 63C
+base r=1 code 64 n 65251 pp 114.9 gen 512 18.21 acc 0.7525 limit
+   max 69C
+base r=1 prose 64 n 65246 pp 114.9 gen 512 19.9 acc 0.8784 limit
+   max 69C
+base r=1 mem 6505 MiB
+new r=1 code 0 n 51 pp 25.1 gen 512 42.87 acc 0.7904 limit
+   max 59C
+new r=1 prose 0 n 43 pp 44.5 gen 512 37.94 acc 0.6061 limit
+   max 59C
+new r=1 code 32 n 32451 pp 246.5 gen 512 34.5 acc 0.5602 limit
+   max 63C
+new r=1 prose 32 n 32446 pp 247.6 gen 512 39.14 acc 0.7518 limit
+   max 63C
+new r=1 code 64 n 65251 pp 232.4 gen 512 36.66 acc 0.6751 limit
+   max 66C
+new r=1 prose 64 n 65246 pp 233.5 gen 512 41.96 acc 0.8377 limit
+   max 65C
+new r=1 mem 7741 MiB
+base r=2 code 0 n 51 pp 20.2 gen 512 33.22 acc 0.7711 limit
+   max 58C
+base r=2 prose 0 n 43 pp 46.7 gen 512 29.39 acc 0.6026 limit
+   max 58C
+base r=2 code 32 n 32451 pp 155.8 gen 512 20.56 acc 0.6074 limit
+   max 63C
+base r=2 prose 32 n 32446 pp 156.2 gen 512 22.79 acc 0.7167 limit
+   max 63C
+base r=2 code 64 n 65251 pp 114.8 gen 512 18.21 acc 0.7525 limit
+   max 70C
+base r=2 prose 64 n 65246 pp 114.9 gen 512 19.89 acc 0.8784 limit
+   max 69C
+base r=2 mem 6505 MiB
+new r=2 code 0 n 51 pp 24.1 gen 512 42.42 acc 0.7904 limit
+   max 59C
+new r=2 prose 0 n 43 pp 42.0 gen 512 37.57 acc 0.6061 limit
+   max 58C
+new r=2 code 32 n 32451 pp 245.8 gen 512 34.4 acc 0.5602 limit
+   max 64C
+new r=2 prose 32 n 32446 pp 247.8 gen 512 38.81 acc 0.7518 limit
+   max 64C
+new r=2 code 64 n 65251 pp 232.5 gen 512 36.75 acc 0.6751 limit
+   max 66C
+new r=2 prose 64 n 65246 pp 233.5 gen 512 41.64 acc 0.8377 limit
+   max 65C
+new r=2 mem 7740 MiB
+base r=3 code 0 n 51 pp 20.3 gen 512 33.33 acc 0.7711 limit
+   max 58C
+base r=3 prose 0 n 43 pp 48.0 gen 512 29.42 acc 0.6026 limit
+   max 58C
+base r=3 code 32 n 32451 pp 155.8 gen 512 20.62 acc 0.6074 limit
+   max 62C
+base r=3 prose 32 n 32446 pp 156.3 gen 512 22.8 acc 0.7167 limit
+   max 62C
+base r=3 code 64 n 65251 pp 114.9 gen 512 18.25 acc 0.7525 limit
+   max 70C
+base r=3 prose 64 n 65246 pp 114.9 gen 512 19.83 acc 0.8784 limit
+   max 69C
+base r=3 mem 6505 MiB
+new r=3 code 0 n 51 pp 24.8 gen 512 42.76 acc 0.7904 limit
+   max 59C
+new r=3 prose 0 n 43 pp 44.5 gen 512 37.84 acc 0.6061 limit
+   max 59C
+new r=3 code 32 n 32451 pp 246.3 gen 512 34.5 acc 0.5602 limit
+   max 64C
+new r=3 prose 32 n 32446 pp 247.5 gen 512 38.91 acc 0.7518 limit
+   max 65C
+new r=3 code 64 n 65251 pp 232.4 gen 512 36.74 acc 0.6751 limit
+   max 66C
