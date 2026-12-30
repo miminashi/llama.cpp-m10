@@ -1,6 +1,8 @@
-import sys, itertools, math
-S = ['base_512', 'base_1024', 'new_512', 'new_1024']
-D = {s: [tuple(map(int, l.split())) for k in ('code', 'prose') for l in open(f'{sys.argv[1]}/{k}_{s}.txt')] for s in S}
+# usage: forced_cmp.py DIR [code] [prose] ; compares the settings that have all of the given texts
+import sys, itertools, math, os
+K = sys.argv[2:] or ['code', 'prose']
+S = [s for s in ('base_512', 'base_1024', 'new_512', 'new_1024') if all(os.path.exists(f'{sys.argv[1]}/{k}_{s}.txt') for k in K)]
+D = {s: [tuple(map(int, l.split())) for k in K for l in open(f'{sys.argv[1]}/{k}_{s}.txt')] for s in S}
 # p d1 d2 best t1 t2 ; hits: d1 = text, d1 = the target's choice, both drafts = text
 H = {'d1=text': lambda r: r[1] == r[4], 'd1=target': lambda r: r[1] == r[3], 'd1d2=text': lambda r: r[1] == r[4] and r[2] == r[5]}
 for s in S: print(s, len(D[s]), ' '.join(f'{n} {100*sum(map(h, D[s]))/len(D[s]):.2f}' for n, h in H.items()))
