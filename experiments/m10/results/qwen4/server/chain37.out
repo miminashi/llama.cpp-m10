@@ -1,0 +1,18 @@
+environment: line 1: 1545236 Aborted                 CUDA_VISIBLE_DEVICES=$g LD_LIBRARY_PATH=$b/build-nccl/bin timeout 1800 $b/build-nccl/bin/test-backend-ops test -b CUDA0 "${a[@]}" > fu_$n/$t.txt 2>&1
+environment: line 1: 1545882 Aborted                 CUDA_VISIBLE_DEVICES=$g LD_LIBRARY_PATH=$b/build-nccl/bin timeout 1800 $b/build-nccl/bin/test-backend-ops test -b CUDA0 "${a[@]}" > fu_$n/$t.txt 2>&1
+opb files 129 cases OK 16837 FAIL 0 | no such case: 17 ADD_REL_POS CUSTOM FLASH_ATTN_BACK GET_REL_POS GLU IM2COL_BACK MAP_CUSTOM1 MAP_CUSTOM2 MAP_CUSTOM3 PERMUTE POOL_2D_BACK RESHAPE TRANSPOSE UNARY VIEW WIN_PART WIN_UNPART | all unsupported: SIGMOID_BACK | stopped early: ('MUL_MAT', 508)
+opn files 129 cases OK 16991 FAIL 0 | no such case: 17 ADD_REL_POS CUSTOM FLASH_ATTN_BACK GET_REL_POS GLU IM2COL_BACK MAP_CUSTOM1 MAP_CUSTOM2 MAP_CUSTOM3 PERMUTE POOL_2D_BACK RESHAPE TRANSPOSE UNARY VIEW WIN_PART WIN_UNPART | all unsupported: SIGMOID_BACK | stopped early: ('MUL_MAT', 508)
+  differs FLASH_ATTN_EXT (4574, 0) (4594, 0)
+  differs LIGHTNING_INDEXER (264, 0) (290, 0)
+  differs MUL_MAT_ID (1684, 0) (1792, 0)
+mmc_base files 25 cases OK 2506 FAIL 0 | no such case: 1 iq3_xs | all unsupported: tq1_0 tq2_0 | stopped early: ('q6_K', 61)
+mmc_new files 25 cases OK 2506 FAIL 0 | no such case: 1 iq3_xs | all unsupported: tq1_0 tq2_0 | stopped early: ('q6_K', 61)
+fu_base files 59 cases OK 4734 FAIL 0 | no such case: 5 FALCON INTEGER LLAMA REAL TEXT | all unsupported: MUL_MAT_ID_PREC_SRC1_BF16 MUL_MAT_ID_PREC_SRC1_F32 | stopped early: ('type_nvfp4', 14)
+fu_new files 59 cases OK 4751 FAIL 0 | no such case: 5 FALCON INTEGER LLAMA REAL TEXT | all unsupported: MUL_MAT_ID_PREC_SRC1_BF16 MUL_MAT_ID_PREC_SRC1_F32 | stopped early: ('type_nvfp4', 14)
+  differs MUL_MAT_FUSION (2027, 0) (2029, 0)
+  differs MUL_MAT_SAME_INPUT (20, 0) (35, 0)
+new r=1 code 128 n 130497 pp 207.6 gen 512 38.72 acc 0.8835 limit
+   max 71C
+new r=1 mem 7706 MiB
+BENCH_DONE
+CHAIN_DONE

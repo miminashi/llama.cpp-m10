@@ -1,0 +1,12 @@
+kld base ub 3 rc=0 max 64C Mean PPL(Q) : 5.247845 ± 0.140523 Mean PPL(base) : 5.238243 ± 0.139753 Mean ln(PPL(Q)/PPL(base)) : 0.001831 ± 0.001611 Mean PPL(Q)/PPL(base) : 1.001833 ± 0.001614 Mean PPL(Q)-PPL(base) : 0.009602 ± 0.008467 Mean KLD: 0.005618 ± 0.000201 Maximum KLD: 0.561788 Mean Δp: -0.003 ± 0.023 % Maximum Δp: 34.195%
+kld new ub 3 rc=0 max 66C Mean PPL(Q) : 5.250064 ± 0.140651 Mean PPL(base) : 5.238243 ± 0.139753 Mean ln(PPL(Q)/PPL(base)) : 0.002254 ± 0.001553 Mean PPL(Q)/PPL(base) : 1.002257 ± 0.001557 Mean PPL(Q)-PPL(base) : 0.011821 ± 0.008173 Mean KLD: 0.004898 ± 0.000183 Maximum KLD: 0.420484 Mean Δp: 0.008 ± 0.021 % Maximum Δp: 22.136%
+kld new ub 1 rc=0 max 70C Mean PPL(Q) : 5.256855 ± 0.140786 Mean PPL(base) : 5.238243 ± 0.139753 Mean ln(PPL(Q)/PPL(base)) : 0.003547 ± 0.001513 Mean PPL(Q)/PPL(base) : 1.003553 ± 0.001519 Mean PPL(Q)-PPL(base) : 0.018612 ± 0.007990 Mean KLD: 0.004923 ± 0.000183 Maximum KLD: 0.527000 Mean Δp: -0.033 ± 0.021 % Maximum Δp: 22.187%
+acc new_noslot rc=0 max 68C
+  n 12 this 0.7201 base 0.7483 new 0.7201; same counts as base 0 as new 12
+acc new_repeat rc=0 max 68C
+  n 12 this 0.7201 base 0.7483 new 0.7201; same counts as base 0 as new 12
+acc new_ub512 rc=0 max 75C
+  n 48 this 0.7268 base 0.7291 new 0.7116; same counts as base 2 as new 1
+acc base_ub1024 rc=0 max 78C
+  n 48 this 0.7357 base 0.7291 new 0.7116; same counts as base 2 as new 3
+CHAIN_DONE
