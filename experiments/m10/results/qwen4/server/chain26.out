@@ -1,0 +1,29 @@
+BUILD rc=0
+  ggml_internal_top_k_rows(type_res=i32,n_kv=32768,n_blk=4,n_pick=8192,n_top=512,n_extra=3,score=1,nb=1,ns=1,n_pad=253,n_group=1):             40960 runs -    25.09 us/run -       29 kB/run -  
+  ggml_internal_top_k_rows(type_res=i32,n_kv=32768,n_blk=4,n_pick=8192,n_top=512,n_extra=3,score=1,nb=3,ns=1,n_pad=253,n_group=1):             40960 runs -    30.03 us/run -       87 kB/run -  
+  ggml_internal_top_k_rows(type_res=f16,n_kv=32768,n_blk=4,n_pick=8192,n_top=512,n_extra=3,score=1,nb=1,ns=1,n_pad=253,n_group=1):             49152 runs -    23.70 us/run -       24 kB/run -  
+  ggml_internal_top_k_rows(type_res=f16,n_kv=32768,n_blk=4,n_pick=8192,n_top=512,n_extra=3,score=1,nb=3,ns=1,n_pad=253,n_group=1):             40960 runs -    30.04 us/run -       73 kB/run -  
+op test: OK FAIL 0 OK 59
+ctx 512 rc=0 max 47C Mean PPL(Q) : 6.488069 ± 0.169248 Mean PPL(base) : 6.508997 ± 0.169558 Mean ln(PPL(Q)/PPL(base)) : -0.003220 ± 0.002460 Mean PPL(Q)/PPL(base) : 0.996785 ± 0.002452 Mean PPL(Q)-PPL(base) : -0.020928 ± 0.015986 Mean KLD: 0.017516 ± 0.000635 Maximum KLD: 2.318052 Mean Δp: 0.019 ± 0.038 % Maximum Δp: 61.921%
+ctx 8192 rc=0 max 56C Mean PPL(Q) : 5.265072 ± 0.140991 Mean PPL(base) : 5.238243 ± 0.139753 Mean ln(PPL(Q)/PPL(base)) : 0.005109 ± 0.002109 Mean PPL(Q)/PPL(base) : 1.005122 ± 0.002120 Mean PPL(Q)-PPL(base) : 0.026829 ± 0.011131 Mean KLD: 0.011321 ± 0.000384 Maximum KLD: 1.127198 Mean Δp: -0.064 ± 0.033 % Maximum Δp: 52.533%
+code_32.txt first prompt_n 32451 prompt 173.8 t/s
+code_32.txt K 2 prompt_n 4 gen 20.96 draft 480 acc 0.5646 rounds 241 ms/round 101.2
+code_32.txt K 2 prompt_n 4 gen 31.77 draft 480 acc 0.5646 rounds 241 ms/round 66.7
+code_32.txt K 2 prompt_n 4 gen 31.89 draft 480 acc 0.5646 rounds 241 ms/round 66.5
+== code_32.txt K2 28.20
+prose_32.txt first prompt_n 32446 prompt 197.2 t/s
+prose_32.txt K 2 prompt_n 4 gen 25.01 draft 407 acc 0.7518 rounds 206 ms/round 99.2
+prose_32.txt K 2 prompt_n 4 gen 36.29 draft 407 acc 0.7518 rounds 206 ms/round 68.4
+prose_32.txt K 2 prompt_n 4 gen 35.78 draft 407 acc 0.7518 rounds 206 ms/round 69.3
+== prose_32.txt K2 32.36
+code_64.txt first prompt_n 65251 prompt 210.2 t/s
+code_64.txt K 2 prompt_n 4 gen 24.88 draft 436 acc 0.6697 rounds 220 ms/round 93.4
+code_64.txt K 2 prompt_n 4 gen 34.07 draft 436 acc 0.6697 rounds 220 ms/round 68.2
+code_64.txt K 2 prompt_n 4 gen 34.10 draft 436 acc 0.6697 rounds 220 ms/round 68.1
+== code_64.txt K2 31.02
+prose_64.txt first prompt_n 65246 prompt 180.0 t/s
+prose_64.txt K 2 prompt_n 4 gen 31.02 draft 382 acc 0.8377 rounds 192 ms/round 85.8
+prose_64.txt K 2 prompt_n 4 gen 39.01 draft 382 acc 0.8377 rounds 192 ms/round 68.2
+prose_64.txt K 2 prompt_n 4 gen 38.97 draft 382 acc 0.8377 rounds 192 ms/round 68.3
+== prose_64.txt K2 36.33
+CHAIN_DONE
