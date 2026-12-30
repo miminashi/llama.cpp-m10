@@ -1,0 +1,66 @@
+BUILD rc=0
+### LLAMA_GRAPH_SLOTS=1
+code_0.txt 25.8 t/s
+code_0.txt gen 44.41 draft 396 acc 0.7904 rounds 199 ms/round 57.8
+code_0.txt gen 44.78 draft 396 acc 0.7904 rounds 199 ms/round 57.3
+code_0.txt gen 44.76 draft 396 acc 0.7904 rounds 199 ms/round 57.4
+==
+prose_0.txt 46.9 t/s
+prose_0.txt gen 38.37 draft 462 acc 0.6061 rounds 232 ms/round 57.4
+prose_0.txt gen 38.48 draft 462 acc 0.6061 rounds 232 ms/round 57.2
+prose_0.txt gen 38.53 draft 462 acc 0.6061 rounds 232 ms/round 57.2
+==
+7602
+draft 2: n 1298 median 3.13 p10 3.09 p90 3.18 ms
+0.00.991.941 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+0.15.457.583 D set_abort_callback: call
+0.17.075.642 D set_abort_callback: call
+### LLAMA_GRAPH_SLOTS=0
+code_0.txt 26.1 t/s
+code_0.txt gen 40.42 draft 396 acc 0.7904 rounds 199 ms/round 63.5
+code_0.txt gen 40.43 draft 396 acc 0.7904 rounds 199 ms/round 63.5
+code_0.txt gen 40.49 draft 396 acc 0.7904 rounds 199 ms/round 63.4
+==
+prose_0.txt 46.4 t/s
+prose_0.txt gen 34.38 draft 462 acc 0.6061 rounds 232 ms/round 64.1
+prose_0.txt gen 34.52 draft 462 acc 0.6061 rounds 232 ms/round 63.8
+prose_0.txt gen 34.58 draft 462 acc 0.6061 rounds 232 ms/round 63.7
+==
+7594
+draft 2: n 1298 median 5.14 p10 5.03 p90 5.37 ms
+0.00.881.950 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+0.15.523.020 D set_abort_callback: call
+0.17.046.856 D set_abort_callback: call
+### LLAMA_GRAPH_SLOTS=0 GGML_CUDA_GRAPH_UPDATE=1
+code_0.txt 26.1 t/s
+code_0.txt gen 40.87 draft 396 acc 0.7904 rounds 199 ms/round 62.8
+code_0.txt gen 40.79 draft 396 acc 0.7904 rounds 199 ms/round 62.9
+code_0.txt gen 40.81 draft 396 acc 0.7904 rounds 199 ms/round 62.9
+==
+prose_0.txt 44.2 t/s
+prose_0.txt gen 34.82 draft 462 acc 0.6061 rounds 232 ms/round 63.3
+prose_0.txt gen 34.94 draft 462 acc 0.6061 rounds 232 ms/round 63.0
+prose_0.txt gen 34.68 draft 462 acc 0.6061 rounds 232 ms/round 63.5
+==
+7594
+draft 2: n 1298 median 5.10 p10 4.99 p90 5.33 ms
+0.00.914.296 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+0.14.797.007 D set_abort_callback: call
+0.16.384.990 D set_abort_callback: call
+### LLAMA_GRAPH_SLOTS=1
+code_0.txt 24.9 t/s
+code_0.txt gen 44.30 draft 396 acc 0.7904 rounds 199 ms/round 58.0
+code_0.txt gen 44.58 draft 396 acc 0.7904 rounds 199 ms/round 57.6
+code_0.txt gen 44.59 draft 396 acc 0.7904 rounds 199 ms/round 57.6
+==
+prose_0.txt 44.2 t/s
+prose_0.txt gen 38.39 draft 462 acc 0.6061 rounds 232 ms/round 57.4
+prose_0.txt gen 38.40 draft 462 acc 0.6061 rounds 232 ms/round 57.4
+prose_0.txt gen 38.36 draft 462 acc 0.6061 rounds 232 ms/round 57.4
+==
+7602
+draft 2: n 1298 median 3.19 p10 3.15 p90 3.24 ms
+0.01.030.990 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+0.14.989.159 D set_abort_callback: call
+0.16.524.440 D set_abort_callback: call
+CHAIN_DONE
