@@ -458,6 +458,11 @@ extern "C" {
     GGML_API ggml_backend_dev_t ggml_backend_meta_device(
         ggml_backend_dev_t * devs, size_t n_devs, ggml_backend_meta_get_split_state_t get_split_state, void * get_split_state_ud);
 
+    // A graph slot holds the views and the compiled subgraphs of the last graph, so graphs in different slots do not replace each other.
+    // The selection is per thread. Each slot needs its own scheduler and its own graph context. Slot 0 is the default.
+    GGML_API int  ggml_backend_meta_graph_slot_new   (void);
+    GGML_API void ggml_backend_meta_graph_slot_select(int slot);
+
     //
     // Utils
     //
