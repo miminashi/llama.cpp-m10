@@ -1,0 +1,30 @@
+environment: line 1: 1297225 Aborted                 CUDA_VISIBLE_DEVICES=$g LD_LIBRARY_PATH=$b/build-nccl/bin timeout 1800 $b/build-nccl/bin/test-backend-ops test -b CUDA0 -o MUL_MAT -p "^type_a=$t,(?!.*nvfp4)" > $o 2>&1
+environment: line 1: 1296850 Aborted                 CUDA_VISIBLE_DEVICES=$g LD_LIBRARY_PATH=$b/build-nccl/bin timeout 1800 $b/build-nccl/bin/test-backend-ops test -b CUDA0 -o MUL_MAT -p "^type_a=$t,(?!.*nvfp4)" > $o 2>&1
+bf16 base rc=0 ok=243 fail=0	bf16 new rc=0 ok=243 fail=0
+f16 base rc=0 ok=406 fail=0	f16 new rc=0 ok=406 fail=0
+f32 base rc=0 ok=343 fail=0	f32 new rc=0 ok=343 fail=0
+iq1_m base rc=0 ok=51 fail=0	iq1_m new rc=0 ok=51 fail=0
+iq1_s base rc=0 ok=51 fail=0	iq1_s new rc=0 ok=51 fail=0
+iq2_s base rc=0 ok=51 fail=0	iq2_s new rc=0 ok=51 fail=0
+iq2_xs base rc=0 ok=51 fail=0	iq2_xs new rc=0 ok=51 fail=0
+iq2_xxs base rc=0 ok=90 fail=0	iq2_xxs new rc=0 ok=90 fail=0
+iq3_s base rc=0 ok=58 fail=0	iq3_s new rc=0 ok=58 fail=0
+iq3_xs base rc=1 ok=0 fail=0	iq3_xs new rc=1 ok=0 fail=0
+iq4_nl base rc=0 ok=80 fail=0	iq4_nl new rc=0 ok=80 fail=0
+iq4_xs base rc=0 ok=73 fail=0	iq4_xs new rc=0 ok=73 fail=0
+mxfp4 base rc=0 ok=94 fail=0	mxfp4 new rc=0 ok=94 fail=0
+q2_K base rc=0 ok=59 fail=0	q2_K new rc=0 ok=59 fail=0
+q3_K base rc=0 ok=57 fail=0	q3_K new rc=0 ok=57 fail=0
+q4_0 base rc=0 ok=125 fail=0	q4_0 new rc=0 ok=125 fail=0
+q4_1 base rc=0 ok=101 fail=0	q4_1 new rc=0 ok=101 fail=0
+q4_K base rc=0 ok=167 fail=0	q4_K new rc=0 ok=167 fail=0
+q5_0 base rc=0 ok=65 fail=0	q5_0 new rc=0 ok=65 fail=0
+q5_1 base rc=0 ok=58 fail=0	q5_1 new rc=0 ok=58 fail=0
+q5_K base rc=0 ok=110 fail=0	q5_K new rc=0 ok=110 fail=0
+q6_K base rc=134 ok=61 fail=0	q6_K new rc=134 ok=61 fail=0
+q8_0 base rc=0 ok=154 fail=0	q8_0 new rc=0 ok=154 fail=0
+tq1_0 base rc=1 ok=0 fail=2	tq1_0 new rc=1 ok=0 fail=2
+tq2_0 base rc=1 ok=0 fail=2	tq2_0 new rc=1 ok=0 fail=2
+base ok 2548 fail 4
+new ok 2548 fail 4
+CHAIN_DONE

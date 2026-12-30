@@ -73,3 +73,7 @@ new r=3 prose 32 n 32446 pp 247.5 gen 512 38.91 acc 0.7518 limit
    max 65C
 new r=3 code 64 n 65251 pp 232.4 gen 512 36.74 acc 0.6751 limit
    max 66C
+new r=3 prose 64 n 65246 pp 233.5 gen 512 41.71 acc 0.8377 limit
+   max 65C
+new r=3 mem 7740 MiB
+BENCH_DONE
