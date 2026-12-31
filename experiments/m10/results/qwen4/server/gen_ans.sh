@@ -7,7 +7,7 @@ W() { # gpus port texts...
   ( for x in "$@"; do python3 -I gen_ans.py $port ~/ru/prompts/$x.txt fa/$x.tok > fa/$x.gen 2>&1; echo "$x rc=$? tokens $(wc -l < fa/$x.tok) $(date +%T)"; done ) & local Q=$!
   while kill -0 $Q 2>/dev/null; do t=$(nvidia-smi -i $g --query-gpu=temperature.gpu --format=csv,noheader | sort -n | tail -1); [ $t -gt $h ] && h=$t; [ $t -gt 88 ] && { echo TOO_HOT; kill $P $Q; }; sleep 3; done
   kill $P; wait $P 2>/dev/null; echo "group $port max ${h}C"; }
-W 0,2,3,4,6,12,13,14 8097 code_32 prose_64 &
-W 1,5,7,8,10,11 8098 prose_32 code_64 &
+W 0,2,3,4,6,12,13,14 8097 ${1:-code_32 prose_64} &
+W 1,5,7,8,10,11 8098 ${2:-prose_32 code_64} &
 wait
 echo CHAIN_DONE

@@ -10,7 +10,9 @@ tmax() { nvidia-smi -i $G --query-gpu=temperature.gpu --format=csv,noheader | so
 for r in $(seq $R); do for s in "$@"; do
   n=${s%%=*}; v=${s#*=}; a=; [[ "$v" == *";"* ]] && { a=${v#*;}; v=${v%%;*}; }; b=${v%%,*}; e=; [ "$v" != "$b" ] && e=$(echo ${v#*,} | tr , ' ')
   while [ "$(tmax)" -gt ${T0:-50} ]; do sleep 3; done
-  env $e $b/bin/llama-server -m $M -ngl 99 -sm tensor -fa on -c ${CTX:-131072} -np 1 --port 8099 -ub 512 --spec-type draft-mtp --spec-draft-n-max 2 $a > $OUT/${n}_r$r.log 2>&1 & P=$!
+  # a name that starts with "off" runs without MTP
+  sp="--spec-type draft-mtp --spec-draft-n-max 2"; [[ $n = off* ]] && sp=
+  env $e $b/bin/llama-server -m $M -ngl 99 -sm tensor -fa on -c ${CTX:-131072} -np 1 --port 8099 -ub 512 $sp $a > $OUT/${n}_r$r.log 2>&1 & P=$!
   ok=0; for i in $(seq 200); do curl -s localhost:8099/health | grep -q ok && { ok=1; break; }; kill -0 $P 2>/dev/null || break; sleep 2; done
   [ $ok = 1 ] || { echo "$n r=$r START_FAILED" >> $OUT/progress.txt; kill $P 2>/dev/null; wait $P 2>/dev/null; continue; }
   for d in ${DEPTHS:-0 32 64}; do for k in ${KINDS:-code prose}; do

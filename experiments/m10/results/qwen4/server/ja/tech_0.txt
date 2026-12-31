@@ -1,0 +1,7 @@
+<|im_start|>user
+TCP の輻輳制御の仕組みを、スロースタート、輻輳回避、高速再送、高速回復の順に、初心者にも分かるように日本語で詳しく説明してください。<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+

@@ -1,4 +1,4 @@
-# usage: fr_cmp.py RESULT_DIR TOKEN_DIR A B ; acceptance on fixed answers, errors by question (24 per text)
+# usage: fr_cmp.py RESULT_DIR TOKEN_DIR A B [TEXT...] ; acceptance on fixed answers, errors by question (24 per text)
 import sys, os, math
 rd, td, A, B = sys.argv[1:5]
 def load(k, s):
@@ -21,7 +21,7 @@ def report(name, pa, pb):
         out.append(f'{m} {100*sum(h(x) for _, x in pa)/n:.2f} -> {100*sum(h(y) for _, y in pb)/n:.2f} ({100*mean:+.2f} +- {100*se:.2f})')
     print(f'{name:9s} n={n} ' + ' | '.join(out))
 PA = []; PB = []
-for i, k in enumerate(('code_32', 'prose_32', 'code_64', 'prose_64')):
+for i, k in enumerate(sys.argv[5:] or ('code_32', 'prose_32', 'code_64', 'prose_64')):
     if not all(os.path.exists(f'{rd}/{k}_{s}.txt') for s in (A, B)): continue
     a, b = load(k, A), load(k, B); assert [x[1][0] for x in a] == [x[1][0] for x in b]
     report(k, a, b); PA += [((i, q), r) for q, r in a]; PB += [((i, q), r) for q, r in b]

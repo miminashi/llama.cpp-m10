@@ -423,6 +423,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 - [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md): LP1 と LP2 の仕組みと計測結果
 - [プロンプト処理のレポート](../report/2026-12-27_014827_m10_prompt_processing.md): PP1 と PP2 の仕組みと計測結果
 - [実使用の速さのレポート](../report/2026-12-28_132249_m10_real_use_speed.md): RU1〜RU6 の仕組みと計測結果
+- [Qwen4 のレポート](../report/2027-01-01_010402_m10_qwen4_speed.md): Q1〜Q9 の仕組みと計測結果
 - [施策表](../experiments/m10/STATE.md): 約 70 施策の結果と判断の記録
 - [施策ごとの計測結果](../experiments/m10/results/)
 - [最適化前の計測と調査](../report/2026-12-13_195652_m10_maxwell_baseline.md)

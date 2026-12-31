@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" width="840" height="300" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif" role="img"><title>K/V の複製と行の表の分担</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59626f"/></marker></defs><rect width="840" height="300" fill="#ffffff"/>
+<text x="20" y="30" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">変更前: K/V head は 2 個なので、attention は 2 GPU だけが働く</text>
+<text x="20" y="150" font-size="15" fill="#1d2430" text-anchor="start" font-weight="700">変更後: 各 head の K/V を 4 GPU ずつに複製し、仕事を分ける</text>
+<rect x="20" y="46" width="92" height="58" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="66" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 0</text>
+<text x="66" y="84" font-size="12" fill="#1d2430" text-anchor="middle">head 0</text>
+<rect x="20" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="66" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 0</text>
+<text x="66" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 0 の複製</text>
+<text x="66" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 1/4</text>
+<rect x="121" y="46" width="92" height="58" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="167" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1</text>
+<text x="167" y="84" font-size="12" fill="#1d2430" text-anchor="middle">head 1</text>
+<rect x="121" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="167" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 1</text>
+<text x="167" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 1 の複製</text>
+<text x="167" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 1/4</text>
+<rect x="222" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="268" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2</text>
+<text x="268" y="84" font-size="12" fill="#59626f" text-anchor="middle">待つ</text>
+<rect x="222" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="268" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 2</text>
+<text x="268" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 0 の複製</text>
+<text x="268" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 2/4</text>
+<rect x="323" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="369" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3</text>
+<text x="369" y="84" font-size="12" fill="#59626f" text-anchor="middle">待つ</text>
+<rect x="323" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="369" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 3</text>
+<text x="369" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 1 の複製</text>
+<text x="369" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 2/4</text>
+<rect x="424" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="470" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4</text>
+<text x="470" y="84" font-size="12" fill="#59626f" text-anchor="middle">待つ</text>
+<rect x="424" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="470" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 4</text>
+<text x="470" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 0 の複製</text>
+<text x="470" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 3/4</text>
+<rect x="525" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="571" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5</text>
+<text x="571" y="84" font-size="12" fill="#59626f" text-anchor="middle">待つ</text>
+<rect x="525" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="571" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 5</text>
+<text x="571" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 1 の複製</text>
+<text x="571" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 3/4</text>
+<rect x="626" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="672" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6</text>
+<text x="672" y="84" font-size="12" fill="#59626f" text-anchor="middle">待つ</text>
+<rect x="626" y="166" width="92" height="72" rx="3" fill="#e6eef7" stroke="#2f6fb5" stroke-width="1.2"/>
+<text x="672" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 6</text>
+<text x="672" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 0 の複製</text>
+<text x="672" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 4/4</text>
+<rect x="727" y="46" width="92" height="58" rx="3" fill="#eef0f3" stroke="#b4bac3" stroke-width="1.2"/>
+<text x="773" y="64" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7</text>
+<text x="773" y="84" font-size="12" fill="#59626f" text-anchor="middle">待つ</text>
+<rect x="727" y="166" width="92" height="72" rx="3" fill="#fbeee3" stroke="#c8641b" stroke-width="1.2"/>
+<text x="773" y="184" font-size="12" fill="#1d2430" text-anchor="middle">GPU 7</text>
+<text x="773" y="204" font-size="11" fill="#1d2430" text-anchor="middle">head 1 の複製</text>
+<text x="773" y="224" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="700">組の 4/4</text>
+<text x="20" y="124" font-size="12" fill="#59626f" text-anchor="start">ほかの GPU は結果を待つだけ</text>
+<text x="20" y="262" font-size="12" fill="#59626f" text-anchor="start">プロンプトの token を 8 個ずつの組にし、組を 4 等分して受け持つ。担当外の行は 0 で出し、最後に全 GPU で合計する</text>
+<text x="20" y="282" font-size="12" fill="#59626f" text-anchor="start">GPU 番号は 8 GPU の中での順番。K/V はどちらの場合も F16 のまま</text></svg>
