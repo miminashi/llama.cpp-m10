@@ -65,6 +65,20 @@ llama-server with MTP (K=2). "Before" is the state with PP2 and `-ub 512`, "afte
 
 The KLD is 0.0030 with a context of 512 and 0.0014 with 8192. With a 128k context, each GPU uses 7.6 GiB of VRAM instead of 7.0 GiB, because of the larger `-ub`.
 
+### Qwen4-35B-A3B (Q1 to Q9)
+
+Qwen4-35B-A3B (UD-Q4_K_XL, built-in MTP) in llama-server with MTP (K=2). "Before" is the state with RU6 and `-ub 512`, "after" adds Q1 to Q9 with `-ub 1024`. 3 alternating rounds (2026-12-30 and 31).
+
+| Context | Generation: before | After | Factor | Whole prompt: before | After | Factor |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | 29.2 t/s | **40.2 t/s** | 1.38x (note) | - | - | - |
+| 32k | 21.7 t/s | **36.7 t/s** | 1.69x | 156 t/s | **247 t/s** | 1.58x |
+| 64k | 19.1 t/s | **39.2 t/s** | 2.06x | 115 t/s | **233 t/s** | 2.03x |
+
+Note: the first "before" round ran in a slow state. Without it the factor is 1.28x. The cause of the slow state is not known.
+
+The KLD is 0.0177 with a context of 512 (before: 0.0175) and 0.0115 with 8192 (before: 0.0114). For Qwen4 a different `-ub` alone gives 0.0099, so do not compare these values with those of Qwen3.6. With a 128k context, each GPU uses 7.6 GiB of VRAM instead of 6.4 GiB. The speed of Qwen3.6 does not change (100.2 to 101.0%).
+
 ## Why it was slow
 
 | M10 limit | Effect | Remedy |
@@ -93,6 +107,10 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [LP1](#fig-lp1) | Prompt processing with a long context: keep Q and the running sums of attention in registers | Kernel alone 1.85x. With LP2, prompt processing +26% at 32k and +40% at 64k | `fattn-pp-nodp4a.cuh`, `fattn.cu` |
 | [PP1](#fig-pp1) | Prompt processing: compute all MoE experts (up, gate, down, weighted sum) in a few launches, with no CPU wait | Prompt processing +18% | `mmid-nodp4a.cu`, `fusion.cu` |
 | [RU1](#fig-k3) | Extend the kernels from 62 and 68 to 2 to 4 tokens, and compute Q5_K experts in fp32 for several tokens too | Verification of 3 tokens 38.7 -> 36.3 ms, 1.2 ms more from Q5_K | `mmv-nodp4a.cuh`, `mmvq.cu` |
+| [Q1](#fig-q1) | Sparse attention of Qwen4: Maxwell kernels that read only the selected K/V rows | Together with Q2, Q3 and Q8, generation at 32k 20.7 -> 29.5 t/s, prompt 154 -> 219 t/s (one run) | `fattn-dec-nodp4a.cuh`, `fattn-pp-nodp4a.cuh`, `fattn.cu` |
+| Q3 | Read evenly spaced indexer keys in place, without a copy | See Q1 | `qwen4exp.cpp` |
+| Q4 | Tune the Q6_K expert kernel and the Q8_0 products of the hyper-connections for short rows | Q6_K kernel alone 329 -> 125 us | `mmv-nodp4a.cuh` |
+| Q5 | Score the indexer keys of a few tokens in one pass, and rank the picks of a row list only once | Generation at 32k +6.4%, 2% more from the ranks | `lightning-indexer-nodp4a.cuh`, `top-k-mask.cu` |
 | [5, 20](#fig-k4) | Tune the settings for small token batches | Prompt processing of 2 to 8 tokens +13 to 28% | `mmvq.cu`, `ggml-cuda.cu` |
 
 ### 2. Fewer launches and less waiting
@@ -105,6 +123,8 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | RU2 | When sampling, build only the candidates that top-k can keep (the vocabulary has about 250k tokens) | CPU time 0.72 -> 0.14 ms per call | `common/sampling.cpp` |
 | [RU3](#fig-ru3) | Merge the MTP catch-up with the first step of the next draft | 2 MTP passes per round instead of 3 | `common/speculative.cpp` |
 | [RU5](#fig-ru5) | While reading a prompt, the MTP block computes only K and V | Prompt processing +2.5% | `qwen35moe.cpp`, `llama-graph.cpp` |
+| [Q7](#fig-q7) | Keep one graph of the MTP draft for each number of tokens and use it again | Generation with an empty context +10%, memory +8 MiB | `llama-context.cpp` |
+| Q8 | For Qwen4 too, the MTP block computes only K and V while reading a prompt (as in RU5). Graphs are rebuilt every 1024 tokens of context instead of 256 | See Q1 (the rebuild part was not measured alone) | `qwen4exp.cpp`, `llama-kv-cache.cpp` |
 
 ### 3. Sharing work between GPUs
 
@@ -119,6 +139,9 @@ Each gain comes from the A/B test of that change. The tests ran on different day
 | [PP2](#fig-pp2) | Keep a copy of the experts on the neighbour GPU and balance the load for each batch | Prompt processing +15% on top of PP1 | `llama-model.cpp`, `ggml-backend-meta.cpp`, `mmid-nodp4a.cu` |
 | [RU4](#fig-ru4) | Two-phase flat AllReduce: a GPU reads about 2 tensors instead of 8 | Verification of 3 tokens 36.4 -> 34.3 ms | `allreduce.cu` |
 | RU6 | Settings for prompt processing: `-ub 1344` and `NCCL_PROTO=Simple` (LL is for small transfers, which flat handles now) | about +8% from `-ub`, +10% from NCCL | No code change |
+| [Q2](#fig-q2) | Extend the K/V copies of LC to Qwen4, and share the row lists between the GPUs | See Q1 | `llama-model.cpp`, `fattn.cu` |
+| [Q6](#fig-q6) | Use the expert copies of PP2 in generation too, to balance the verification of a few tokens | Generation +1% | `mmid.cu`, `mmvq.cu` |
+| Q9 | Setting for Qwen4: `-ub 1024`. 2048 does not fit in memory | Prompt +11% (32k) | No code change |
 
 Files without a path are in `ggml/src/ggml-cuda/`. `ggml-backend-meta.cpp` is in `ggml/src/`, `llama-model.cpp` in `src/`, and `qwen35moe.cpp` in `src/models/`.
 
@@ -216,6 +239,14 @@ The tokens that pass verification must also enter the KV cache of the MTP block.
 
 ![MTP block while reading a prompt](m10-images/r3_prefill_en.svg)
 
+<a id="fig-q7"></a>
+
+#### Keep the draft graphs (Q7)
+
+The first step of an MTP draft has 1 to 3 tokens and the second has 1, so the size changes all the time. Before, every change of size meant building the graph again. With one slot for each size, only the inputs change from the second time on.
+
+![One draft graph for each number of tokens](m10-images/q4_slots_en.svg)
+
 ### How: 3. Sharing work between GPUs
 
 <a id="fig-g1"></a>
@@ -276,6 +307,20 @@ In **generation**, most of the time goes to reading K/V from memory. Splitting t
 
 The formulas and the time breakdown are in the [long-context report](../report/2026-12-26_003211_m10_long_context.md) (Japanese).
 
+<a id="fig-q1"></a>
+
+#### Read only the selected rows (Q1)
+
+The attention of Qwen4 selects about 2,048 rows of the context and uses only those. Before, Maxwell read all the rows and threw the others away. With a list of the selected row numbers, the amount to read no longer grows with the context.
+
+![Attention that reads only the selected rows](m10-images/q1_rows_en.svg)
+
+<a id="fig-q2"></a>
+
+#### Share the row lists (Q2)
+
+![K/V copies and shared row lists](m10-images/q2_replicas_en.svg)
+
 <a id="fig-lp1"></a>
 
 #### Reuse registers in attention (LP1)
@@ -312,6 +357,12 @@ Some experts are much more popular than others. The busiest GPU computed about t
 
 The figure is computed from the real column counts of one layer of the benchmark batch. Each GPU passes work only to its neighbour, but passing it along the chain also uses the free time of GPUs further away. The busiest GPU goes from 1021 to 604 columns, as the mean over 40 layers (the average GPU has 512). This costs 2.0 GiB more VRAM per GPU.
 
+<a id="fig-q6"></a>
+
+#### Use the expert copies in generation too (Q6)
+
+![Balance the work with the expert copies](m10-images/q3_ring_en.svg)
+
 Details of PP1 and PP2 are in the [prompt processing report](../report/2026-12-27_014827_m10_prompt_processing.md) (Japanese). Details of LP1 and LP2 are in the [long-context prompt processing report](../report/2026-12-26_183424_m10_long_context_pp.md) (Japanese).
 
 ## Tried but not adopted
@@ -326,6 +377,9 @@ Details of PP1 and PP2 are in the [prompt processing report](../report/2026-12-2
 | 27 | Issue work from one thread per GPU | Generation 3 to 5% slower |
 | 33 | Overlapped speculative decoding with a small model on another GPU | Slower than the main model alone |
 | 41 | Upload inputs asynchronously | No difference with an empty context. It helps with a long context, so LP2 adopted it later |
+| - | Split the hyper-connections of Qwen4 between the GPUs by token (`LLAMA_SPLIT_HC`) | No change for prompts, reverted |
+| - | Reorder the Q8_0 weights to read them 16 bytes at a time | No gain, the memory bandwidth is already the limit |
+| - | Stop MTP drafts with a low confidence (`--spec-draft-p-min`) | Slower at every value: the number of tokens to verify changes, so graphs are rebuilt more often |
 
 ## Usage
 
@@ -344,13 +398,15 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 |---|---|---|
 | `GGML_CUDA_ALLREDUCE=flat` | Use the dedicated kernel to reduce small data (3 or more GPUs) | NCCL |
 | `LLAMA_SPLIT_EXPERTS=1` | Assign whole experts to GPUs | Off |
-| `LLAMA_SPLIT_ATTN_REPLICAS=1` | Share the attention work between all GPUs when there are more GPUs than K/V heads (Qwen3.5 / 3.6, even tensor split, CUDA only). Does not work with imatrix | Off |
+| `LLAMA_SPLIT_ATTN_REPLICAS=1` | Share the attention work between all GPUs when there are more GPUs than K/V heads (Qwen3.5 / 3.6 / Qwen4, even tensor split, CUDA only). Does not work with imatrix | Off |
 | `LLAMA_SPLIT_EXPERT_REPLICAS=1` | Keep a copy of the experts on the neighbour GPU (PP2). Needs `LLAMA_SPLIT_EXPERTS=1`, an even tensor split, 3 or more GPUs of the same model, and Q4_K / Q5_K experts. The expert weights take twice the memory | Off |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | Do not use the kernel from 62 (for comparison) | Used |
 | `GGML_CUDA_NO_MMV_F=1` | Do not use the kernel from 69 (for comparison) | Used |
 | `GGML_CUDA_NO_MMV_N=1` | Do not use the 2 to 4 token kernels from RU1 (for comparison) | Used |
 | `GGML_CUDA_FA_PP=0` | Do not use the kernel from LP1 (for comparison) | Used |
 | `GGML_CUDA_MMID_BATCH=0` | Do not use the kernels from PP1 (for comparison) | Used |
+| `GGML_CUDA_MMID_RING=0` | Do not use the load balancing from Q6 (for comparison) | Used |
+| `LLAMA_GRAPH_SLOTS=0` | Do not keep the graphs from Q7 (for comparison) | Used |
 
 ### What to choose
 

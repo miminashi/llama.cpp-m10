@@ -1,0 +1,5 @@
+layer_2k rc=0 max 39C lines 1000 07:53:08
+tensor_2k rc=0 max 44C lines 1000 07:53:44
+tensor_32k rc=0 max 61C lines 1000 08:01:31
+layer_32k rc=0 max 57C lines 1000 08:04:26
+CHAIN_DONE

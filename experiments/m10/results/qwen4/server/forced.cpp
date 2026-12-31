@@ -1,5 +1,5 @@
 // MTP draft accuracy on a fixed text: the same positions and the same tokens for every build and setting.
-// usage: forced <common args> -f TEXT ; env PREFIX (prompt tokens), STEPS (drafts), OUT (one line per draft)
+// usage: forced <common args> -f TEXT ; env PREFIX (prompt tokens), SKIP (tokens to drop after the first KEEP), STEPS (drafts), OUT (one line per draft) ; or TOKENS (see below) and OUT
 #include "arg.h"
 #include "common.h"
 #include "sampling.h"
@@ -18,8 +18,6 @@ int main(int argc, char ** argv) {
     if (!common_params_parse(argc, argv, params, LLAMA_EXAMPLE_SPECULATIVE)) {
         return 1;
     }
-    const int prefix = atoi(getenv("PREFIX"));
-    const int steps  = atoi(getenv("STEPS"));
 
     const auto lim = common_speculative_get_output_limits(params.n_batch, params.n_parallel, common_speculative_n_max(&params.speculative));
     params.n_outputs_max         = lim.total;
@@ -38,8 +36,34 @@ int main(int argc, char ** argv) {
     common_speculative * spec = common_speculative_init(params.speculative, 1);
     GGML_ASSERT(spec != nullptr && dft != nullptr);
 
-    const llama_tokens text = common_tokenize(tgt, params.prompt, true, true);
-    GGML_ASSERT((int) text.size() > prefix + 2*steps + 8);
+    // TOKENS: file with one "token flag" line per token, the drafts start at the first flag 1 and run to the end
+    llama_tokens text;
+    int prefix = 0;
+    int steps  = 0;
+    if (const char * path = getenv("TOKENS")) {
+        FILE * ft = fopen(path, "r");
+        GGML_ASSERT(ft);
+        int id;
+        int flag;
+        while (fscanf(ft, "%d %d", &id, &flag) == 2) {
+            if (flag == 1 && prefix == 0) {
+                prefix = (int) text.size() - 1;
+            }
+            text.push_back(id);
+        }
+        fclose(ft);
+        steps = ((int) text.size() - prefix - 8)/2;
+    } else {
+        prefix = atoi(getenv("PREFIX"));
+        steps  = atoi(getenv("STEPS"));
+        text   = common_tokenize(tgt, params.prompt, true, true);
+        if (getenv("SKIP")) {
+            // same text positions with a shorter context
+            const int keep = getenv("KEEP") ? atoi(getenv("KEEP")) : 0;
+            text.erase(text.begin() + keep, text.begin() + keep + atoi(getenv("SKIP")));
+        }
+    }
+    GGML_ASSERT(prefix > 0 && (int) text.size() >= prefix + 2*steps + 8);
 
     auto feed = [&](int p0, int n, bool out) {
         common_batch batch(tgt);

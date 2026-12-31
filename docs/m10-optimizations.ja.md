@@ -65,6 +65,20 @@ llama-server を MTP (K=2) 付きで動かしたときの値です。上の PP2 
 
 KLD は文脈 512 で 0.0030、文脈 8192 で 0.0014 です。VRAM は 128k の文脈で GPU あたり 7.0 GiB から 7.6 GiB になります (`-ub` を大きくした分)。
 
+### Qwen4-35B-A3B (Q1〜Q9)
+
+Qwen4-35B-A3B (UD-Q4_K_XL、MTP 内蔵) を、llama-server で MTP (K=2) 付きで動かしたときの値です。RU6 までの状態 (`-ub 512`) と、Q1〜Q9 を足して `-ub 1024` にした状態を、交互に 3 巡計測しました (2026-12-30〜31)。
+
+| 文脈 | 生成: 前 | 後 | 倍率 | プロンプト全体: 前 | 後 | 倍率 |
+|---|---:|---:|---:|---:|---:|---:|
+| なし | 29.2 t/s | **40.2 t/s** | 1.38 倍 (注) | - | - | - |
+| 32k | 21.7 t/s | **36.7 t/s** | 1.69 倍 | 156 t/s | **247 t/s** | 1.58 倍 |
+| 64k | 19.1 t/s | **39.2 t/s** | 2.06 倍 | 115 t/s | **233 t/s** | 2.03 倍 |
+
+注: 「前」の 1 巡目が遅い状態だったため、それを除くと 1.28 倍です。遅い状態の原因は特定できていません。
+
+KLD は文脈 512 で 0.0177 (前は 0.0175)、文脈 8192 で 0.0115 (前は 0.0114) です。Qwen4 は `-ub` を変えるだけでも 0.0099 ずれるモデルなので、Qwen3.6 の値とは比べられません。VRAM は 128k の文脈で GPU あたり 6.4 GiB から 7.6 GiB になります。Qwen3.6 の速度は変わりません (100.2〜101.0%)。
+
 ## なぜ遅かったか
 
 | M10 の制約 | 起きていたこと | 対策 |
@@ -93,6 +107,10 @@ KLD は文脈 512 で 0.0030、文脈 8192 で 0.0014 です。VRAM は 128k の
 | [LP1](#fig-lp1) | 長い文脈のプロンプト処理で、attention の Q と途中の合計をレジスタに置いたまま計算する | カーネル単体で 1.85 倍。プロンプト処理は LP2 と合わせて 32k で +26%、64k で +40% | `fattn-pp-nodp4a.cuh`、`fattn.cu` |
 | [PP1](#fig-pp1) | プロンプト処理で、MoE の全 expert (up、gate、down、加重和) を CPU の待ちなしで、少ない起動にまとめて計算する | プロンプト処理 +18% | `mmid-nodp4a.cu`、`fusion.cu` |
 | [RU1](#fig-k3) | 62 と 68 のカーネルを 2〜4 token に広げ、Q5_K の expert も複数 token で fp32 のまま計算する | 3 token の検証 38.7 -> 36.3 ms、Q5_K の分でさらに 1.2 ms | `mmv-nodp4a.cuh`、`mmvq.cu` |
+| [Q1](#fig-q1) | Qwen4 の疎な attention で、選ばれた K/V の行だけを読む Maxwell 用のカーネル | Q2、Q3、Q8 と合わせて、32k の生成 20.7 -> 29.5 t/s、プロンプト 154 -> 219 t/s (1 回の計測) | `fattn-dec-nodp4a.cuh`、`fattn-pp-nodp4a.cuh`、`fattn.cu` |
+| Q3 | 等間隔に並んだ索引のキーを、コピーせずにその場で読む | Q1 の欄を参照 | `qwen4exp.cpp` |
+| Q4 | Q6_K の expert と、hyper-connection の Q8_0 の行列積を、短い行に合わせて調整 | Q6_K はカーネル単体で 329 -> 125 us | `mmv-nodp4a.cuh` |
+| Q5 | 索引のキーを、数 token 分まとめて 1 回で採点する。行の表の順位も 1 回だけ計算する | 32k の生成 +6.4%、順位の分でさらに +2% | `lightning-indexer-nodp4a.cuh`、`top-k-mask.cu` |
 | [5、20](#fig-k4) | 少数の token をまとめて処理するときの設定を調整 | 2〜8 token のプロンプト処理 +13〜28% | `mmvq.cu`、`ggml-cuda.cu` |
 
 ### 2. 起動回数と待ち時間の削減
@@ -105,6 +123,8 @@ KLD は文脈 512 で 0.0030、文脈 8192 で 0.0014 です。VRAM は 128k の
 | RU2 | サンプリングで、top-k に残りうる候補だけを取り出す (語彙は約 25 万) | CPU の時間 0.72 -> 0.14 ms/回 | `common/sampling.cpp` |
 | [RU3](#fig-ru3) | MTP の「追いつき」を、次の下書きの 1 回目とまとめる | MTP の計算が 1 周 3 回から 2 回に | `common/speculative.cpp` |
 | [RU5](#fig-ru5) | プロンプトを読む間、MTP の層は K と V だけを計算する | プロンプト処理 +2.5% | `qwen35moe.cpp`、`llama-graph.cpp` |
+| [Q7](#fig-q7) | MTP の下書きの計算グラフを、token 数ごとに残して使い回す | 文脈なしの生成 +10%、メモリ +8 MiB | `llama-context.cpp` |
+| Q8 | Qwen4 でも、プロンプトを読む間の MTP の層は K と V だけを計算する (RU5 と同じ)。グラフの作り直しは、文脈が 256 進むごとから 1024 ごとに減らす | Q1 の欄を参照 (作り直しの分は単独では未計測) | `qwen4exp.cpp`、`llama-kv-cache.cpp` |
 
 ### 3. 複数 GPU での分担
 
@@ -119,6 +139,9 @@ KLD は文脈 512 で 0.0030、文脈 8192 で 0.0014 です。VRAM は 128k の
 | [PP2](#fig-pp2) | expert の複製を隣の GPU にも置き、バッチごとに負荷をそろえる | プロンプト処理 +15% (PP1 に上乗せ) | `llama-model.cpp`、`ggml-backend-meta.cpp`、`mmid-nodp4a.cu` |
 | [RU4](#fig-ru4) | flat 集計を 2 段にして、GPU が読む量を 8 枚分から 2 枚分に減らす | 3 token の検証 36.4 -> 34.3 ms | `allreduce.cu` |
 | RU6 | プロンプト処理の設定: `-ub 1344`、`NCCL_PROTO=Simple` (LL は小さい転送向けで、それは flat が受け持つ) | `-ub` で約 +8%、NCCL で +10% | コード変更なし |
+| [Q2](#fig-q2) | LC の K/V の複製を Qwen4 にも広げ、行の表の仕事を GPU 間で分ける | Q1 の欄を参照 | `llama-model.cpp`、`fattn.cu` |
+| [Q6](#fig-q6) | PP2 の expert の複製を生成でも使い、数 token の検証の負荷をそろえる | 生成 +1% | `mmid.cu`、`mmvq.cu` |
+| Q9 | Qwen4 の設定: `-ub 1024`。2048 はメモリが足りない | プロンプト +11% (32k) | コード変更なし |
 
 ファイル名だけのものは `ggml/src/ggml-cuda/` にあります。`ggml-backend-meta.cpp` は `ggml/src/`、`llama-model.cpp` は `src/`、`qwen35moe.cpp` は `src/models/` です。
 
@@ -216,6 +239,14 @@ CUDA graphs は、カーネルの並びを記録しておき、1 回の呼び出
 
 ![プロンプトを読む間の MTP の層](m10-images/r3_prefill.svg)
 
+<a id="fig-q7"></a>
+
+#### 下書きのグラフを残す (Q7)
+
+MTP の下書きは、1 回目が 1〜3 token、2 回目が 1 token と、毎回大きさが変わります。以前は大きさが変わるたびに計算グラフを作り直していました。大きさごとに置き場を持てば、2 回目からは入力を入れ替えるだけで済みます。
+
+![下書きの計算グラフを token 数ごとに残す](m10-images/q4_slots.svg)
+
 ### 図解: 3. 複数 GPU での分担
 
 <a id="fig-g1"></a>
@@ -276,6 +307,20 @@ shared expert は、どの token でも必ず使う expert です。以前は全
 
 式と、減った時間の内訳は [長い文脈のレポート](../report/2026-12-26_003211_m10_long_context.md) にあります。
 
+<a id="fig-q1"></a>
+
+#### 選ばれた行だけを読む (Q1)
+
+Qwen4 の attention は、文脈の中から関係の深い約 2,048 行だけを選んで使います。以前の Maxwell では全部の行を読み、使わない行を捨てていました。選ばれた行の番号の表を引けば、読む量は文脈の長さによらず一定になります。
+
+![選ばれた行だけを読む attention](m10-images/q1_rows.svg)
+
+<a id="fig-q2"></a>
+
+#### 行の表の仕事を分ける (Q2)
+
+![K/V の複製と行の表の分担](m10-images/q2_replicas.svg)
+
 <a id="fig-lp1"></a>
 
 #### attention の計算でレジスタを使い回す (LP1)
@@ -312,6 +357,12 @@ expert の人気には偏りがあり、一番忙しい GPU は平均の約 2 �
 
 図の値は、計測に使ったバッチの 1 層の実際の列数から計算したものです。隣へ渡すだけでも、順に送ることで離れた GPU の空きまで使えます。一番忙しい GPU の列数は、40 層の平均で 1021 から 604 に減ります (平均は 512)。GPU あたり 2.0 GiB の VRAM を余分に使います。
 
+<a id="fig-q6"></a>
+
+#### 生成でも expert の複製を使う (Q6)
+
+![expert の複製を使って仕事をそろえる](m10-images/q3_ring.svg)
+
 PP1 と PP2 の詳細は [プロンプト処理のレポート](../report/2026-12-27_014827_m10_prompt_processing.md) にあります。LP1 と LP2 の詳細は [長い文脈のプロンプト処理のレポート](../report/2026-12-26_183424_m10_long_context_pp.md) にあります。
 
 ## 試して採用しなかったもの
@@ -326,6 +377,9 @@ PP1 と PP2 の詳細は [プロンプト処理のレポート](../report/2026-1
 | 27 | GPU ごとに別スレッドから発行する | 生成が 3〜5% 遅い |
 | 33 | 別 GPU の小型モデルで投機デコードを重ねる | 単体の速度に届かない |
 | 41 | 入力の転送を非同期にする | 文脈が空のときは差なし。長い文脈では効くので、後に LP2 で採用 |
+| - | Qwen4 の hyper-connection を token ごとに GPU 間で分ける (`LLAMA_SPLIT_HC`) | プロンプトは変わらず、取り消した |
+| - | Q8_0 の重みを並べ替えて 16 バイト単位で読む | 効果なし。すでにメモリ帯域が上限 |
+| - | 自信の低い MTP の下書きを途中で打ち切る (`--spec-draft-p-min`) | どの値でも遅い。検証の token 数が変わり、グラフの作り直しが増える |
 
 ## 使い方
 
@@ -344,13 +398,15 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 ./build/bin/llama-server -m <model.gguf> -n
 |---|---|---|
 | `GGML_CUDA_ALLREDUCE=flat` | 小さいデータの集計に専用カーネルを使う (3 GPU 以上) | NCCL |
 | `LLAMA_SPLIT_EXPERTS=1` | expert を番号ごとに GPU へ割り当てる | 無効 |
-| `LLAMA_SPLIT_ATTN_REPLICAS=1` | K/V head より GPU が多いとき、attention を全 GPU で分担する (Qwen3.5 / 3.6、均等な tensor 分割、CUDA だけ)。imatrix の作成には使えない | 無効 |
+| `LLAMA_SPLIT_ATTN_REPLICAS=1` | K/V head より GPU が多いとき、attention を全 GPU で分担する (Qwen3.5 / 3.6 / Qwen4、均等な tensor 分割、CUDA だけ)。imatrix の作成には使えない | 無効 |
 | `LLAMA_SPLIT_EXPERT_REPLICAS=1` | expert の複製を隣の GPU にも置く (PP2)。`LLAMA_SPLIT_EXPERTS=1`、均等な tensor 分割、同じ機種の GPU 3 枚以上、Q4_K / Q5_K の expert が条件。expert の重みのメモリが 2 倍になる | 無効 |
 | `GGML_CUDA_NO_MMV_Q8_0=1` | 62 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_NO_MMV_F=1` | 69 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_NO_MMV_N=1` | RU1 の 2〜4 token のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_FA_PP=0` | LP1 のカーネルを使わない (比較用) | 使う |
 | `GGML_CUDA_MMID_BATCH=0` | PP1 のカーネルを使わない (比較用) | 使う |
+| `GGML_CUDA_MMID_RING=0` | Q6 の負荷の分担を使わない (比較用) | 使う |
+| `LLAMA_GRAPH_SLOTS=0` | Q7 のグラフの使い回しをしない (比較用) | 使う |
 
 ### 用途ごとの選び方
 
